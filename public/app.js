@@ -400,7 +400,8 @@ function renderDashboardInsights(teams, selectedStage = '', selectedTeamId = '')
   const selectedTeamMembers = selectedTeam ? (selectedTeam.members || []).map((member) => ({ ...member, studentNumber: member.studentNumber || rosterMembers.find((student) => student.id === member.studentId)?.studentNumber || '' })) : [];
   const selectedTeamMemberCount = selectedTeam ? Math.max(selectedTeam.memberCount || 0, selectedTeam.members?.length || 0, rosterMembers.length) : 0;
   const memberButtons = selectedTeamMembers.length ? selectedTeamMembers.map((member) => `<button type="button" class="dashboard-stage-member-link" data-dashboard-growth-student="${esc(selectedTeam.id)}::${esc(member.id)}" aria-label="${esc(member.name)} 학생 성장 분석 보기">${esc([member.studentNumber, member.name].filter(Boolean).join(' '))}</button>`).join('') : '<span class="dashboard-stage-no-members">등록된 팀원 정보가 없습니다.</span>';
-  const selectedTeamBox = selectedTeam ? `<article class="dashboard-stage-team-detail"><div class="dashboard-stage-detail-top"><div><span>${esc(selectedTeam.projectName || '')} · ${esc(selectedTeam.className || '')}</span><h4>${esc(selectedTeam.name)}</h4><p>${esc(teamTopicLabel(selectedTeam))}</p></div><button type="button" class="dashboard-stage-close" data-dashboard-stage-clear-team aria-label="팀 정보 닫기">닫기</button></div><div class="dashboard-stage-detail-facts"><span><strong>${esc(selectedTeam.field || '분야 미정')}</strong>연구 분야</span><span class="dashboard-stage-member-fact"><strong>${selectedTeamMemberCount}명</strong><div class="dashboard-stage-member-list">${memberButtons}</div><em>팀원 · 학생을 누르면 성장 분석으로 이동</em></span><span><strong>${esc(selectedTeam.progressStatus || '확인 중')}</strong>진행 상태</span><span><strong>${fmt(selectedTeam.lastActivity)}</strong>최근 기록</span></div><p class="dashboard-stage-detail-reason">${esc(selectedTeam.progressReason || selectedTeam.stage?.reason || '기록을 확인해 연구 단계를 살펴봅니다.')}</p><button type="button" class="primary-button" data-dashboard-stage-open-record="${esc(selectedTeam.id)}">상세 기록 보기</button></article>` : '';
+  const stageAssignment = selectedTeam && selectedStage === '__stage_review' ? `<form class="dashboard-stage-assignment" data-dashboard-stage-assignment="${esc(selectedTeam.id)}"><div><strong>교사가 연구 단계 배정</strong><p>팀 기록과 위의 판단 근거를 확인한 뒤 단계를 선택하고, 배정 이유를 남겨 주세요.</p></div><label>확인한 연구 단계<select name="stage" required><option value="" selected disabled>연구 단계를 선택해 주세요</option>${stages.map((stage) => `<option value="${esc(stage)}">${esc(stage)}</option>`).join('')}</select></label><label>배정 근거<textarea name="reason" rows="3" maxlength="500" required placeholder="예: 연구 계획과 변인 설정이 기록에서 확인되어 ‘연구 계획 수립’ 단계로 배정합니다."></textarea></label><button type="submit" class="primary-button">연구 단계 저장</button></form>` : '';
+  const selectedTeamBox = selectedTeam ? `<article class="dashboard-stage-team-detail"><div class="dashboard-stage-detail-top"><div><span>${esc(selectedTeam.projectName || '')} · ${esc(selectedTeam.className || '')}</span><h4>${esc(selectedTeam.name)}</h4><p>${esc(teamTopicLabel(selectedTeam))}</p></div><button type="button" class="dashboard-stage-close" data-dashboard-stage-clear-team aria-label="팀 정보 닫기">닫기</button></div><div class="dashboard-stage-detail-facts"><span><strong>${esc(selectedTeam.field || '분야 미정')}</strong>연구 분야</span><span class="dashboard-stage-member-fact"><strong>${selectedTeamMemberCount}명</strong><div class="dashboard-stage-member-list">${memberButtons}</div><em>팀원 · 학생을 누르면 성장 분석으로 이동</em></span><span><strong>${esc(selectedTeam.progressStatus || '확인 중')}</strong>진행 상태</span><span><strong>${fmt(selectedTeam.lastActivity)}</strong>최근 기록</span></div><p class="dashboard-stage-detail-reason">${esc(selectedTeam.progressReason || selectedTeam.stage?.reason || '기록을 확인해 연구 단계를 살펴봅니다.')}</p>${stageAssignment}<button type="button" class="primary-button" data-dashboard-stage-open-record="${esc(selectedTeam.id)}">상세 기록 보기</button></article>` : '';
   const stagePanel = selectedStage ? `<section class="dashboard-stage-selection"><div class="dashboard-stage-selection-heading"><div><h3>${esc(selectedGroup?.stage || selectedStage)}</h3><p>${visibleTeams.length}개 연구팀 · 팀을 선택하면 아래에 요약이 표시됩니다.</p></div><button type="button" class="dashboard-stage-clear" data-dashboard-stage-clear>전체 단계 보기</button></div><div class="dashboard-stage-team-list">${visibleTeams.map((team) => `<button type="button" class="dashboard-stage-team-button ${team.id === selectedTeamId ? 'selected' : ''}" data-dashboard-stage-team="${esc(team.id)}"><span>${esc(team.name)}</span><small>${esc(team.className || '')} · ${esc(team.field || '분야 미정')}</small><i aria-hidden="true">${team.id === selectedTeamId ? '선택됨' : '보기'}</i></button>`).join('') || '<p class="dashboard-stage-empty">이 분류에 해당하는 연구팀이 없습니다.</p>'}</div>${selectedTeamBox}</section>` : '';
   const palette = ['#2463a8', '#007f78', '#6546a6', '#a85b13', '#ad4059'];
   const maxStageTeams = Math.max(0, ...stageTeams.map((item) => item.teams.length));
@@ -1854,6 +1855,23 @@ function bindDashboardFilters() {
     processManagementTab = 'details';
     teamConversationReturnScroll = { windowY: window.scrollY, mainTop: $('#home')?.scrollTop || 0 };
     await openTeamConversation(team.id);
+  }));
+  $$('[data-dashboard-stage-assignment]').forEach((form) => form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submitButton = $('button[type="submit"]', form);
+    const stage = $('select[name="stage"]', form)?.value;
+    const reason = $('textarea[name="reason"]', form)?.value.trim();
+    if (!stage || !reason) { toast('연구 단계와 배정 근거를 모두 입력해 주세요.'); return; }
+    submitButton.disabled = true;
+    try {
+      await api(`/api/teacher/teams/${encodeURIComponent(form.dataset.dashboardStageAssignment)}/stage`, { method: 'PATCH', body: JSON.stringify({ stage, reason }) });
+      await refreshData();
+      renderView('dashboard');
+      toast('교사가 확인한 연구 단계를 저장했습니다.');
+    } catch (error) {
+      submitButton.disabled = false;
+      toast(error.message || '연구 단계를 저장하지 못했습니다.');
+    }
   }));
   $('#dashboardTeamSort')?.addEventListener('change', (event) => {
     dashboardTeamSort = event.target.value;
