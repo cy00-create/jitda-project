@@ -373,6 +373,14 @@ body.student-mode #appShell .student-mentor-page .student-usage-guide>p{font-siz
  body.student-mode #appShell .student-mentor-page .student-usage-guide>strong{font-size:9px!important}
  body.student-mode #appShell .student-mentor-page .student-usage-guide>p{font-size:8px!important}
 }
+
+/* Improve onboarding contrast and keep the research-type prompt on one line. */
+.student-orientation-coachmark{color:#102a66}
+.student-orientation-coachmark h2{color:#102a66!important}
+.student-orientation-body p{color:#233f63!important;font-size:14px;line-height:1.7}
+body.student-mode #appShell .topic-setup-inline select:invalid{font-size:12px!important;font-weight:400!important;letter-spacing:-.02em}
+body.student-mode #appShell .topic-setup-inline select:invalid option{font-size:12px;font-weight:400}
+@media(max-width:520px){body.student-mode #appShell .topic-setup-inline select:invalid{font-size:10px!important;letter-spacing:-.035em}}
 /* Stretch the vertical research-stage rail to use the sidebar's available height. */
 body.student-mode #appShell .student-mentor-page .student-stage-card{display:flex!important;flex-direction:column;flex:1 1 0!important;min-height:0!important;overflow:auto}
 body.student-mode #appShell .student-mentor-page .student-stage-track-vertical{display:flex!important;flex:1 1 auto;flex-direction:column;justify-content:space-between;min-height:0;margin-top:12px}
