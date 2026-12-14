@@ -302,6 +302,23 @@
       "demoMemberId": "member-fair-demo-3",
       "createdAt": "2026-12-14T06:15:56.777Z",
       "loginMode": "room-code"
+    },
+    {
+      "id": "0677118e-4c3e-4b1d-8bc2-040692fa5f72",
+      "email": "cy0459@ewhin.net",
+      "name": "이채영",
+      "schoolName": "시흥고등학교",
+      "role": "teacher",
+      "approvalStatus": "pending",
+      "approvalRequestedAt": "2026-12-14T10:49:13.753Z",
+      "emailVerified": false,
+      "emailVerificationStatus": "deferred",
+      "isAdmin": false,
+      "demoAccount": false,
+      "passwordSalt": "research-teacher-eaddfc65-fca0-4e13-8f4d-2fd45363d395",
+      "passwordHash": "d8ccc9ac0fbe944176bd9f85232ee543345233c2b6a342a2c0bb80a2e13b2096",
+      "mustChangePassword": false,
+      "createdAt": "2026-12-14T10:49:13.789Z"
     }
   ],
   "projects": [
@@ -788,7 +805,7 @@
         "nextStep": "관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.",
         "concepts": [],
         "methodRevision": "",
-        "updatedAt": "2026-12-14T10:43:55.696Z",
+        "updatedAt": "2026-12-14T10:49:13.792Z",
         "source": "demo"
       },
       "stageHistory": [],
