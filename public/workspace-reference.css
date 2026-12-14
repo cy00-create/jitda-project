@@ -320,6 +320,59 @@ body:not(.student-mode) #appShell .sidebar-section-head,body:not(.student-mode) 
   #appShell .student-growth-card-top{flex-wrap:wrap}
   #appShell .growth-evidence-head{align-items:flex-start;flex-direction:column}
 }
+
+/* Final pass: enlarge research-topic setup and stage rail labels. */
+body.student-mode #appShell .topic-setup-inline{gap:9px 12px!important;padding:12px 14px!important}
+body.student-mode #appShell .topic-editor-heading>strong{font-size:16px!important}
+body.student-mode #appShell .topic-editor-heading>small{font-size:12px!important}
+body.student-mode #appShell .topic-setup-inline>label{gap:6px!important;font-size:14px!important}
+body.student-mode #appShell .topic-setup-inline input,body.student-mode #appShell .topic-setup-inline select{height:46px!important;min-height:46px!important;padding:0 12px!important;font-size:16px!important}
+body.student-mode #appShell .topic-editor-actions button{height:44px!important;min-height:44px!important;padding:0 13px!important;font-size:14px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-card{padding:12px 10px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-heading{font-size:14px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-heading strong{font-size:16px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{min-height:32px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>span{width:27px!important;height:27px!important;font-size:13px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>small{font-size:14px!important;line-height:1.5!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row{min-height:88px!important;padding-bottom:27px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{min-height:68px!important;padding-bottom:4px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:34px!important;bottom:8px!important;left:12px!important;width:2px!important}
+body.student-mode #appShell .student-mentor-page .student-stage-quota{margin:5px 0 0 36px!important;font-size:12px!important;line-height:1.5!important}
+body.student-mode #appShell .student-mentor-page .mentor-material-panel h2{font-size:14px!important}
+body.student-mode #appShell .student-mentor-page .mentor-material-link strong{font-size:12px!important;line-height:1.45!important}
+body.student-mode #appShell .student-mentor-page .mentor-material-link small{font-size:10px!important}
+body.student-mode #appShell .student-mentor-page .student-usage-guide>strong{font-size:13px!important}
+body.student-mode #appShell .student-mentor-page .student-usage-guide>p{font-size:11px!important;line-height:1.55!important}
+@media(max-width:760px){
+ body.student-mode #appShell .student-mentor-page .topic-editor-heading>strong{font-size:14px!important}
+ body.student-mode #appShell .student-mentor-page .topic-editor-heading>small{font-size:11px!important}
+ body.student-mode #appShell .student-mentor-page .topic-setup-inline>label{font-size:12px!important}
+ body.student-mode #appShell .student-mentor-page .topic-setup-inline input,body.student-mode #appShell .student-mentor-page .topic-setup-inline select{font-size:14px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading{font-size:12px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading strong{font-size:14px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>small{font-size:12px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-quota{font-size:10px!important}
+}
+@media(max-width:520px){
+ body.student-mode #appShell .student-mentor-page .topic-editor-heading>strong{font-size:12px!important}
+ body.student-mode #appShell .student-mentor-page .topic-editor-heading>small{font-size:10px!important}
+ body.student-mode #appShell .student-mentor-page .topic-setup-inline>label{font-size:10px!important}
+ body.student-mode #appShell .student-mentor-page .topic-setup-inline input,body.student-mode #appShell .student-mentor-page .topic-setup-inline select{height:38px!important;min-height:38px!important;padding:0 7px!important;font-size:12px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-card{padding:8px 6px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading{font-size:10px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading strong{font-size:11px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row{min-height:74px!important;padding-bottom:20px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{min-height:58px!important;padding-bottom:3px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{min-height:26px!important;gap:4px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>span{width:21px!important;height:21px!important;font-size:10px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>small{font-size:10px!important;line-height:1.4!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:28px!important;bottom:6px!important;left:9px!important}
+ body.student-mode #appShell .student-mentor-page .student-stage-quota{margin:4px 0 0 26px!important;font-size:8px!important}
+ body.student-mode #appShell .student-mentor-page .mentor-material-link strong{font-size:9px!important}
+ body.student-mode #appShell .student-mentor-page .mentor-material-link small{font-size:8px!important}
+ body.student-mode #appShell .student-mentor-page .student-usage-guide>strong{font-size:9px!important}
+ body.student-mode #appShell .student-mentor-page .student-usage-guide>p{font-size:8px!important}
+}
 /* Stretch the vertical research-stage rail to use the sidebar's available height. */
 body.student-mode #appShell .student-mentor-page .student-stage-card{display:flex!important;flex-direction:column;flex:1 1 0!important;min-height:0!important;overflow:auto}
 body.student-mode #appShell .student-mentor-page .student-stage-track-vertical{display:flex!important;flex:1 1 auto;flex-direction:column;justify-content:space-between;min-height:0;margin-top:12px}
