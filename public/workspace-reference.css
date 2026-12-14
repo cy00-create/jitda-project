@@ -1899,6 +1899,16 @@ body:not(.student-mode) #appShell .dashboard-stage-step.is-empty .dashboard-stag
 @media(max-width:760px){body:not(.student-mode) #appShell .dashboard-stage-timeline{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}body:not(.student-mode) #appShell .dashboard-stage-step{grid-template-rows:minmax(54px,auto) auto 7px;gap:5px;padding:0 2px 5px}body:not(.student-mode) #appShell .dashboard-stage-step-label{min-height:54px;padding:5px 4px;font-size:14px}}
 @media(max-width:520px){body:not(.student-mode) #appShell .dashboard-stage-timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body:not(.student-mode) #appShell .dashboard-stage-step{grid-template-rows:minmax(48px,auto) auto 6px;gap:5px;padding:0 2px 5px}body:not(.student-mode) #appShell .dashboard-stage-step-label{min-height:48px;padding:4px 5px;font-size:13px;line-height:1.18}body:not(.student-mode) #appShell .dashboard-stage-step-count{font-size:22px}body:not(.student-mode) #appShell .dashboard-stage-step .dashboard-stage-density-fill{height:6px}}
 
+@media(min-width:761px){
+  body:not(.student-mode) #appShell .dashboard-stage-chronology{grid-template-columns:minmax(0,1fr) 205px;column-gap:17px;row-gap:14px;align-items:center}
+  body:not(.student-mode) #appShell .dashboard-stage-heading{grid-column:1;grid-row:1;align-self:end}
+  body:not(.student-mode) #appShell .dashboard-stage-board{display:contents}
+  body:not(.student-mode) #appShell .dashboard-stage-timeline{grid-column:1;grid-row:2;align-self:start}
+  body:not(.student-mode) #appShell .dashboard-stage-status-groups{grid-column:2;grid-row:1 / span 2;align-self:center;justify-self:stretch}
+  body:not(.student-mode) #appShell .dashboard-stage-selection{grid-column:1 / -1;grid-row:3}
+}
+@media(max-width:760px){body:not(.student-mode) #appShell .dashboard-stage-board{display:grid!important;grid-template-columns:1fr!important}}
+
 body:not(.student-mode) #appShell .dashboard-stage-assignment{display:grid;gap:10px;padding:13px;border:1px solid #d9e5f2;border-radius:10px;background:#f7faff}
 body:not(.student-mode) #appShell .dashboard-stage-assignment>div strong{color:#193b68;font-size:14px;font-weight:750}
 body:not(.student-mode) #appShell .dashboard-stage-assignment>div p{margin:4px 0 0;color:#627994;font-size:11px;line-height:1.5}
