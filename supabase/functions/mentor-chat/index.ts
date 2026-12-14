@@ -190,7 +190,9 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     if (!bytes.length || bytes.length > 2 * 1024 * 1024) return fail(400, '자료 파일은 2MB 이하로 올려 주세요.');
     const id = body.restoreMaterial?.id || crypto.randomUUID();
-    const storagePath = `${user.id}/materials/${id}/${filename}`;
+    const extension = filename.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+    const storageName = `file.${extension}`;
+    const storagePath = `${user.id}/materials/${id}/${storageName}`;
     const mimeType = String(body.mimeType || 'application/octet-stream').slice(0, 100);
     const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
     if (uploadError) return fail(400, `자료 파일 업로드 실패: ${uploadError.message}`);
