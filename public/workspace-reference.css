@@ -1968,7 +1968,7 @@ body:not(.student-mode) #appShell .course-list-edit-actions{display:flex;justify
 body:not(.student-mode) #appShell .course-list-edit-actions button{min-height:38px;padding:0 12px;font-size:11px}
 @media(max-width:600px){body:not(.student-mode) #appShell .course-list-section{margin-top:22px}body:not(.student-mode) #appShell .course-list-card{padding:14px}}
 
-body:not(.student-mode) #appShell .class-setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:16px;margin:18px 0 24px}
+body:not(.student-mode) #appShell .class-setup-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:none;align-items:stretch;gap:16px;margin:18px 0 24px}
 body:not(.student-mode) #appShell .managed-classes-card{min-width:0}
 body:not(.student-mode) #appShell .managed-classes-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
 body:not(.student-mode) #appShell .managed-classes-heading h2{margin:4px 0 0;color:#1d3d60;font-size:19px}
