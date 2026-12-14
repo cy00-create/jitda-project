@@ -1083,6 +1083,19 @@ body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border
 .teacher-orientation-next{min-height:42px;padding:0 15px;border:1px solid #155eef;border-radius:8px;background:#155eef;color:#fff;font-size:13px;font-weight:700}
 .teacher-orientation-next span{margin-left:7px}
 @media(max-width:520px){.teacher-orientation-coachmark{gap:8px;padding:16px}.teacher-orientation-coachmark h2{font-size:17px}.teacher-orientation-copy p{font-size:13px;line-height:1.55}}
+
+/* Dashboard KPIs: a clean typographic row, not four separate tiles. */
+body:not(.student-mode) #appShell .view-root .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:15px 0 20px;padding:10px 2px;border:0;border-bottom:1px solid #e2e9f1;border-radius:0;background:transparent;box-shadow:none}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article,
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article.metric-attention{display:flex;min-width:0;min-height:110px;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border:0;border-right:1px solid #e4eaf1;border-radius:0;background:transparent;box-shadow:none;text-align:center}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:last-child{border-right:0}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{order:0;display:block;margin:0 0 2px;color:#153766;font-size:42px;font-weight:850;letter-spacing:-.075em;line-height:1;text-shadow:0 2px 0 #e5edf7,0 7px 13px #193b661e;transform:skewX(-5deg)}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong small{margin-left:3px;color:#42658f;font-size:15px;font-weight:700;letter-spacing:-.02em;text-shadow:none}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{order:1;color:#415a77;font-size:13px;font-weight:700;line-height:1.4}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>.metric-foot{order:2;margin:0;padding:0;color:#8290a1;font-size:10px;font-weight:450;line-height:1.4;text-align:center}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:before{display:none}
+@media(max-width:760px){body:not(.student-mode) #appShell .view-root .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:6px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{min-height:94px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(2){border-right:0}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(-n+2){border-bottom:1px solid #e4eaf1}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:36px}}
+@media(max-width:420px){body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{padding:9px 5px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:32px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.student-orientation-coachmark{animation:none}}
 
 /* Full-screen stage mentor diagnosis dialog */
@@ -1583,3 +1596,16 @@ body.student-mode #appShell .student-usage-guide>p{font-size:11px!important}
  body.student-mode #appShell .student-usage-guide>strong{font-size:9px!important}
  body.student-mode #appShell .student-usage-guide>p{font-size:8px!important}
 }
+
+/* Dashboard KPI row: centered labels and large, lightly tilted figures. */
+body:not(.student-mode) #appShell .view-root .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:15px 0 20px;padding:10px 0;border:0;border-bottom:1px solid #e3eaf2;border-radius:0;background:transparent;box-shadow:none}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article,
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article.metric-attention{display:flex;min-width:0;min-height:116px;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:12px 10px;border:0;border-right:1px solid #e5ebf2;border-radius:0;background:transparent;box-shadow:none;text-align:center}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:last-child{border-right:0}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:before{display:none!important}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{order:0;display:block;margin:0 0 2px;color:#173a6b;font-size:46px;font-weight:850;line-height:1;letter-spacing:-.075em;text-shadow:0 2px 0 #e0e9f4,0 8px 13px #18385f24;transform:skewX(-5deg)}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong small{margin-left:3px;color:#42658f;font-size:15px;font-weight:700;letter-spacing:0;text-shadow:none}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{order:1;color:#405a79;font-size:13px;font-weight:700;line-height:1.45}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>.metric-foot{order:2;margin:0;padding:0;color:#7d8ca0;font-size:10px;font-weight:450;line-height:1.4;text-align:center}
+@media(max-width:700px){body:not(.student-mode) #appShell .view-root .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:0}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{min-height:98px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(2){border-right:0}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(-n+2){border-bottom:1px solid #e5ebf2}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:38px}}
+@media(max-width:420px){body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{padding:9px 4px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:33px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{font-size:11px}}
