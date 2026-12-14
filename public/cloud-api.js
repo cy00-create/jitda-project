@@ -423,25 +423,18 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/classes' && method === 'POST') {
-    const user = await withTimeout(currentProfile(), 10000, '교사 계정 확인');
     const projectId = String(body.projectId || '');
     const name = String(body.name || body.className || '').trim();
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
-    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
-    const { data: project, error: projectError } = await withTimeout(supabase.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle().abortSignal(AbortSignal.timeout(12000)), 13000, '수업 확인');
-    if (projectError) throw fail(`수업 확인 실패: ${projectError.message}`, 400);
-    if (!project || project.owner_id !== user.id) throw fail('이 수업을 만든 교사 계정으로 로그인했는지 확인해 주세요.', 403);
+    const classId = crypto.randomUUID();
     const metadata = {
       grade: String(body.grade || '').trim().slice(0, 30),
       membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
       expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
     };
-    const { data: existing, error: duplicateError } = await withTimeout(supabase.from('classes').select('id, project_id, name, metadata, created_at').eq('project_id', projectId).eq('name', name.slice(0, 80)).limit(1).maybeSingle().abortSignal(AbortSignal.timeout(12000)), 13000, '중복 학급 확인');
-    if (duplicateError) throw fail(`중복 학급 확인 실패: ${duplicateError.message}`, 400);
-    if (existing) throw fail(`“${name}” 학급이 이미 있습니다. 오른쪽 학급 목록을 새로고침해 확인해 주세요.`, 409);
-    const { data: classRow, error } = await withTimeout(supabase.from('classes').insert({ project_id: projectId, name: name.slice(0, 80), metadata }).select('id, project_id, name, metadata, created_at').single().abortSignal(AbortSignal.timeout(15000)), 16000, '학급 저장');
+    const { error } = await withTimeout(supabase.from('classes').insert({ id: classId, project_id: projectId, name: name.slice(0, 80), metadata }).abortSignal(AbortSignal.timeout(12000)), 13000, '학급 저장');
     if (error) throw fail(`학급 저장 실패: ${error.message}`, 400);
-    return { handled: true, data: { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } } };
+    return { handled: true, data: { class: { id: classId, projectId, name: name.slice(0, 80), ...metadata } } };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {
