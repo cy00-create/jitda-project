@@ -52,6 +52,7 @@ let processDiagnosisBusyTeamId = '';
 let processDiagnosisError = '';
 let processDiagnosisPreviousOverflow = '';
 let processDiagnosisPreviousScroll = { windowY: 0, mainTop: 0 };
+let teacherOrientationState = null;
 let chatThreadId = crypto.randomUUID();
 let pendingFiles = [];
 let toastTimer;
@@ -141,6 +142,7 @@ function openApp() {
     view = 'dashboard';
   }
   renderNavigation(); renderView(view);
+  if (!isStudent) maybeStartTeacherOrientation();
   requestAnimationFrame(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     if (mainArea) mainArea.scrollTop = 0;
@@ -251,6 +253,73 @@ function removeRepresentativeLabels(root) {
     if (node.textContent.trim() === '대표') node.remove();
   });
 }
+
+const teacherOrientationSteps = [
+  { view: 'dashboard', selector: '.dashboard-stage-chronology', title: '대시보드에서 전체 흐름을 살펴보세요', body: ['위 필터에서 수업·학급·연구팀 범위를 고를 수 있습니다.', '연구 단계별 팀 수를 누르면 해당 단계의 팀 목록이 열립니다.', '팀을 선택하면 요약과 상세 기록을 확인할 수 있습니다.'] },
+  { view: 'courses', selector: '.course-admin-tabs', title: '수업과 학급을 먼저 준비해요', body: ['수업 및 프로젝트를 만들고 학급을 설정합니다.', 'AI 이용 조건 탭에서 질문 한도와 연구 운영 조건을 관리할 수 있습니다.'] },
+  { view: 'students', selector: '.student-admin-tabs', title: '학생과 연구팀을 편성해요', body: ['학생 명단을 등록한 뒤 팀원을 배정합니다.', '팀별 입장 코드를 복사해 학생에게 전달할 수 있습니다.'] },
+  { view: 'process', selector: '.process-page .analytics-tabs', title: '연구 과정과 지도 항목을 확인해요', body: ['교사 확인 사항에서 안전·윤리·지도 점검이 필요한 팀을 살펴봅니다.', '상세 내용 확인 탭에서 팀별 AI 멘토 진단과 원문을 볼 수 있습니다.'] },
+  { view: 'growth', selector: '.growth-roster-heading', title: '학생의 실제 성장 근거를 살펴봐요', body: ['학생을 선택해 활동·변화·근거 기록을 확인합니다.', 'AI 제안과 학생이 실제로 수행한 행동은 구분해 검토해 주세요.'] }
+];
+
+function closeTeacherOrientation(markSeen = true) {
+  const coachmark = $('#teacherOrientationCoachmark');
+  teacherOrientationState?.target?.classList.remove('teacher-orientation-target');
+  coachmark?.remove();
+  if (markSeen && user?.id) localStorage.setItem(`teacher-orientation:${user.id}`, 'done');
+  teacherOrientationState = null;
+}
+
+async function showTeacherOrientationStep() {
+  const state = teacherOrientationState;
+  if (!state) return;
+  const step = teacherOrientationSteps[state.step];
+  if (!step) { closeTeacherOrientation(true); return; }
+  if (view !== step.view) await navigate(step.view);
+  if (!teacherOrientationState || teacherOrientationState !== state) return;
+  const target = $(step.selector, $('#viewRoot'));
+  if (!target) {
+    const next = teacherOrientationSteps.findIndex((item, index) => index > state.step && $(item.selector, $('#viewRoot')));
+    if (next >= 0) { state.step = next; await showTeacherOrientationStep(); return; }
+    closeTeacherOrientation(true); return;
+  }
+  state.target?.classList.remove('teacher-orientation-target');
+  target.classList.add('teacher-orientation-target');
+  state.target = target;
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  let coachmark = $('#teacherOrientationCoachmark');
+  if (!coachmark) {
+    coachmark = document.createElement('section');
+    coachmark.id = 'teacherOrientationCoachmark';
+    coachmark.className = 'teacher-orientation-coachmark';
+    coachmark.setAttribute('role', 'dialog');
+    coachmark.setAttribute('aria-modal', 'false');
+    document.body.append(coachmark);
+  }
+  coachmark.innerHTML = `<span class="teacher-orientation-count">교사 화면 사용 안내 · ${state.step + 1} / ${teacherOrientationSteps.length}</span><button type="button" class="teacher-orientation-close" data-teacher-guide-close aria-label="안내 닫기">×</button><h2>${esc(step.title)}</h2><div class="teacher-orientation-copy">${step.body.map((line) => `<p>${esc(line)}</p>`).join('')}</div><div class="teacher-orientation-actions"><button type="button" class="teacher-orientation-skip" data-teacher-guide-close>건너뛰기</button><button type="button" class="teacher-orientation-next" data-teacher-guide-next>${state.step === teacherOrientationSteps.length - 1 ? '완료' : '다음'} <span>→</span></button></div>`;
+  const rect = target.getBoundingClientRect();
+  const width = Math.min(410, window.innerWidth - 28);
+  coachmark.style.width = `${width}px`;
+  coachmark.style.left = `${Math.max(14, Math.min(window.innerWidth - width - 14, rect.left + Math.max(0, (rect.width - width) / 2)))}px`;
+  const estimatedHeight = 245;
+  coachmark.style.top = rect.bottom + estimatedHeight + 14 < window.innerHeight ? `${rect.bottom + 12}px` : `${Math.max(12, rect.top - estimatedHeight - 12)}px`;
+  $$('[data-teacher-guide-close]', coachmark).forEach((button) => button.addEventListener('click', () => closeTeacherOrientation(true)));
+  $('[data-teacher-guide-next]', coachmark)?.addEventListener('click', async () => {
+    if (state.step >= teacherOrientationSteps.length - 1) { closeTeacherOrientation(true); return; }
+    state.step += 1;
+    await showTeacherOrientationStep();
+  });
+}
+
+function maybeStartTeacherOrientation() {
+  if (user?.role !== 'teacher' || teacherOrientationState || localStorage.getItem(`teacher-orientation:${user.id}`) === 'done') return;
+  teacherOrientationState = { step: 0, target: null };
+  requestAnimationFrame(() => showTeacherOrientationStep());
+}
+
+document.addEventListener('keydown', (event) => {
+  if (teacherOrientationState && event.key === 'Escape') { event.preventDefault(); closeTeacherOrientation(true); }
+});
 
 function renderScopeNav() {
   const projects = data.projects;
@@ -1637,7 +1706,7 @@ function renderGrowthRefined() {
     return `<article class="student-growth-card"><div class="student-growth-card-top"><span class="student-growth-avatar" aria-hidden="true">${esc(member.name.slice(0, 1))}</span><div><h3>${esc(member.name)}${member.representative ? '<small>대표</small>' : ''}${member.demoAccount ? '<small class="demo-student-badge">시연</small>' : ''}</h3><p>${esc(member.studentNumber || '학번 기록 없음')} · ${esc(member.teamName)}</p></div><span class="growth-evidence-count">${evidenceCountLabel} ${evidenceCount}건</span></div><dl class="student-growth-summary"><div><dt>주요 탐구 활동</dt><dd>${esc(growthActivityPreview(member))}</dd></div><div><dt>확인된 문제 해결·변화</dt><dd>${esc(growthChangePreview(member))}</dd></div></dl><div class="student-growth-card-actions"><button type="button" class="small-outline" data-growth-select-student="${esc(member.teamId)}::${esc(member.id)}">상세 분석 보기</button>${draft ? '' : `<button type="button" class="primary-button generate-growth" data-team-id="${esc(member.teamId)}" data-member-id="${esc(member.id)}" ${member.recordCount ? '' : 'disabled'}>${member.recordCount ? '근거 분석 만들기' : '학생 기록 없음'}</button>`}</div></article>`;
   }).join('');
   const scopeLabel = scope.allProjects ? '전체 수업 및 프로젝트' : `${scope.project?.name || ''}${scope.selectedClass ? ` · ${scope.selectedClass.name}` : scope.project?.type === 'event' ? ' · 등록 연구팀' : ' · 모든 학급'}`;
-  return `<section class="page-content growth-page"><div class="page-heading"><div><h1>학생 성장 분석</h1><p>연구 중 발견한 문제와 실제 행동, 방법의 수정과 변화를 근거 기록으로 살펴봅니다.</p></div></div><div class="growth-warning">질문 횟수나 AI 피드백만으로 성장 여부를 판단하지 않습니다. 학생이 실제로 적용한 행동과 변화가 근거에서 확인될 때만 표시합니다.</div>${renderAnalyticsSelectors('growth', teams)}<div class="growth-metric-grid"><article><span>분석 대상 학생</span><strong>${students.length}<small>명</small></strong><p>${esc(scopeLabel)}</p></article><article><span>축적된 탐구 기록</span><strong>${recordTotal}<small>건</small></strong><p>학생 질문과 제출 자료 · 활동량은 평가 점수가 아닙니다</p></article><article class="growth-metric-confirmed"><span>실제 변화가 확인된 기록</span><strong>${changeTotal}<small>건</small></strong><p>학생 개인 근거에 실제 반영과 변화가 함께 기록된 경우</p></article></div><div class="growth-roster-heading"><div><h2>학생별 탐구 활동</h2><p>학생 간 순위가 아니라 각 학생의 근거와 변화 여부를 따로 보여줍니다.</p></div><span>${students.length}명</span></div><div class="student-growth-list">${studentCards || '<p class="empty-state">선택 범위에 승인된 연구팀 학생이 없습니다.</p>'}</div>${selectedModal}</section>`;
+  return `<section class="page-content growth-page"><div class="page-heading"><div><h1>학생 성장 분석</h1><p>연구 중 발견한 문제와 실제 행동, 방법의 수정과 변화를 근거 기록으로 살펴봅니다. 질문 횟수나 AI 피드백만으로 성장을 판단하지 않으며, 실제 적용과 변화가 근거에서 확인될 때만 표시합니다.</p></div></div>${renderAnalyticsSelectors('growth', teams)}<div class="growth-metric-grid"><article><span>분석 대상 학생</span><strong>${students.length}<small>명</small></strong><p>${esc(scopeLabel)}</p></article><article><span>축적된 탐구 기록</span><strong>${recordTotal}<small>건</small></strong><p>학생 질문과 제출 자료 · 활동량은 평가 점수가 아닙니다</p></article><article class="growth-metric-confirmed"><span>실제 변화가 확인된 기록</span><strong>${changeTotal}<small>건</small></strong><p>학생 개인 근거에 실제 반영과 변화가 함께 기록된 경우</p></article></div><div class="growth-roster-heading"><div><h2>학생별 탐구 활동</h2><p>학생 간 순위가 아니라 각 학생의 근거와 변화 여부를 따로 보여줍니다.</p></div><span>${students.length}명</span></div><div class="student-growth-list">${studentCards || '<p class="empty-state">선택 범위에 승인된 연구팀 학생이 없습니다.</p>'}</div>${selectedModal}</section>`;
 }
 
 function renderGrowthStudentDetailModal(member) {

@@ -1038,16 +1038,44 @@ body:not(.student-mode) #appShell .team-conversation-overlay #closeTeamConversat
 
 /* Shared teacher scope filters stand apart from the content below. */
 body:not(.student-mode) #appShell .view-root .unified-analytics-filter,
-body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{position:relative;margin:0 0 18px;padding:16px 17px 15px 20px;border:2px solid #173567!important;border-radius:12px;background:#f5f8fd!important;box-shadow:0 3px 12px #1735670b!important}
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{position:relative;display:flex;align-items:end;gap:13px;margin:0 0 18px;padding:16px 18px;border:1px solid #d8e3f0!important;border-radius:14px;background:linear-gradient(180deg,#fff 0%,#fbfcff 100%)!important;box-shadow:0 5px 16px #193a650d,0 1px 3px #193a6509!important}
 body:not(.student-mode) #appShell .view-root .unified-analytics-filter:before,
-body:not(.student-mode) #appShell .view-root .dashboard-filter-bar:before{position:absolute;top:10px;bottom:10px;left:7px;width:3px;border-radius:3px;background:#e1bd37;content:''}
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar:before{position:absolute;top:12px;bottom:12px;left:0;width:3px;border-radius:0 3px 3px 0;background:#244d7d;content:''}
 body:not(.student-mode) #appShell .view-root .unified-analytics-filter>label,
 body:not(.student-mode) #appShell .view-root .dashboard-filter-bar>label{color:#294366;font-size:12px;font-weight:700}
 body:not(.student-mode) #appShell .view-root .unified-analytics-filter select,
-body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border-color:#cbd8e8;background:#fff;color:#203b5f}
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border-color:#d4dfed;background:#fff;color:#203b5f;box-shadow:inset 0 1px 2px #18365b08}
 body:not(.student-mode) #appShell .view-root .unified-analytics-filter .filter-result-count,
 body:not(.student-mode) #appShell .view-root .dashboard-filter-bar .filter-result-count{color:#173567;font-size:12px;font-weight:750}
-@media(max-width:620px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter,body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{padding:13px 12px 12px 17px;margin-bottom:14px;border-width:2px!important}}
+@media(max-width:900px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter{flex-wrap:wrap}}
+@media(max-width:620px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter,body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{align-items:stretch;flex-direction:column;gap:9px;padding:13px 12px 12px 17px;margin-bottom:14px}}
+
+/* Growth guidance reads as a subtitle, not an alert panel. */
+#appShell .growth-page .growth-warning{margin:4px 0 16px;padding:0;border:0;border-radius:0;background:transparent;color:#61758d;font-size:13px;line-height:1.65}
+/* Final refined filter card and teacher first-use tour. */
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{display:flex;align-items:flex-end;gap:14px;margin:0 0 18px;padding:17px 18px;border:1px solid #dfe7f1!important;border-radius:13px;background:#fff!important;box-shadow:0 7px 22px #18385f10,0 1px 3px #18385f09!important}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter:before,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar:before{display:none!important}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter>label,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar>label{color:#425b7b;font-size:12px;font-weight:700}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter select,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border-color:#d8e2ee;border-radius:8px;background:#fbfcfe;color:#213d60;box-shadow:inset 0 1px 2px #17365b08}
+@media(max-width:900px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter{flex-wrap:wrap}}
+@media(max-width:620px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter,body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{align-items:stretch;flex-direction:column;gap:9px;padding:13px 14px;margin-bottom:14px}}
+
+.teacher-orientation-target{position:relative!important;z-index:270!important;outline:3px solid #e3bd25!important;outline-offset:5px!important;box-shadow:0 0 0 9px #fff7d9,0 0 0 100vmax #102a6658!important;border-radius:11px}
+.teacher-orientation-coachmark{position:fixed;z-index:500;display:grid;gap:10px;max-width:calc(100vw - 32px);padding:20px 21px 17px;border:2px solid #e1bb2c;border-radius:15px;background:#fff;box-shadow:0 15px 42px #102a6628,0 0 0 4px #fff7d4;color:#304965;animation:orientationPop .18s ease-out}
+.teacher-orientation-count{color:#5278a5;font-size:11px;font-weight:750}
+.teacher-orientation-coachmark h2{margin:0;padding-right:30px;color:#102a66;font-size:19px;font-weight:800;line-height:1.4}
+.teacher-orientation-copy{display:grid;gap:6px}
+.teacher-orientation-copy p{margin:0;color:#344f70;font-size:14px;line-height:1.65}
+.teacher-orientation-close{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:31px;height:31px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#596f89;font-size:20px;line-height:1}
+.teacher-orientation-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:3px}
+.teacher-orientation-skip{min-height:38px;padding:0 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:#75869b;font-size:12px}
+.teacher-orientation-next{min-height:42px;padding:0 15px;border:1px solid #155eef;border-radius:8px;background:#155eef;color:#fff;font-size:13px;font-weight:700}
+.teacher-orientation-next span{margin-left:7px}
+@media(max-width:520px){.teacher-orientation-coachmark{gap:8px;padding:16px}.teacher-orientation-coachmark h2{font-size:17px}.teacher-orientation-copy p{font-size:13px;line-height:1.55}}
 @media(prefers-reduced-motion:reduce){.student-orientation-coachmark{animation:none}}
 
 /* Full-screen stage mentor diagnosis dialog */
