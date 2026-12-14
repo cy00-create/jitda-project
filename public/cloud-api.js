@@ -339,6 +339,37 @@ export async function supabaseApi(path, options = {}) {
     const project = { id: data.id, name: data.name, year: data.metadata.year, term: data.metadata.term, type: data.project_type, demo: false, settings: data.metadata.settings, classes: [] };
     return { handled: true, data: { project } };
   }
+  const projectRoute = route.match(/^\/api\/teacher\/projects\/([\w-]+)$/);
+  if (projectRoute && method === 'PATCH') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const projectId = projectRoute[1];
+    const { data: project, error: projectError } = await supabase.from('projects').select('id, owner_id, name, project_type, metadata').eq('id', projectId).maybeSingle();
+    if (projectError || !project) throw fail('수업·프로젝트를 찾지 못했습니다.', 404);
+    if (project.owner_id !== user.id) throw fail('이 수업·프로젝트를 수정할 권한이 없습니다.', 403);
+    const metadata = { ...(project.metadata || {}) };
+    const currentSettings = { questionLimit: 30, followupLimit: 5, saveHistory: true, autoStageAnalysis: true, teamMemory: true, stageQuestionLimits: {}, ...(metadata.settings || {}) };
+    const requestedSettings = {
+      questionLimit: Math.max(0, Math.min(1000, Number(body.questionLimit ?? currentSettings.questionLimit) || 0)),
+      followupLimit: Math.max(0, Math.min(30, Number(body.followupLimit ?? currentSettings.followupLimit) || 0)),
+      inactiveDays: Math.max(1, Math.min(90, Number(body.inactiveDays ?? currentSettings.inactiveDays) || 7)),
+      saveHistory: body.saveHistory === undefined ? currentSettings.saveHistory : Boolean(body.saveHistory),
+      autoStageAnalysis: body.autoStageAnalysis === undefined ? currentSettings.autoStageAnalysis : Boolean(body.autoStageAnalysis),
+      teamMemory: body.teamMemory === undefined ? currentSettings.teamMemory : Boolean(body.teamMemory),
+      stageQuestionLimits: body.stageQuestionLimits && typeof body.stageQuestionLimits === 'object' ? body.stageQuestionLimits : currentSettings.stageQuestionLimits || {}
+    };
+    const allocationTotal = Object.values(requestedSettings.stageQuestionLimits).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+    if ((requestedSettings.questionLimit === 0 && allocationTotal !== 0) || (requestedSettings.questionLimit > 0 && allocationTotal !== requestedSettings.questionLimit)) throw fail('연구 단계별 질문 합계를 전체 질문 허용 횟수에 맞춰 주세요.');
+    metadata.year = String(body.year ?? metadata.year ?? '').trim().slice(0, 30);
+    metadata.term = String(body.term ?? metadata.term ?? '').trim().slice(0, 20);
+    metadata.settings = requestedSettings;
+    const name = String(body.name ?? project.name).trim().slice(0, 100);
+    if (!name) throw fail('수업·프로젝트 이름을 입력해 주세요.');
+    const projectType = body.type === undefined ? project.project_type : body.type === 'event' ? 'event' : 'course';
+    const { error } = await supabase.from('projects').update({ name, project_type: projectType, metadata, updated_at: new Date().toISOString() }).eq('id', projectId).eq('owner_id', user.id);
+    if (error) throw fail(error.message || '수업·프로젝트 설정을 저장하지 못했습니다.', 400);
+    return { handled: true, data: { ok: true } };
+  }
   if (route === '/api/teacher/classes' && method === 'POST') {
     const user = await currentProfile();
     const projectId = String(body.projectId || '');
