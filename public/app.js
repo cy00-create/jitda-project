@@ -2242,7 +2242,7 @@ function bindStudents() {
   }));
   const bulkForm = $('#bulkStudentForm');
   const rosterHelp = $('.muted-copy', bulkForm?.parentElement || document);
-  if (rosterHelp) rosterHelp.textContent = '출석부는 10행부터 D열 학년·G열 반을 학생 원반으로, H열 번호·I열 이름을 읽습니다. 여러 원반 학생을 위에서 선택한 수업 운영 학급에 함께 등록하며, 원반 표시는 별도로 보존됩니다.';
+  if (rosterHelp) rosterHelp.textContent = '나이스에서 과목 출석부(xlsx)를 업로드해주세요.';
   const singleForm = $('#singleStudentForm');
   if (singleForm && !$('[name="homeClassName"]', singleForm)) {
     const label = document.createElement('label'); label.textContent = '학생 원반 (선택)';
