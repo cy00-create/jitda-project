@@ -64,8 +64,7 @@ async function ensureDefaultResearchGuidance(user) {
   } catch (error) {
     console.warn('기본 연구 지도 자료 자동 등록은 실패했지만 교사 로그인을 계속합니다.', error);
     const detail = String(error?.message || '');
-    if (/bucket|storage|저장소/i.test(detail)) return '로그인했습니다. 기본 지침 파일 저장소 설정이 끝나지 않아 자료만 등록하지 못했어요. 최신 supabase/schema.sql을 다시 실행해 주세요.';
-    return '로그인했습니다. 기본 연구 지도 자료 자동 등록에 실패했습니다. 공통 자료 화면에서 다시 시도해 주세요.';
+    return `기본 연구 지도 자료 등록 실패: ${detail || 'Supabase 저장 오류를 확인하지 못했습니다.'}`;
   }
 }
 
