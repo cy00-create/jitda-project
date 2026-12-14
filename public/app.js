@@ -661,15 +661,23 @@ function renderStudentOrientationStep() {
   const isRepresentative = Boolean(team?.currentMemberIsRepresentative);
   const steps = [
     { title: isRepresentative ? '먼저 연구 주제를 입력해 주세요' : '대표 학생이 연구 주제를 입력해요', body: isRepresentative ? '팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' : '연구 주제는 팀 대표 학생이 입력하고 확정합니다.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있어요.' },
+    { title: isRepresentative ? '연구 유형도 선택해 주세요' : '연구 유형을 확인해요', body: isRepresentative ? '연구 유형 선택 칸에서 실험·문헌·조사 등 팀 연구에 맞는 유형을 골라주세요.\n유형과 주제는 대표 학생이 함께 확정합니다.' : '연구 유형은 대표 학생이 주제와 함께 선택합니다.\n팀에서 어떤 방식으로 탐구할지 대표 학생과 확인해 보세요.' },
     { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요.\nAI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다.\n연구를 대신 수행하지는 않아요.', placement: 'above' },
     { title: '질문 사용량을 확인해요', body: `새 질문은 단계별 배정 횟수에서 차감됩니다.\n질문 횟수가 제한되어 있으니 신중하게 사용해 주세요.\n같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.` }
   ];
   const current = steps[step];
   const setupForm = $('#topicSetupForm');
   const chatForm = $('#chatForm');
+  if (step === 1 && isRepresentative && setupForm?.hidden) {
+    setupForm.hidden = false;
+    const cancel = $('[data-topic-edit-cancel]', setupForm);
+    if (cancel) cancel.hidden = false;
+  }
   const target = step === 0
     ? (!setupForm?.hidden ? $('.topic-editor-topic', setupForm) : $('.mentor-topic-line'))
     : step === 1
+      ? (!setupForm?.hidden ? $('.topic-editor-type', setupForm) : ($('[data-topic-edit-toggle]') || $('.mentor-topic-line')))
+      : step === 2
       ? (!chatForm?.hidden ? $('#chatInput') : $('.mentor-chat-panel'))
       : $('.student-stage-card');
   if (!target) { closeStudentOrientation(false); return; }
