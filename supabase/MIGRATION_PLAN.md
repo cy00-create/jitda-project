@@ -10,13 +10,14 @@
 
 ## Order of work
 
-1. Re-run `schema.sql` after applying the initial schema. It is designed to be rerun and now includes student roster rows and short-lived room sessions for the existing code-plus-name student entry flow.
-2. Implement and dry-run an idempotent migration from `data/store.json`; map legacy IDs, create Auth identities only where a real email exists, place student uploads/materials in the private Storage bucket, and exclude password hashes/salts.
-3. Confirm row counts and file counts in Supabase before switching any application traffic.
-4. Move code-based student entry, AI calls, roster management, and other privileged actions into server-side Edge Functions. Students without email need a verified anonymous session bound to one team/member.
-5. Replace browser `/api` calls with Supabase Auth/queries/functions while preserving the existing UI and RLS boundaries.
-6. Add a Vite production build for Vercel. Set only the Supabase project URL and publishable key as frontend build variables; keep the service-role and Upstage keys in server-side secrets.
-7. Test teacher/student access separation, room-code rotation, file privacy, record-preserving deletes, password recovery, and realtime conversations before deployment.
+1. Run the latest `schema.sql`. It is designed to be rerun and includes student roster rows, short-lived room sessions, and a combined teacher/admin profile for the supplied project owner.
+2. Create the supplied teacher Auth account in Supabase Authentication. The migration preflight confirms this account exists before writing any records.
+3. Dry-run and then run the idempotent `npm run migrate:supabase -- --teacher-email=... [--apply]`; it maps legacy IDs, keeps student identities as roster rows, puts files in private Storage, and excludes password hashes/salts.
+4. Confirm row counts and file counts in Supabase before switching any application traffic.
+5. Move code-based student entry, AI calls, roster management, and other privileged actions into server-side Edge Functions. Students without email need a verified anonymous session bound to one team/member.
+6. Replace browser `/api` calls with Supabase Auth/queries/functions while preserving the existing UI and RLS boundaries.
+7. Add a Vite production build for Vercel. Set only the Supabase project URL and publishable key as frontend build variables; keep the service-role and Upstage keys in server-side secrets.
+8. Test teacher/student access separation, room-code rotation, file privacy, record-preserving deletes, password recovery, and realtime conversations before deployment.
 
 ## Do not switch over yet
 

@@ -8,6 +8,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   legacy_id text unique,
   role text not null check (role in ('teacher', 'student', 'admin')),
+  is_admin boolean not null default false,
   display_name text not null default '',
   school_name text not null default '',
   disabled boolean not null default false,
@@ -15,6 +16,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists is_admin boolean not null default false;
 
 create table if not exists public.projects (
   id uuid primary key default gen_random_uuid(),
@@ -216,6 +218,16 @@ as $$
   select role from public.profiles where id = (select auth.uid()) and disabled = false
 $$;
 
+create or replace function public.has_admin_access()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select p.is_admin or p.role = 'admin' from public.profiles p where p.id = (select auth.uid()) and p.disabled = false), false)
+$$;
+
 create or replace function public.owns_project(target_project_id uuid)
 returns boolean
 language sql
@@ -237,7 +249,7 @@ security definer
 set search_path = public
 as $$
   select public.owns_project(target_project_id)
-    or public.current_app_role() = 'admin'
+    or public.has_admin_access()
     or exists (
       select 1 from public.teams t
       join public.team_members tm on tm.team_id = t.id
@@ -288,7 +300,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select public.current_app_role() = 'admin'
+  select public.has_admin_access()
     or public.is_team_member(target_team_id)
     or exists (
       select 1 from public.teams t
@@ -298,12 +310,14 @@ as $$
 $$;
 
 revoke all on function public.current_app_role() from public;
+revoke all on function public.has_admin_access() from public;
 revoke all on function public.owns_project(uuid) from public;
 revoke all on function public.can_access_project(uuid) from public;
 revoke all on function public.can_access_class(uuid) from public;
 revoke all on function public.is_team_member(uuid) from public;
 revoke all on function public.can_access_team(uuid) from public;
 grant execute on function public.current_app_role() to authenticated;
+grant execute on function public.has_admin_access() to authenticated;
 grant execute on function public.owns_project(uuid) to authenticated;
 grant execute on function public.can_access_project(uuid) to authenticated;
 grant execute on function public.can_access_class(uuid) to authenticated;
@@ -325,11 +339,11 @@ alter table public.audit_events enable row level security;
 
 drop policy if exists "profiles_read_self_or_admin" on public.profiles;
 create policy "profiles_read_self_or_admin" on public.profiles for select to authenticated
-using (id = (select auth.uid()) or public.current_app_role() = 'admin');
+using (id = (select auth.uid()) or public.has_admin_access());
 
 drop policy if exists "projects_read_owner_or_admin" on public.projects;
 create policy "projects_read_owner_or_admin" on public.projects for select to authenticated
-using (public.can_access_project(id));
+using (public.can_access_project(id) or public.has_admin_access());
 drop policy if exists "projects_owner_insert" on public.projects;
 create policy "projects_owner_insert" on public.projects for insert to authenticated
 with check (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher');
@@ -343,7 +357,7 @@ using (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher')
 
 drop policy if exists "classes_read_project_owner" on public.classes;
 create policy "classes_read_project_owner" on public.classes for select to authenticated
-using (public.can_access_class(id) or public.current_app_role() = 'admin');
+using (public.can_access_class(id) or public.has_admin_access());
 drop policy if exists "classes_owner_insert" on public.classes;
 create policy "classes_owner_insert" on public.classes for insert to authenticated
 with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
@@ -389,7 +403,7 @@ with check (
 
 drop policy if exists "student_roster_teacher_read" on public.student_roster;
 create policy "student_roster_teacher_read" on public.student_roster for select to authenticated
-using (public.owns_project(project_id) or public.current_app_role() = 'admin');
+using (public.owns_project(project_id) or public.has_admin_access());
 drop policy if exists "student_roster_teacher_insert" on public.student_roster;
 create policy "student_roster_teacher_insert" on public.student_roster for insert to authenticated
 with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
@@ -408,11 +422,11 @@ create policy "messages_student_insert_own_team" on public.messages for insert t
 with check (public.is_team_member(team_id) and author_id = (select auth.uid()) and role = 'user');
 drop policy if exists "messages_teacher_insert" on public.messages;
 create policy "messages_teacher_insert" on public.messages for insert to authenticated
-with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+with check ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id));
 drop policy if exists "messages_teacher_update" on public.messages;
 create policy "messages_teacher_update" on public.messages for update to authenticated
-using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
-with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+using ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id))
+with check ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id));
 
 drop policy if exists "attachments_read_authorized" on public.attachments;
 create policy "attachments_read_authorized" on public.attachments for select to authenticated using (public.can_access_team(team_id));
@@ -424,8 +438,8 @@ create policy "attachments_teacher_insert" on public.attachments for insert to a
 with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
 drop policy if exists "attachments_teacher_update" on public.attachments;
 create policy "attachments_teacher_update" on public.attachments for update to authenticated
-using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
-with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+using ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id))
+with check ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id));
 
 drop policy if exists "materials_read_authorized" on public.materials;
 create policy "materials_read_authorized" on public.materials for select to authenticated
@@ -440,7 +454,7 @@ using (
       where p.owner_id = materials.owner_id and public.can_access_team(t.id)
     )
   )
-  or public.current_app_role() = 'admin'
+  or public.has_admin_access()
 );
 drop policy if exists "materials_teacher_manage" on public.materials;
 create policy "materials_teacher_manage" on public.materials for all to authenticated
@@ -452,7 +466,7 @@ create policy "activities_read_authorized" on public.activities for select to au
 using (
   (team_id is not null and public.can_access_team(team_id))
   or (project_id is not null and public.owns_project(project_id))
-  or public.current_app_role() = 'admin'
+  or public.has_admin_access()
 );
 drop policy if exists "activities_teacher_insert" on public.activities;
 create policy "activities_teacher_insert" on public.activities for insert to authenticated
@@ -460,15 +474,15 @@ with check (actor_id = (select auth.uid()) and public.current_app_role() = 'teac
 
 drop policy if exists "growth_drafts_teacher_only" on public.growth_drafts;
 create policy "growth_drafts_teacher_only" on public.growth_drafts for all to authenticated
-using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
-with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+using ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id))
+with check ((public.current_app_role() = 'teacher' or public.has_admin_access()) and public.can_access_team(team_id));
 
 drop policy if exists "audit_events_admin_read" on public.audit_events;
 create policy "audit_events_admin_read" on public.audit_events for select to authenticated
-using (public.current_app_role() = 'admin');
+using (public.has_admin_access());
 drop policy if exists "audit_events_admin_insert" on public.audit_events;
 create policy "audit_events_admin_insert" on public.audit_events for insert to authenticated
-with check (actor_id = (select auth.uid()) and public.current_app_role() = 'admin');
+with check (actor_id = (select auth.uid()) and public.has_admin_access());
 
 grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
