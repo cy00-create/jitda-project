@@ -1,3 +1,8 @@
+import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
+import { supabaseApi } from './cloud-api.js';
+
+const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('cloud') === '1');
+let supabaseConnectionReady = false;
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
 let user = null;
@@ -75,6 +80,11 @@ function toast(message) {
 }
 
 async function api(path, options = {}) {
+  if (supabaseAppMode) {
+    const cloudResult = await supabaseApi(path, options);
+    if (cloudResult.handled) return cloudResult.data;
+    throw new Error('이 기능은 Supabase 연결 작업 중입니다. 현재 로그인·대시보드·수업 생성부터 사용할 수 있습니다.');
+  }
   const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers } });
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const result = isJson ? await response.json() : null;
@@ -130,7 +140,9 @@ function openApp() {
   $('#rolePill').hidden = !isStudent;
   $('#roleBadge').textContent = isStudent ? '학생' : '교사';
   $('#roleBadge').className = `role-badge ${user.role}`;
-  $('#connectionLight').className = 'connection-light online'; $('#connectionLabel').textContent = '멘토 연결됨';
+  $('#connectionLight').className = 'connection-light online';
+  $('#connectionLabel').textContent = supabaseAppMode ? (supabaseConnectionReady ? 'Supabase 연결됨' : 'Supabase 연결 확인 필요') : '멘토 연결됨';
+  if (supabaseAppMode) $('.connection-card small').textContent = 'SUPABASE DATA';
   if (isStudent) {
     $('#sideSectionLabel').textContent = data?.registrationRequired ? '첫 로그인' : '연구팀';
     $('#sideContext').innerHTML = data?.team ? `<div class="side-team-chip"><span class="team-dot mint"></span><span>${esc(data.team.name)}</span></div>` : '<div class="side-context-note">연구팀 정보를 한 번 등록하면<br>멘토 대화로 이동합니다.</div>';
@@ -3360,6 +3372,17 @@ $('#topProfileButton').addEventListener('click', logout);
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 
 async function start() {
+  if (supabaseConfigured) {
+    const status = await checkSupabaseConnection();
+    supabaseConnectionReady = status.connected;
+    const connection = $('#connectionLabel');
+    const indicator = $('#connectionLight');
+    if (connection && status.connected) connection.textContent = 'Supabase 연결됨';
+    if (indicator) indicator.classList.toggle('online', status.connected);
+    document.documentElement.dataset.supabaseConfigured = 'true';
+  } else {
+    document.documentElement.dataset.supabaseConfigured = 'false';
+  }
   try {
     const config = await api('/api/auth/config');
     if (!config.demoAuthEnabled) { $('.demo-divider').hidden = true; $('.demo-account-grid').hidden = true; $('.demo-notice').hidden = true; $('.student-demo-entry')?.setAttribute('hidden', ''); }

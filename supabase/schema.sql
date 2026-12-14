@@ -1,6 +1,6 @@
--- Supabase foundation for the existing research workspace.
--- This schema intentionally keeps legacy IDs and flexible JSON metadata so
--- existing records can be migrated without discarding application fields.
+-- Supabase foundation for a fresh, empty research workspace.
+-- Flexible metadata preserves application-specific settings as workflows move
+-- from the legacy API to Supabase one feature at a time.
 
 create extension if not exists pgcrypto;
 
@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   legacy_id text unique,
   role text not null check (role in ('teacher', 'student', 'admin')),
   is_admin boolean not null default false,
+  approval_status text not null default 'approved' check (approval_status in ('pending', 'approved', 'rejected')),
   display_name text not null default '',
   school_name text not null default '',
   disabled boolean not null default false,
@@ -17,6 +18,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists is_admin boolean not null default false;
+alter table public.profiles add column if not exists approval_status text not null default 'approved';
 
 create table if not exists public.projects (
   id uuid primary key default gen_random_uuid(),
@@ -183,11 +185,14 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, role, display_name)
+  insert into public.profiles (id, role, approval_status, display_name, school_name, metadata)
   values (
     new.id,
-    'student',
-    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1), '학생')
+    case when new.raw_user_meta_data ->> 'signup_role' = 'teacher' then 'teacher' else 'student' end,
+    case when new.raw_user_meta_data ->> 'signup_role' = 'teacher' then 'pending' else 'approved' end,
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1), '학생'),
+    coalesce(new.raw_user_meta_data ->> 'school_name', ''),
+    jsonb_build_object('signupRequestedAt', now())
   )
   on conflict (id) do nothing;
   return new;
@@ -215,7 +220,9 @@ stable
 security definer
 set search_path = public
 as $$
-  select role from public.profiles where id = (select auth.uid()) and disabled = false
+  select role from public.profiles
+  where id = (select auth.uid()) and disabled = false
+    and (role = 'student' or approval_status = 'approved')
 $$;
 
 create or replace function public.has_admin_access()
@@ -340,6 +347,9 @@ alter table public.audit_events enable row level security;
 drop policy if exists "profiles_read_self_or_admin" on public.profiles;
 create policy "profiles_read_self_or_admin" on public.profiles for select to authenticated
 using (id = (select auth.uid()) or public.has_admin_access());
+drop policy if exists "profiles_admin_update" on public.profiles;
+create policy "profiles_admin_update" on public.profiles for update to authenticated
+using (public.has_admin_access()) with check (public.has_admin_access());
 
 drop policy if exists "projects_read_owner_or_admin" on public.projects;
 create policy "projects_read_owner_or_admin" on public.projects for select to authenticated
