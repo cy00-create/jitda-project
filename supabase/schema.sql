@@ -37,6 +37,22 @@ create table if not exists public.classes (
   updated_at timestamptz not null default now()
 );
 
+-- Roster entries are not Auth accounts: students currently enter through a
+-- room code and choose their name, so many have no email address.
+create table if not exists public.student_roster (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  class_id uuid not null references public.classes(id) on delete cascade,
+  display_name text not null,
+  student_number text not null default '',
+  home_class_name text not null default '',
+  disabled boolean not null default false,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
   legacy_id text unique,
@@ -56,6 +72,7 @@ create table if not exists public.team_members (
   legacy_id text unique,
   team_id uuid not null references public.teams(id) on delete cascade,
   profile_id uuid references public.profiles(id) on delete set null,
+  roster_id uuid references public.student_roster(id) on delete set null,
   display_name text not null default '',
   student_number text not null default '',
   representative boolean not null default false,
@@ -63,6 +80,20 @@ create table if not exists public.team_members (
   created_at timestamptz not null default now(),
   unique (team_id, profile_id)
 );
+alter table public.team_members add column if not exists roster_id uuid references public.student_roster(id) on delete set null;
+
+-- A room-code login is verified by a server-side function and represented by
+-- a short-lived anonymous Supabase Auth session bound to exactly one member.
+create table if not exists public.student_room_sessions (
+  auth_user_id uuid primary key references auth.users(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  member_id uuid not null references public.team_members(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (auth_user_id, team_id)
+);
+alter table public.student_room_sessions enable row level security;
+revoke all on public.student_room_sessions from anon, authenticated;
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
@@ -242,6 +273,11 @@ as $$
   select exists (
     select 1 from public.team_members tm
     where tm.team_id = target_team_id and tm.profile_id = (select auth.uid())
+  ) or exists (
+    select 1 from public.student_room_sessions s
+    where s.team_id = target_team_id
+      and s.auth_user_id = (select auth.uid())
+      and s.expires_at > now()
   )
 $$;
 
@@ -277,6 +313,7 @@ grant execute on function public.can_access_team(uuid) to authenticated;
 alter table public.profiles enable row level security;
 alter table public.projects enable row level security;
 alter table public.classes enable row level security;
+alter table public.student_roster enable row level security;
 alter table public.teams enable row level security;
 alter table public.team_members enable row level security;
 alter table public.messages enable row level security;
@@ -350,6 +387,20 @@ with check (
   and exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id))
 );
 
+drop policy if exists "student_roster_teacher_read" on public.student_roster;
+create policy "student_roster_teacher_read" on public.student_roster for select to authenticated
+using (public.owns_project(project_id) or public.current_app_role() = 'admin');
+drop policy if exists "student_roster_teacher_insert" on public.student_roster;
+create policy "student_roster_teacher_insert" on public.student_roster for insert to authenticated
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+drop policy if exists "student_roster_teacher_update" on public.student_roster;
+create policy "student_roster_teacher_update" on public.student_roster for update to authenticated
+using (public.owns_project(project_id) and public.current_app_role() = 'teacher')
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+drop policy if exists "student_roster_teacher_delete" on public.student_roster;
+create policy "student_roster_teacher_delete" on public.student_roster for delete to authenticated
+using (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+
 drop policy if exists "messages_read_authorized" on public.messages;
 create policy "messages_read_authorized" on public.messages for select to authenticated using (public.can_access_team(team_id));
 drop policy if exists "messages_student_insert_own_team" on public.messages;
@@ -382,6 +433,13 @@ using (
   (project_id is not null and public.owns_project(project_id))
   or (project_id is not null and public.can_access_project(project_id) and access = 'student')
   or (team_id is not null and public.can_access_team(team_id) and access = 'student')
+  or (
+    scope = 'global' and access = 'student'
+    and exists (
+      select 1 from public.teams t join public.projects p on p.id = t.project_id
+      where p.owner_id = materials.owner_id and public.can_access_team(t.id)
+    )
+  )
   or public.current_app_role() = 'admin'
 );
 drop policy if exists "materials_teacher_manage" on public.materials;
@@ -414,7 +472,7 @@ with check (actor_id = (select auth.uid()) and public.current_app_role() = 'admi
 
 grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
-grant select, insert, update, delete on public.projects, public.classes, public.teams, public.team_members to authenticated;
+grant select, insert, update, delete on public.projects, public.classes, public.student_roster, public.teams, public.team_members to authenticated;
 grant select, insert, update, delete on public.messages, public.attachments, public.materials, public.activities, public.growth_drafts, public.audit_events to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit)
@@ -434,7 +492,11 @@ using (
       select 1 from public.materials m
       where m.storage_path = name
         and ((m.project_id is not null and public.owns_project(m.project_id))
-          or (m.team_id is not null and public.can_access_team(m.team_id) and m.access = 'student'))
+          or (m.team_id is not null and public.can_access_team(m.team_id) and m.access = 'student')
+          or (m.scope = 'global' and m.access = 'student' and exists (
+            select 1 from public.teams t join public.projects p on p.id = t.project_id
+            where p.owner_id = m.owner_id and public.can_access_team(t.id)
+          )))
     )
   )
 );
