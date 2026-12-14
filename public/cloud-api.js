@@ -425,6 +425,12 @@ export async function supabaseApi(path, options = {}) {
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
     return { handled: true, data: await invokeMentorFunction({ action: 'create-class', projectId, name, grade: body.grade, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams }) };
   }
+  const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
+  if (classRoute && ['PATCH', 'DELETE'].includes(method)) {
+    const user = await currentProfile();
+    const result = await invokeMentorFunction({ action: method === 'PATCH' ? 'update-class' : 'delete-class', classId: classRoute[1], projectId: body.projectId, ...body });
+    return { handled: true, data: result };
+  }
   if (route === '/api/teacher/classes' && method === 'PATCH') {
     const user = await currentProfile();
     const projectId = String(body.projectId || '');

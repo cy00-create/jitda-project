@@ -167,6 +167,34 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     if (error) return fail(400, `학급 저장에 실패했습니다: ${error.message}`);
     return response(200, { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } });
   }
+  if (action === 'update-class' || action === 'delete-class') {
+    const classId = String(body.classId || '');
+    const projectId = String(body.projectId || '');
+    const { data: classRow, error: classError } = await service.from('classes').select('*').eq('id', classId).eq('project_id', projectId).maybeSingle();
+    if (classError || !classRow) return fail(404, '수정할 학급을 찾지 못했습니다.');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    if (projectError || project?.owner_id !== user.id) return fail(403, '이 수업의 학급을 관리할 권한이 없습니다.');
+    if (action === 'update-class') {
+      const name = String(body.name ?? classRow.name).trim().slice(0, 80);
+      if (!name) return fail(400, '학급명을 입력해 주세요.');
+      const metadata = { ...(classRow.metadata || {}) };
+      if (body.grade !== undefined) metadata.grade = String(body.grade || '').trim().slice(0, 30);
+      if (body.expectedTeams !== undefined) metadata.expectedTeams = Math.max(0, Math.min(200, Number(body.expectedTeams) || 0));
+      if (body.membersAllowed !== undefined) metadata.membersAllowed = Math.max(1, Math.min(30, Number(body.membersAllowed) || 5));
+      const { error } = await service.from('classes').update({ name, metadata, updated_at: new Date().toISOString() }).eq('id', classId).eq('project_id', projectId);
+      if (error) return fail(400, `학급 수정에 실패했습니다: ${error.message}`);
+      return response(200, { ok: true });
+    }
+    const [students, teams] = await Promise.all([
+      service.from('student_roster').select('id').eq('class_id', classId).limit(1),
+      service.from('teams').select('id').eq('class_id', classId).limit(1)
+    ]);
+    if (students.error || teams.error) return fail(503, '학급에 등록된 자료를 확인하지 못했습니다.');
+    if (students.data?.length || teams.data?.length) return fail(409, '학생 명단이나 연구팀이 있어 삭제할 수 없습니다. 학생과 연구팀을 먼저 다른 곳으로 옮기거나 정리해 주세요.');
+    const { error } = await service.from('classes').delete().eq('id', classId).eq('project_id', projectId);
+    if (error) return fail(400, `학급 삭제에 실패했습니다: ${error.message}`);
+    return response(200, { ok: true });
+  }
 
   if (action === 'bootstrap-guideline') {
     const { data: existing, error } = await service.from('materials').select('*').eq('owner_id', user.id).contains('metadata', { builtInKey: 'common-ai-mentor-guidance' }).limit(1).maybeSingle();
@@ -291,7 +319,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (['create-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+    if (['create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }
     const { user, binding } = await authBinding(request);
