@@ -601,13 +601,13 @@ function enhanceStudentMentorLayout() {
     conversation.setAttribute('aria-label', `${team.name} 학생 질문과 AI 멘토 답변`);
     const fontStorageKey = `mentor-chat-font:${team.id}`;
     const storedSize = Number(localStorage.getItem(fontStorageKey));
-    conversation.style.setProperty('--mentor-conversation-font-size', `${storedSize >= 14 && storedSize <= 20 ? storedSize : 16}px`);
+    conversation.style.setProperty('--mentor-conversation-font-size', `${storedSize >= 14 && storedSize <= 22 ? storedSize : 16}px`);
     requestAnimationFrame(() => { conversation.scrollTop = 0; });
   }
   $$('[data-chat-font]', page).forEach((button) => button.addEventListener('click', () => {
     if (!conversation) return;
     const current = Number.parseFloat(getComputedStyle(conversation).getPropertyValue('--mentor-conversation-font-size')) || 16;
-    const next = Math.max(14, Math.min(20, current + (button.dataset.chatFont === 'up' ? 1 : -1)));
+    const next = Math.max(14, Math.min(22, current + (button.dataset.chatFont === 'up' ? 1 : -1)));
     conversation.style.setProperty('--mentor-conversation-font-size', `${next}px`);
     localStorage.setItem(`mentor-chat-font:${team.id}`, String(next));
   }));

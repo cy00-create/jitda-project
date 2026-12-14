@@ -320,6 +320,15 @@ body:not(.student-mode) #appShell .sidebar-section-head,body:not(.student-mode) 
   #appShell .student-growth-card-top{flex-wrap:wrap}
   #appShell .growth-evidence-head{align-items:flex-start;flex-direction:column}
 }
+/* Stretch the vertical research-stage rail to use the sidebar's available height. */
+body.student-mode #appShell .student-mentor-page .student-stage-card{display:flex!important;flex-direction:column;flex:1 1 0!important;min-height:0!important;overflow:auto}
+body.student-mode #appShell .student-mentor-page .student-stage-track-vertical{display:flex!important;flex:1 1 auto;flex-direction:column;justify-content:space-between;min-height:0;margin-top:12px}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row{display:block;flex:1 1 0;min-height:72px;padding:0 0 12px}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{flex:1 1 0;min-height:58px;padding:0}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{position:relative;z-index:1;min-height:26px}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:29px;bottom:7px;height:auto!important;min-height:20px}
+body.student-mode #appShell .student-mentor-page .student-stage-quota{margin-top:5px}
+@media(max-width:520px){body.student-mode #appShell .student-mentor-page .student-stage-card{padding:7px 5px}body.student-mode #appShell .student-mentor-page .student-stage-track-vertical{margin-top:8px}body.student-mode #appShell .student-mentor-page .student-stage-step-row{min-height:62px;padding-bottom:8px}body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{min-height:52px;padding-bottom:0}body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:25px;bottom:5px}body.student-mode #appShell .student-mentor-page .student-stage-quota{margin-top:3px}}
 /* Horizontal topic metadata, balanced chat typography, and clickable stage jumps. */
 body.student-mode #appShell .mentor-topic-line{align-items:center;gap:20px}
 body.student-mode #appShell .mentor-topic-category,body.student-mode #appShell .mentor-topic-current{display:flex;align-items:baseline;gap:8px}
@@ -1417,4 +1426,47 @@ body.student-mode #appShell .message-meta time{font-size:11px!important}
  body.student-mode #appShell .student-usage-guide>p{font-size:9px!important}
  body.student-mode #appShell .chat-context-copy strong{font-size:12px!important}
  body.student-mode #appShell .chat-context-copy small,body.student-mode #appShell .chat-privacy-warning{font-size:9px!important}
+}
+
+/* Final font controls: variable-based sizing overrides earlier fixed student styles. */
+body.student-mode #appShell .student-mentor-page .conversation .user-message .message-body .message-bubble>p,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .message-bubble .mentor-answer-content,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content>p,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content li,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content td,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content th{font-size:var(--mentor-conversation-font-size,16px)!important;line-height:1.75!important}
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content h3,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content h4,
+body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content h5{font-size:calc(var(--mentor-conversation-font-size,16px) + 1px)!important}
+body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{font-size:14px!important}
+body.student-mode #appShell .mentor-topic-category>strong{font-size:17px!important}
+body.student-mode #appShell .mentor-topic-value{font-size:19px!important}
+body.student-mode #appShell .mentor-topic-value.is-unset{font-size:14px!important}
+body.student-mode #appShell .mentor-topic-members>span{font-size:12px!important}
+body.student-mode #appShell .mentor-team-member-name{font-size:13px!important}
+body.student-mode #appShell .mentor-material-link strong{font-size:10px!important}
+body.student-mode #appShell .mentor-material-link small{font-size:9px!important}
+body.student-mode #appShell .mentor-material-panel h2{font-size:12px!important}
+body.student-mode #appShell .student-stage-heading{font-size:12px!important}
+body.student-mode #appShell .student-stage-heading strong{font-size:14px!important}
+body.student-mode #appShell .student-stage-step-row .stage-node>small{font-size:11px!important}
+body.student-mode #appShell .student-stage-quota{font-size:10px!important}
+body.student-mode #appShell .student-usage-guide>strong{font-size:12px!important}
+body.student-mode #appShell .student-usage-guide>p{font-size:11px!important}
+@media(max-width:760px){body.student-mode #appShell .mentor-topic-category>strong{font-size:15px!important}body.student-mode #appShell .mentor-topic-value{font-size:16px!important}body.student-mode #appShell .mentor-team-member-name{font-size:11px!important}}
+@media(max-width:520px){
+ body.student-mode #appShell .student-mentor-page .conversation .user-message .message-body .message-bubble>p,body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .message-bubble .mentor-answer-content,body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content>p,body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content li,body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content td,body.student-mode #appShell .student-mentor-page .conversation .assistant-message .message-body .mentor-answer-content th{font-size:var(--mentor-conversation-font-size,15px)!important;line-height:1.7!important}
+ body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{font-size:10px!important}
+ body.student-mode #appShell .mentor-topic-category>strong{font-size:13px!important}
+ body.student-mode #appShell .mentor-topic-value{font-size:15px!important}
+ body.student-mode #appShell .mentor-topic-members>span{font-size:9px!important}
+ body.student-mode #appShell .mentor-team-member-name{font-size:9px!important}
+ body.student-mode #appShell .mentor-material-link strong{font-size:8px!important}
+ body.student-mode #appShell .mentor-material-link small{font-size:7px!important}
+ body.student-mode #appShell .student-stage-heading{font-size:9px!important}
+ body.student-mode #appShell .student-stage-heading strong{font-size:10px!important}
+ body.student-mode #appShell .student-stage-step-row .stage-node>small{font-size:9px!important}
+ body.student-mode #appShell .student-stage-quota{font-size:8px!important}
+ body.student-mode #appShell .student-usage-guide>strong{font-size:9px!important}
+ body.student-mode #appShell .student-usage-guide>p{font-size:8px!important}
 }
