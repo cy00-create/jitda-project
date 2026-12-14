@@ -209,8 +209,6 @@ create table if not exists public.audit_events (
 -- Supabase Vault; this table keeps a secret reference, never the key itself.
 create table if not exists public.teacher_ai_settings (
   teacher_id uuid primary key references public.profiles(id) on delete cascade,
-  provider text not null check (provider in ('gemini', 'upstage')),
-  vault_secret_id uuid not null,
   active_provider text not null check (active_provider in ('gemini', 'upstage')),
   updated_at timestamptz not null default now()
 );
@@ -241,6 +239,10 @@ begin
   end if;
 end;
 $$;
+-- Normalize tables created by early iterations; credentials now live only in
+-- teacher_ai_credentials and the active-provider pointer lives in settings.
+alter table public.teacher_ai_settings drop column if exists provider;
+alter table public.teacher_ai_settings drop column if exists vault_secret_id;
 update public.teacher_ai_settings set active_provider = 'upstage' where active_provider is null;
 alter table public.teacher_ai_settings alter column active_provider set not null;
 
@@ -270,9 +272,9 @@ begin
   values (actor_id, target_provider, next_secret, now())
   on conflict (teacher_id, provider) do update set vault_secret_id = excluded.vault_secret_id, updated_at = excluded.updated_at;
   if previous_secret is not null and previous_secret <> next_secret then perform vault.delete_secret(previous_secret); end if;
-  insert into public.teacher_ai_settings(teacher_id, provider, vault_secret_id, active_provider, updated_at)
-  values (actor_id, target_provider, next_secret, target_provider, now())
-  on conflict (teacher_id) do nothing;
+  insert into public.teacher_ai_settings(teacher_id, active_provider, updated_at)
+  values (actor_id, target_provider, now())
+  on conflict (teacher_id) do update set active_provider = excluded.active_provider, updated_at = excluded.updated_at;
   return jsonb_build_object('provider', target_provider, 'activeProvider', (select active_provider from public.teacher_ai_settings where teacher_id = actor_id), 'configured', true, 'updatedAt', now());
 end;
 $$;
@@ -296,11 +298,9 @@ begin
   ) then raise exception '승인된 교사 계정만 설정을 확인할 수 있습니다.' using errcode = '42501'; end if;
   select exists(select 1 from public.teacher_ai_credentials where teacher_id = actor_id and provider = target_provider) into configured;
   if not configured then raise exception '먼저 선택한 제공사의 API 키를 등록해 주세요.' using errcode = '22023'; end if;
-  insert into public.teacher_ai_settings(teacher_id, provider, vault_secret_id, active_provider, updated_at)
-  select actor_id, target_provider, credentials.vault_secret_id, target_provider, now()
-  from public.teacher_ai_credentials credentials
-  where credentials.teacher_id = actor_id and credentials.provider = target_provider
-  on conflict (teacher_id) do update set provider = excluded.provider, vault_secret_id = excluded.vault_secret_id, active_provider = excluded.active_provider, updated_at = excluded.updated_at;
+  insert into public.teacher_ai_settings(teacher_id, active_provider, updated_at)
+  values (actor_id, target_provider, now())
+  on conflict (teacher_id) do update set active_provider = excluded.active_provider, updated_at = excluded.updated_at;
   return jsonb_build_object('provider', target_provider, 'activeProvider', target_provider, 'configured', true);
 end;
 $$;
@@ -345,8 +345,7 @@ begin
   if previous_secret is not null then perform vault.delete_secret(previous_secret); end if;
   if exists (select 1 from public.teacher_ai_settings where teacher_id = actor_id and active_provider = target_provider) then
     update public.teacher_ai_settings settings
-      set provider = credentials.provider, vault_secret_id = credentials.vault_secret_id,
-          active_provider = credentials.provider, updated_at = now()
+      set active_provider = credentials.provider, updated_at = now()
       from public.teacher_ai_credentials credentials
       where settings.teacher_id = actor_id and credentials.teacher_id = actor_id and credentials.provider <> target_provider;
     if not exists (select 1 from public.teacher_ai_credentials where teacher_id = actor_id) then
@@ -372,48 +371,19 @@ as $$
     and ((teacher.role = 'teacher' and teacher.approval_status = 'approved') or (teacher.role = 'admin' and teacher.is_admin and teacher.teacher_access))
 $$;
 
-create or replace function public.import_admin_upstage_credential(target_teacher_id uuid, target_api_key text)
-returns jsonb
-language plpgsql
-security definer
-set search_path = public, vault
-as $$
-declare
-  previous_secret uuid;
-  next_secret uuid;
-begin
-  if target_api_key is null or length(target_api_key) < 12 then raise exception 'Upstage 키가 설정되어 있지 않습니다.' using errcode = '22023'; end if;
-  if not exists (
-    select 1 from public.profiles p where p.id = target_teacher_id and p.disabled = false
-      and p.role = 'admin' and p.is_admin and p.teacher_access and p.approval_status = 'approved'
-  ) then raise exception '초기 플랫폼 관리자 계정만 기존 Upstage 키를 가져올 수 있습니다.' using errcode = '42501'; end if;
-  select vault_secret_id into previous_secret from public.teacher_ai_credentials where teacher_id = target_teacher_id and provider = 'upstage' for update;
-  next_secret := vault.create_secret(target_api_key, 'teacher-ai-' || target_teacher_id::text || '-upstage-' || gen_random_uuid()::text, 'Imported encrypted Upstage credential');
-  insert into public.teacher_ai_credentials(teacher_id, provider, vault_secret_id, updated_at)
-  values (target_teacher_id, 'upstage', next_secret, now())
-  on conflict (teacher_id, provider) do update set vault_secret_id = excluded.vault_secret_id, updated_at = excluded.updated_at;
-  if previous_secret is not null and previous_secret <> next_secret then perform vault.delete_secret(previous_secret); end if;
-  insert into public.teacher_ai_settings(teacher_id, provider, vault_secret_id, active_provider, updated_at)
-  values (target_teacher_id, 'upstage', next_secret, 'upstage', now())
-  on conflict (teacher_id) do update set provider = 'upstage', vault_secret_id = excluded.vault_secret_id, active_provider = 'upstage', updated_at = excluded.updated_at;
-  return jsonb_build_object('provider', 'upstage', 'configured', true, 'activeProvider', 'upstage');
-end;
-$$;
-
 revoke all on function public.save_teacher_ai_credential(text, text) from public, anon;
 revoke all on function public.set_teacher_ai_provider(text) from public, anon;
 revoke all on function public.get_teacher_ai_setting_status() from public, anon;
 revoke all on function public.clear_teacher_ai_credential(text) from public, anon;
 revoke all on function public.get_teacher_ai_credential(uuid) from public, anon, authenticated;
-revoke all on function public.import_admin_upstage_credential(uuid, text) from public, anon, authenticated;
 grant execute on function public.save_teacher_ai_credential(text, text) to authenticated;
 grant execute on function public.set_teacher_ai_provider(text) to authenticated;
 grant execute on function public.get_teacher_ai_setting_status() to authenticated;
 grant execute on function public.clear_teacher_ai_credential(text) to authenticated;
 grant execute on function public.get_teacher_ai_credential(uuid) to service_role;
-grant execute on function public.import_admin_upstage_credential(uuid, text) to service_role;
 drop function if exists public.save_teacher_ai_setting(text, text);
 drop function if exists public.clear_teacher_ai_setting();
+drop function if exists public.import_admin_upstage_credential(uuid, text);
 
 do $$
 begin

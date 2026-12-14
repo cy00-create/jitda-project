@@ -14,7 +14,6 @@ import {
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const service = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
-const importedUpstageKey = Deno.env.get('UPSTAGE_API_KEY') || '';
 const stageNames = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
 const researchTypeOptions = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
 const headers = {
@@ -153,18 +152,6 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (body.action === 'import-upstage-key') {
-      const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-      if (!token) return fail(401, '로그인이 필요합니다.');
-      const { data: { user: adminUser }, error: authError } = await service.auth.getUser(token);
-      if (authError || !adminUser || adminUser.is_anonymous) return fail(401, '로그인 계정을 확인할 수 없습니다.');
-      const { data: adminProfile, error: profileError } = await service.from('profiles').select('role, is_admin, teacher_access, approval_status, disabled').eq('id', adminUser.id).maybeSingle();
-      if (profileError || !adminProfile || adminProfile.role !== 'admin' || !adminProfile.is_admin || !adminProfile.teacher_access || adminProfile.approval_status !== 'approved' || adminProfile.disabled) return fail(403, '플랫폼 관리자 계정만 기존 Upstage 키를 가져올 수 있습니다.');
-      if (!importedUpstageKey) return fail(503, '기존 Upstage 서버 키가 없어져 있습니다. 직접 발급한 Upstage 키를 설정 화면에 등록해 주세요.');
-      const { data, error } = await service.rpc('import_admin_upstage_credential', { target_teacher_id: adminUser.id, target_api_key: importedUpstageKey });
-      if (error) return fail(503, '기존 Upstage 키를 안전하게 옮기지 못했습니다. 최신 Supabase SQL을 적용했는지 확인해 주세요.');
-      return response(200, data || { provider: 'upstage', configured: true, activeProvider: 'upstage' });
-    }
     const { user, binding } = await authBinding(request);
     teamId = binding.team_id;
     userId = user.id;

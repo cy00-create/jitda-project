@@ -244,17 +244,6 @@ export async function supabaseApi(path, options = {}) {
     if (error) throw fail(error.message || 'API 키를 안전하게 저장하지 못했습니다.', 400);
     return { handled: true, data };
   }
-  if (route === '/api/teacher/ai-credentials/import-upstage' && method === 'POST') {
-    const user = await currentProfile();
-    if (!user.isAdmin) throw fail('기존 공유 키는 플랫폼 관리자만 가져올 수 있습니다.', 403);
-    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'import-upstage-key' } });
-    if (error) {
-      let message = error.message || 'Upstage 키를 가져오지 못했습니다.';
-      try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
-      throw fail(message, error.context?.status || 400);
-    }
-    return { handled: true, data };
-  }
   if (route === '/api/teacher/ai-credentials/provider' && method === 'PATCH') {
     const user = await currentProfile();
     if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
