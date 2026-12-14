@@ -1136,7 +1136,7 @@ function renderStudentAccountsRoster() {
   const roster = filterStudentsBySelection(studentsData?.students || []);
   const projectOptions = projects.map((project) => `<option value="${esc(project.id)}" ${project.id === selectedProject?.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('');
   const classOptions = classes.map((item) => `<option value="${esc(item.id)}" ${item.id === selectedClass?.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('');
-  const classRows = classes.map((item) => `<article class="managed-class-row"><div class="managed-class-summary"><div><strong>${esc(item.name)}</strong><small>학생 ${item.studentAccounts || 0}명 · 연구팀 ${item.filledTeams || 0}팀</small></div><div class="managed-class-actions"><button type="button" class="small-outline" data-class-edit="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}">수정</button><button type="button" class="icon-quiet delete-quiet" data-class-delete="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}" aria-label="${esc(item.name)} 학급 삭제">삭제</button></div></div><form class="managed-class-edit" data-class-edit-form="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}" hidden><label>학급명<input name="name" required maxlength="80" value="${esc(item.name)}"></label><label>예상 연구팀 수<input name="expectedTeams" type="number" min="0" max="200" value="${Number(item.expectedTeams) || 0}"></label><label>팀별 최대 인원<input name="membersAllowed" type="number" min="1" max="30" value="${Number(item.membersAllowed) || 5}"></label><div class="managed-class-actions"><button type="button" class="small-outline" data-class-cancel="${esc(item.id)}">취소</button><button type="submit" class="primary-button">변경 저장</button></div></form></article>`).join('');
+  const classRows = classes.map((item) => `<article class="managed-class-row ${item.saving ? 'is-saving' : ''}"><div class="managed-class-summary"><div><strong>${esc(item.name)} ${item.saving ? '<span class="managed-class-saving">저장 중</span>' : ''}</strong><small>학생 ${item.studentAccounts || 0}명 · 연구팀 ${item.filledTeams || 0}팀</small></div><div class="managed-class-actions"><button type="button" class="small-outline" data-class-edit="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}" ${item.saving ? 'disabled' : ''}>수정</button><button type="button" class="icon-quiet delete-quiet" data-class-delete="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}" aria-label="${esc(item.name)} 학급 삭제" ${item.saving ? 'disabled' : ''}>삭제</button></div></div><form class="managed-class-edit" data-class-edit-form="${esc(item.id)}" data-project-id="${esc(selectedProject.id)}" hidden><label>학급명<input name="name" required maxlength="80" value="${esc(item.name)}"></label><label>예상 연구팀 수<input name="expectedTeams" type="number" min="0" max="200" value="${Number(item.expectedTeams) || 0}"></label><label>팀별 최대 인원<input name="membersAllowed" type="number" min="1" max="30" value="${Number(item.membersAllowed) || 5}"></label><div class="managed-class-actions"><button type="button" class="small-outline" data-class-cancel="${esc(item.id)}">취소</button><button type="submit" class="primary-button">변경 저장</button></div></form></article>`).join('');
   return `<div class="roster-workflow-note"><span>학생 명단 등록 순서</span><p>① 먼저 수업 운영 학급을 추가하고 ② 출석부나 개별 입력으로 학생을 등록해 주세요. 학급을 선택해 수정할 수 있으며, 학생이 배정된 학급은 삭제할 수 없습니다.</p></div><section class="class-setup-grid"><article class="panel-card"><span class="card-kicker">STEP 1 · ADD CLASS</span><h2>학급 추가</h2><form id="quickClassForm" class="stack-form"><label>수업<select name="projectId">${projectOptions}</select></label><label>학급명<input name="name" required placeholder="예: 3학년 7반" maxlength="80"></label><div class="form-two"><label>예상 연구팀 수<input name="expectedTeams" type="number" min="0" max="200" value="13"></label><label>팀별 최대 인원<input name="membersAllowed" type="number" min="1" max="30" value="5"></label></div><button class="primary-button">학급 추가</button><p id="classFormStatus" class="class-form-status" role="status" aria-live="polite"></p></form></article><article class="panel-card managed-classes-card"><div class="managed-classes-heading"><div><span class="card-kicker">OPENED CLASSES · ${classes.length}</span><h2>개설된 학급</h2></div><label>수업<select id="managedClassProject">${projectOptions}</select></label></div><div id="managedClassList" class="managed-class-list">${classRows || '<p class="empty-state">선택한 수업에 개설된 학급이 없습니다.</p>'}</div></article></section><div class="management-grid roster-enrollment-grid"><article class="panel-card"><span class="card-kicker">STEP 2 · ROSTER IMPORT</span><h2>출석부로 한번에 등록</h2><p class="muted-copy">나이스에서 과목 출석부(xlsx)를 업로드해주세요.</p><form id="bulkStudentForm" class="stack-form"><div class="form-two"><label>등록할 수업<select name="projectId">${projectOptions}</select></label><label>기본 학급<select name="classId">${classOptions}</select></label></div><label>나이스 과목 출석부 (XLSX)<input id="rosterFile" type="file" accept=".xlsx,.csv,.tsv,.txt,.json"></label><label>또는 명단 붙여넣기<textarea name="rosterText" class="roster-paste" placeholder="수업,학급,학번,이름&#10;과학과제연구,3학년 7반,30701,학생A&#10;과학과제연구,3학년 7반,30702,학생B"></textarea></label><button class="primary-button">중복 검사 후 등록 <span>→</span></button></form><div id="bulkResult" class="bulk-result"></div></article><article class="panel-card"><span class="card-kicker">ADD ONE STUDENT</span><h2>학생 한 명 등록</h2><form id="singleStudentForm" class="stack-form"><label>수업<select name="projectId">${projectOptions}</select></label><label>학급<select name="classId">${classOptions}</select></label><div class="form-two"><label>학번<input name="studentNumber" required placeholder="예: 30701"></label><label>이름<input name="name" required placeholder="학생 이름"></label></div><button class="primary-button">학생 명단에 추가 <span>→</span></button></form><div class="safe-note">학생은 입장 코드와 이름으로 접속합니다. 등록 뒤 연구팀 편성 탭에서 팀에 배정해 주세요.</div></article></div><div class="section-heading"><div><span class="card-kicker">ALL STUDENTS · ${roster.length}</span><h2>전체 학생 명단</h2><p class="muted-copy">열 제목을 눌러 학번·이름·운영 학급·원반·연구팀·접속 상태 순으로 정렬할 수 있습니다.</p></div><button class="small-outline" id="exportAccounts">학번·이름 CSV 내려받기</button></div>${renderStudentRoster(roster)}`;
 }
 
@@ -2297,33 +2297,45 @@ function bindStudents() {
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const button = $('button[type="submit"]', event.currentTarget);
     const status = $('#classFormStatus');
-      if (status) status.textContent = 'Supabase에 학급을 바로 저장하고 있습니다…';
-      button.disabled = true;
-      try {
-      if (status) status.textContent = '학급 정보를 Supabase에 저장하고 있습니다…';
-      const result = await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify(form) });
+    const project = data.projects.find((item) => item.id === form.projectId);
+    if (!project) { if (status) status.textContent = '수업을 다시 선택해 주세요.'; return; }
+    if (project.classes.some((item) => item.name.trim().toLowerCase() === form.name.trim().toLowerCase())) {
+      if (status) status.textContent = '같은 이름의 학급이 이미 오른쪽 목록에 있습니다.';
+      return;
+    }
+    const classId = crypto.randomUUID();
+    const optimisticClass = {
+      id: classId, projectId: project.id, name: form.name.trim(), grade: '',
+      expectedTeams: Math.max(0, Number(form.expectedTeams) || 0),
+      membersAllowed: Math.max(1, Number(form.membersAllowed) || 5),
+      studentAccounts: 0, filledTeams: 0, registeredTeams: 0, pendingTeams: 0,
+      unassignedStudents: 0, saving: true
+    };
+    project.classes.unshift(optimisticClass);
+    teacherSelection = { projectId: project.id, classId, teamId: '' };
+    if (status) status.textContent = '새 학급을 오른쪽 목록에 표시했습니다. 서버 저장을 확인하고 있어요…';
+    button.disabled = true;
+    renderView('students');
+    toast(`${optimisticClass.name} 학급을 오른쪽 목록에 표시하고 저장 중입니다.`);
+    try {
+      const result = await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify({ ...form, id: classId }) });
       const createdClass = result.class;
-      if (!createdClass?.id) throw new Error('학급 저장 응답에 학급 정보가 없습니다. 잠시 후 학급 목록을 새로고침해 확인해 주세요.');
-      teacherSelection = { projectId: form.projectId, classId: createdClass.id, teamId: '' };
-      if (status) status.textContent = '저장됐어요. 학급 목록과 학생 선택을 갱신하는 중입니다…';
-      button.disabled = false;
-      button.textContent = '학급 추가';
+      if (!createdClass?.id) throw new Error('저장 응답에 학급 ID가 없습니다. 다시 시도해 주세요.');
       await refreshData();
       studentsData = await api('/api/teacher/students');
+      teacherSelection = { projectId: form.projectId, classId: createdClass.id, teamId: '' };
       renderView('students');
-      const bulkProject = $('#bulkStudentForm [name="projectId"]');
-      if (bulkProject) bulkProject.value = form.projectId;
-      const singleProject = $('#singleStudentForm [name="projectId"]');
-      if (singleProject) singleProject.value = form.projectId;
-      const bulkClass = $('#bulkStudentForm [name="classId"]');
-      const singleClass = $('#singleStudentForm [name="classId"]');
-      if (bulkClass) bulkClass.value = createdClass.id;
-      if (singleClass) singleClass.value = createdClass.id;
-      toast(`${createdClass.name} 학급을 저장했습니다. 출석부와 학생 등록의 기본 학급으로 선택했습니다.`);
+      $('#bulkStudentForm [name="projectId"]') && ($('#bulkStudentForm [name="projectId"]').value = form.projectId);
+      $('#singleStudentForm [name="projectId"]') && ($('#singleStudentForm [name="projectId"]').value = form.projectId);
+      $('#bulkStudentForm [name="classId"]') && ($('#bulkStudentForm [name="classId"]').value = createdClass.id);
+      $('#singleStudentForm [name="classId"]') && ($('#singleStudentForm [name="classId"]').value = createdClass.id);
+      toast(`${createdClass.name} 학급을 저장하고 오른쪽 목록을 갱신했습니다.`);
     } catch (error) {
-      button.disabled = false;
-      button.textContent = '학급 추가';
-      if (status) status.textContent = error.message || '학급을 추가하지 못했습니다.';
+      project.classes = project.classes.filter((item) => item.id !== classId);
+      teacherSelection = { projectId: project.id, classId: '', teamId: '' };
+      renderView('students');
+      const errorStatus = $('#classFormStatus');
+      if (errorStatus) errorStatus.textContent = `저장하지 못했습니다: ${error.message || '알 수 없는 오류'}`;
       toast(error.message || '학급을 추가하지 못했습니다.');
     }
   });

@@ -426,9 +426,19 @@ export async function supabaseApi(path, options = {}) {
     const projectId = String(body.projectId || '');
     const name = String(body.name || body.className || '').trim();
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
-    const result = await invokeMentorFunction({ action: 'create-class', projectId, name, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams });
-    if (!result?.class?.id) throw fail('학급 저장 응답에 학급 ID가 없습니다. Supabase 함수 배포 상태를 확인해 주세요.', 502);
-    return { handled: true, data: result };
+    const id = String(body.id || crypto.randomUUID());
+    const metadata = {
+      grade: '',
+      membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
+      expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
+    };
+    const { data: classRow, error } = await withTimeout(
+      supabase.from('classes').upsert({ id, project_id: projectId, name: name.slice(0, 80), metadata }, { onConflict: 'id' }).select('id, project_id, name, metadata').single().abortSignal(AbortSignal.timeout(6000)),
+      7000,
+      '학급 저장'
+    );
+    if (error) throw fail(`학급 저장 실패: ${error.message}`, 400);
+    return { handled: true, data: { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } } };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {

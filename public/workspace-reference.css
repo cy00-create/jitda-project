@@ -1976,6 +1976,8 @@ body:not(.student-mode) #appShell .managed-classes-heading>label{display:grid;ga
 body:not(.student-mode) #appShell .managed-classes-heading select{min-height:38px;padding:7px 9px;border:1px solid #d7e2ed;border-radius:7px;background:white;color:#294967;font:inherit;font-size:12px}
 body:not(.student-mode) #appShell .managed-class-list{display:grid;gap:9px;max-height:390px;overflow:auto}
 body:not(.student-mode) #appShell .managed-class-row{padding:11px 12px;border:1px solid #e2eaf2;border-radius:9px;background:#fbfdff}
+body:not(.student-mode) #appShell .managed-class-row.is-saving{border-color:#a9c9ef;background:#f2f8ff}
+body:not(.student-mode) #appShell .managed-class-saving{display:inline-block;margin-left:6px;padding:3px 6px;border-radius:999px;background:#e7f1ff;color:#31699f;font-size:9px;vertical-align:middle}
 body:not(.student-mode) #appShell .managed-class-summary{display:flex;align-items:center;justify-content:space-between;gap:9px}
 body:not(.student-mode) #appShell .managed-class-summary>div:first-child{display:grid;gap:4px;min-width:0}
 body:not(.student-mode) #appShell .managed-class-summary strong{overflow:hidden;color:#294968;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
