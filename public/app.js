@@ -255,16 +255,17 @@ function removeRepresentativeLabels(root) {
 }
 
 const teacherOrientationSteps = [
-  { view: 'dashboard', selector: '.dashboard-stage-chronology', title: '대시보드에서 전체 흐름을 살펴보세요', body: ['위 필터에서 수업·학급·연구팀 범위를 고를 수 있습니다.', '연구 단계별 팀 수를 누르면 해당 단계의 팀 목록이 열립니다.', '팀을 선택하면 요약과 상세 기록을 확인할 수 있습니다.'] },
-  { view: 'courses', selector: '.course-admin-tabs', title: '수업과 학급을 먼저 준비해요', body: ['수업 및 프로젝트를 만들고 학급을 설정합니다.', 'AI 이용 조건 탭에서 질문 한도와 연구 운영 조건을 관리할 수 있습니다.'] },
-  { view: 'students', selector: '.student-admin-tabs', title: '학생과 연구팀을 편성해요', body: ['학생 명단을 등록한 뒤 팀원을 배정합니다.', '팀별 입장 코드를 복사해 학생에게 전달할 수 있습니다.'] },
-  { view: 'process', selector: '.process-page .analytics-tabs', title: '연구 과정과 지도 항목을 확인해요', body: ['교사 확인 사항에서 안전·윤리·지도 점검이 필요한 팀을 살펴봅니다.', '상세 내용 확인 탭에서 팀별 AI 멘토 진단과 원문을 볼 수 있습니다.'] },
-  { view: 'growth', selector: '.growth-roster-heading', title: '학생의 실제 성장 근거를 살펴봐요', body: ['학생을 선택해 활동·변화·근거 기록을 확인합니다.', 'AI 제안과 학생이 실제로 수행한 행동은 구분해 검토해 주세요.'] }
+  { view: 'dashboard', nav: 'dashboard', selector: '.dashboard-stage-chronology', title: '대시보드에서 전체 흐름을 살펴보세요', body: ['화면 위 필터에서 수업, 학급, 연구팀을 선택하면 관련 현황만 모아 볼 수 있습니다.', '가운데 단계 막대는 각 연구 단계에 있는 팀 수를 보여줍니다. 단계를 누르면 팀 목록이 펼쳐집니다.', '팀 이름을 누르면 핵심 정보가 열리고, 상세 기록 보기로 연구 대화도 확인할 수 있습니다.'] },
+  { view: 'courses', nav: 'courses', selector: '.course-admin-tabs', title: '수업과 학급을 먼저 준비해요', body: ['수업 개설 탭에서 수업이나 프로젝트를 만들고 학급을 등록합니다.', '학급별 학생 수와 팀 구성을 정한 뒤, AI 이용 조건 탭에서 질문 횟수와 운영 기준을 설정하세요.'] },
+  { view: 'students', nav: 'students', selector: '.student-admin-tabs', title: '학생 명단을 등록하고 연구팀을 편성해요', body: ['학생 등록 탭에서 명단을 한꺼번에 가져오거나 한 명씩 등록할 수 있습니다.', '연구팀 편성 탭에서 학생을 팀에 배정하고, 팀별 입장 코드를 복사해 전달하세요.'] },
+  { view: 'process', nav: 'process', selector: '.process-page .analytics-tabs', title: '연구 과정을 살펴보고 필요한 지도를 찾아요', body: ['교사 확인 사항에서 안전·윤리·연구 진행 중 살펴볼 항목을 확인합니다.', '상세 내용 확인에서 AI 멘토 진단을 열어 단계별 강점과 보완점을 볼 수 있습니다.', '확인 항목의 질문·AI 답변 원문을 열어 실제 대화 내용도 직접 확인해 주세요.'] },
+  { view: 'growth', nav: 'growth', selector: '.growth-roster-heading', title: '학생의 실제 성장 근거를 살펴봐요', body: ['학생별 탐구 활동에서 이름을 눌러 상세 분석을 엽니다.', '질문 횟수만으로 성장을 판단하지 말고, 실제 행동과 변화에 연결된 근거를 확인하세요.', 'AI 제안과 학생이 실제로 수행한 행동은 구분해 교사가 검토합니다.'] }
 ];
 
 function closeTeacherOrientation(markSeen = true) {
   const coachmark = $('#teacherOrientationCoachmark');
   teacherOrientationState?.target?.classList.remove('teacher-orientation-target');
+  $$('.nav-item.teacher-orientation-nav-target').forEach((item) => item.classList.remove('teacher-orientation-nav-target'));
   coachmark?.remove();
   if (markSeen && user?.id) localStorage.setItem(`teacher-orientation:${user.id}`, 'done');
   teacherOrientationState = null;
@@ -284,8 +285,12 @@ async function showTeacherOrientationStep() {
     closeTeacherOrientation(true); return;
   }
   state.target?.classList.remove('teacher-orientation-target');
+  $$('.nav-item.teacher-orientation-nav-target').forEach((item) => item.classList.remove('teacher-orientation-nav-target'));
   target.classList.add('teacher-orientation-target');
   state.target = target;
+  const navTarget = $(`.nav-item[data-view="${step.nav}"]`);
+  navTarget?.classList.add('teacher-orientation-nav-target');
+  navTarget?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   let coachmark = $('#teacherOrientationCoachmark');
   if (!coachmark) {
