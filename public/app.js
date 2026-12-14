@@ -2297,7 +2297,7 @@ function bindStudents() {
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const button = $('button[type="submit"]', event.currentTarget);
     const status = $('#classFormStatus');
-      if (status) status.textContent = 'Supabase에 학급 저장을 요청하는 중입니다…';
+      if (status) status.textContent = 'Supabase에 학급을 바로 저장하고 있습니다…';
       button.disabled = true;
       try {
       if (status) status.textContent = '학급 정보를 Supabase에 저장하고 있습니다…';
