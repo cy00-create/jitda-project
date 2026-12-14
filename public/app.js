@@ -2228,6 +2228,24 @@ function bindStudents() {
   $$('[data-student-tab]').forEach((button) => button.addEventListener('click', () => { studentManagementTab = button.dataset.studentTab; renderView('students'); }));
   bindAnalyticsSelectors('students');
   if (studentManagementTab === 'teams') { bindTeamAdmin(); return; }
+  const rosterGrid = $('#bulkStudentForm')?.closest('.management-grid');
+  const classCard = $('#quickClassForm')?.closest('.panel-card');
+  if (rosterGrid && classCard) {
+    rosterGrid.prepend(classCard);
+    const kicker = $('.card-kicker', classCard);
+    const heading = $('h2', classCard);
+    const note = $('.muted-copy', classCard);
+    if (kicker) kicker.textContent = 'STEP 1 · ADD CLASS';
+    if (heading) heading.textContent = '학급 추가';
+    if (note) note.textContent = '수업에 학급을 추가한 다음 출석부와 학생을 등록할 수 있습니다.';
+  }
+  const bulkCard = $('#bulkStudentForm')?.closest('.panel-card');
+  if (bulkCard) $('.card-kicker', bulkCard).textContent = 'STEP 2 · ROSTER IMPORT';
+  const workflowNote = $('.roster-workflow-note');
+  if (workflowNote) {
+    $('span', workflowNote).textContent = '학생 명단 등록 순서';
+    $('p', workflowNote).textContent = '① 학급을 추가한 뒤 ② 나이스 출석부에서 학생을 등록해 주세요. 학급별 학생 배정은 ‘연구팀 편성’ 탭에서 진행합니다.';
+  }
   $$('[data-roster-open]').forEach((button) => button.addEventListener('click', () => {
     const tools = $('#rosterTools');
     if (!tools) return;
