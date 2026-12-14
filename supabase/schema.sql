@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   legacy_id text unique,
   role text not null check (role in ('teacher', 'student', 'admin')),
   is_admin boolean not null default false,
+  teacher_access boolean not null default false,
   email text not null default '',
   approval_status text not null default 'approved' check (approval_status in ('pending', 'approved', 'rejected')),
   display_name text not null default '',
@@ -19,6 +20,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists is_admin boolean not null default false;
+alter table public.profiles add column if not exists teacher_access boolean not null default false;
 alter table public.profiles add column if not exists email text not null default '';
 alter table public.profiles add column if not exists approval_status text not null default 'approved';
 
@@ -257,9 +259,10 @@ stable
 security definer
 set search_path = public
 as $$
-  select role from public.profiles
+  select case when role = 'admin' and is_admin and teacher_access then 'teacher' else role end
+  from public.profiles
   where id = (select auth.uid()) and disabled = false
-    and (role = 'student' or approval_status = 'approved')
+    and (role in ('student', 'admin') or approval_status = 'approved')
 $$;
 
 create or replace function public.has_admin_access()

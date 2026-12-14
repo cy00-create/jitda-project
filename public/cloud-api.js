@@ -13,11 +13,11 @@ const bodyOf = (options) => {
 const iso = (value) => value || new Date().toISOString();
 const byDateDesc = (a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''));
 
-async function currentProfile() {
+async function currentProfile({ platformAdmin = false } = {}) {
   const { data: { user: authUser }, error: authError } = await supabase.auth.getUser();
   if (authError || !authUser) throw fail('로그인이 필요합니다.', 401);
   const { data: profile, error } = await supabase.from('profiles')
-    .select('id, role, is_admin, approval_status, display_name, school_name, disabled')
+    .select('id, role, is_admin, teacher_access, approval_status, display_name, school_name, disabled')
     .eq('id', authUser.id).maybeSingle();
   if (error) throw fail('계정 정보를 확인하지 못했습니다. Supabase SQL 설정을 확인해 주세요.', 503);
   if (!profile || profile.disabled) throw fail('사용할 수 없는 계정입니다.', 403);
@@ -27,8 +27,9 @@ async function currentProfile() {
     email: authUser.email || '',
     name: profile.display_name || authUser.email || '교사',
     schoolName: profile.school_name || '',
-    role: profile.is_admin || profile.role === 'admin' ? 'admin' : profile.role,
+    role: profile.role === 'admin' && profile.is_admin && !(profile.teacher_access && !platformAdmin && sessionStorage.getItem('jitda-auth-portal') === 'teacher') ? 'admin' : profile.role === 'admin' ? 'teacher' : profile.role,
     isAdmin: Boolean(profile.is_admin),
+    teacherAccess: Boolean(profile.teacher_access),
     approvalStatus: profile.approval_status || 'approved'
   };
 }
@@ -206,8 +207,10 @@ export async function supabaseApi(path, options = {}) {
     const { error } = await supabase.auth.signInWithPassword({ email: String(body.email || '').trim().toLowerCase(), password: String(body.password || '') });
     if (error) throw fail('이메일 또는 비밀번호를 확인해 주세요.', 401);
     try {
+      if (body.portal === 'teacher') sessionStorage.setItem('jitda-auth-portal', 'teacher');
+      else sessionStorage.removeItem('jitda-auth-portal');
       const user = await currentProfile();
-      if (body.portal === 'teacher' && !['teacher', 'admin'].includes(user.role)) throw fail('교사 계정으로 등록되지 않은 계정입니다.', 403);
+      if (body.portal === 'teacher' && user.role !== 'teacher') throw fail('교사 계정으로 등록되지 않은 계정입니다.', 403);
       if (body.portal === 'student' && user.role !== 'student') throw fail('학생 계정은 학생 입장에서 로그인해 주세요.', 403);
       return { handled: true, data: { user } };
     } catch (error) {
@@ -219,20 +222,21 @@ export async function supabaseApi(path, options = {}) {
   if (route === '/api/auth/logout' && method === 'POST') {
     const { error } = await supabase.auth.signOut();
     if (error) throw fail('로그아웃하지 못했습니다.', 503);
+    sessionStorage.removeItem('jitda-auth-portal');
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/dashboard' && method === 'GET') return { handled: true, data: await loadTeacherDashboard(await currentProfile()) };
   if (route === '/api/admin/teachers' && method === 'GET') {
-    const user = await currentProfile();
-    if (user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
+    const user = await currentProfile({ platformAdmin: true });
+    if (!user.isAdmin || user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
     const { data, error } = await supabase.from('profiles').select('id, email, display_name, school_name, approval_status, disabled, created_at, updated_at').eq('role', 'teacher').order('created_at', { ascending: false });
     if (error) throw fail('교사 가입 목록을 불러오지 못했습니다.', 503);
     return { handled: true, data: { teachers: data || [] } };
   }
   const adminTeacherRoute = route.match(/^\/api\/admin\/teachers\/([\w-]+)\/approval$/);
   if (adminTeacherRoute && method === 'PATCH') {
-    const user = await currentProfile();
-    if (user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
+    const user = await currentProfile({ platformAdmin: true });
+    if (!user.isAdmin || user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
     const status = String(body.status || '');
     if (!['approved', 'rejected', 'pending'].includes(status)) throw fail('올바른 가입 승인 상태를 선택해 주세요.');
     const { data: teacher, error: teacherError } = await supabase.from('profiles').select('id, role, email').eq('id', adminTeacherRoute[1]).maybeSingle();

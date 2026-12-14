@@ -315,14 +315,14 @@
       "emailVerificationStatus": "deferred",
       "isAdmin": false,
       "demoAccount": false,
-      "passwordSalt": "research-reset-05b415b5-8e31-457a-bfd0-9e2b08c85f26",
-      "passwordHash": "90df1bad7c1581d5a3d46508967bb71bcfeb7df111c6640656e31b613c07672a",
+      "passwordSalt": "research-reset-1734c45f-f187-431f-87a6-44ba3c9d8897",
+      "passwordHash": "bbf73d9ac27796774e2d5f7413d6a8bd54ab534a9524ffa4ba0a5c8e337be5e8",
       "mustChangePassword": true,
       "createdAt": "2026-12-14T10:49:13.789Z",
       "approvedAt": "2026-12-14T13:58:35.792Z",
       "approvedBy": "1f6f829f-fe78-46b4-888f-385894bb7936",
       "disabled": false,
-      "passwordResetAt": "2026-12-14T14:01:21.037Z",
+      "passwordResetAt": "2026-12-14T14:12:27.526Z",
       "passwordResetBy": "1f6f829f-fe78-46b4-888f-385894bb7936"
     }
   ],
@@ -810,7 +810,7 @@
         "nextStep": "관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.",
         "concepts": [],
         "methodRevision": "",
-        "updatedAt": "2026-12-14T14:01:21.040Z",
+        "updatedAt": "2026-12-14T14:12:27.528Z",
         "source": "demo"
       },
       "stageHistory": [],
@@ -9671,6 +9671,18 @@
   "teacherInvitations": [],
   "initialAdminProvisionedAt": "2026-12-13T10:58:20.679Z",
   "adminAuditLog": [
+    {
+      "id": "ae370006-c2a4-41e2-9736-90c78a5f3f46",
+      "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",
+      "adminEmail": "cy0459@ewhain.net",
+      "action": "teacher-password-reset",
+      "targetType": "teacher",
+      "targetId": "0677118e-4c3e-4b1d-8bc2-040692fa5f72",
+      "detail": {
+        "email": "cy0459@ewhin.net"
+      },
+      "createdAt": "2026-12-14T14:12:27.526Z"
+    },
     {
       "id": "875d3fd1-5bb3-4f67-b94a-0fa0417f70e1",
       "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",

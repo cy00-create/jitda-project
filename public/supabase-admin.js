@@ -88,6 +88,7 @@ function rowsToLogin() {
 document.querySelector('#platformAdminRefresh').addEventListener('click', loadTeachers);
 document.querySelector('#platformAdminLogout').addEventListener('click', async () => {
   await supabase.auth.signOut();
+  sessionStorage.removeItem('jitda-auth-portal');
   location.href = '/?cloud=1#teacher-login';
 });
 await start();

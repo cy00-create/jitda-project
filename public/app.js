@@ -178,6 +178,14 @@ function renderNavigation() {
   const items = [['dashboard', '대시보드', icons.dashboard], ['courses', '수업 및 프로젝트', icons.course], ['students', '학생 관리', icons.users], ['process', '연구 과정 관리', icons.process], ['growth', '학생 성장 분석', icons.growth]];
   $('#navMenu').innerHTML = items.map(([id, label, svg]) => `<button class="nav-item ${view === id ? 'active' : ''}" data-view="${id}"><span class="nav-icon">${svg}</span>${label}</button>`).join('');
   $$('.nav-item').forEach((button) => button.addEventListener('click', () => navigate(button.dataset.view)));
+  if (user?.isAdmin) {
+    const adminButton = document.createElement('button');
+    adminButton.type = 'button';
+    adminButton.className = 'nav-item nav-platform-admin';
+    adminButton.innerHTML = `<span class="nav-icon">${icons.users}</span>플랫폼 관리자`;
+    adminButton.addEventListener('click', () => { window.location.href = '/admin.html?cloud=1'; });
+    $('#navMenu').append(adminButton);
+  }
 }
 
 async function navigate(target) {
@@ -3217,7 +3225,7 @@ if (legacyAdminLink && supabaseAppMode) {
     const note = document.createElement('p');
     note.id = 'supabaseLoginHelp';
     note.className = 'signup-approval-note';
-    note.textContent = 'Supabase 연결 모드입니다. 기존 관리자 화면의 임시 비밀번호는 사용할 수 없어요. 교사 계정은 Supabase Auth 비밀번호로 로그인하고, 플랫폼 관리자 계정은 별도 교사 가입 승인 화면으로 이동합니다.';
+    note.textContent = '플랫폼 관리자 계정도 같은 Supabase 이메일과 비밀번호로 교사 작업공간에 들어갈 수 있어요. 로그인 후 왼쪽 “플랫폼 관리자” 메뉴를 누르면 승인 화면으로 돌아갑니다. 이전 관리자 페이지에서 발급한 임시 비밀번호는 Supabase 비밀번호와 다를 수 있어요.';
     loginForm.insertBefore(note, $('#loginError'));
   }
 } else {
