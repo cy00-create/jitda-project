@@ -15,44 +15,6 @@
       "schoolName": "시연 학교"
     },
     {
-      "id": "student-1",
-      "name": "이채영",
-      "role": "student",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "registrationComplete": true,
-      "loginMode": "room-code",
-      "studentNumber": "30701",
-      "demo": true,
-      "teamId": "4a94d80f-e9c6-4f81-82a3-736b5d23231d"
-    },
-    {
-      "id": "3322959a-f997-4bc3-b04f-efb5660f4f5f",
-      "email": null,
-      "name": "박지후",
-      "role": "student",
-      "studentNumber": "11",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 1반",
-      "registrationComplete": true,
-      "teamId": "cfbeee7d-37a7-4a86-83d0-076ec68fa8bb",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "2fbb6a64-5254-4625-ba5f-c25001b383eb",
-      "email": null,
-      "name": "양소연",
-      "role": "student",
-      "studentNumber": "15",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 1반",
-      "registrationComplete": true,
-      "teamId": "cfbeee7d-37a7-4a86-83d0-076ec68fa8bb",
-      "loginMode": "room-code"
-    },
-    {
       "id": "827feca0-c754-48b5-9c3d-bd693276fdb8",
       "email": null,
       "name": "이상민",
@@ -76,19 +38,6 @@
       "homeClassName": "3학년 1반",
       "registrationComplete": true,
       "teamId": "05dd54de-36d6-48c9-83ec-938304ded549",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "66aad7db-cdf4-45ad-9d62-1333935532c9",
-      "email": null,
-      "name": "김지훈",
-      "role": "student",
-      "studentNumber": "9",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 2반",
-      "registrationComplete": true,
-      "teamId": "4a94d80f-e9c6-4f81-82a3-736b5d23231d",
       "loginMode": "room-code"
     },
     {
@@ -118,19 +67,6 @@
       "loginMode": "room-code"
     },
     {
-      "id": "d306a81a-4dff-402e-ac61-6e9e7b480ad0",
-      "email": null,
-      "name": "신유나",
-      "role": "student",
-      "studentNumber": "14",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 3반",
-      "registrationComplete": true,
-      "teamId": "cfbeee7d-37a7-4a86-83d0-076ec68fa8bb",
-      "loginMode": "room-code"
-    },
-    {
       "id": "a45fc065-c606-4ea3-9ee7-6dbb0a2889bd",
       "email": null,
       "name": "유아연",
@@ -154,110 +90,6 @@
       "homeClassName": "3학년 3반",
       "registrationComplete": true,
       "teamId": "12def9d7-603a-42c8-98a7-19fa3d0b0289",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "6c66d719-5c06-4aaf-84d8-814c82aa030f",
-      "email": null,
-      "name": "장승원",
-      "role": "student",
-      "studentNumber": "27",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 3반",
-      "registrationComplete": true,
-      "teamId": "921ca6a6-532b-4dd5-85f8-bb6e3a00fdc5",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "42601adb-f9f8-4e2e-a02d-8e79028b33b4",
-      "email": null,
-      "name": "강다은",
-      "role": "student",
-      "studentNumber": "1",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 4반",
-      "registrationComplete": true,
-      "teamId": "71568438-55da-43d0-886f-c6c3219233c9",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "edb1406c-29b0-40a4-9b34-e1d5b9992a55",
-      "email": null,
-      "name": "김예서",
-      "role": "student",
-      "studentNumber": "6",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 4반",
-      "registrationComplete": true,
-      "teamId": "921ca6a6-532b-4dd5-85f8-bb6e3a00fdc5",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "a3a17733-41d0-410d-91ce-74307ca532cd",
-      "email": null,
-      "name": "김우찬",
-      "role": "student",
-      "studentNumber": "7",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 4반",
-      "registrationComplete": true,
-      "teamId": "4a94d80f-e9c6-4f81-82a3-736b5d23231d",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "a5ac9363-60f4-4bdb-955c-f48ee8402183",
-      "email": null,
-      "name": "심은호",
-      "role": "student",
-      "studentNumber": "16",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 4반",
-      "registrationComplete": true,
-      "teamId": "a346510a-1478-42e7-872a-f16f0cc0bf79",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "33258a11-f8a8-4b72-935a-47bf1f10b6ca",
-      "email": null,
-      "name": "이예주(공동)",
-      "role": "student",
-      "studentNumber": "24",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 4반",
-      "registrationComplete": true,
-      "teamId": "4a94d80f-e9c6-4f81-82a3-736b5d23231d",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "a9b16119-fc5f-4d0d-9872-03e94dc5093b",
-      "email": null,
-      "name": "김태건",
-      "role": "student",
-      "studentNumber": "9",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 5반",
-      "registrationComplete": true,
-      "teamId": "921ca6a6-532b-4dd5-85f8-bb6e3a00fdc5",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "6fb8532a-a87e-409b-ae13-45a2dbda5548",
-      "email": null,
-      "name": "윤채연",
-      "role": "student",
-      "studentNumber": "19",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 5반",
-      "registrationComplete": true,
-      "teamId": "921ca6a6-532b-4dd5-85f8-bb6e3a00fdc5",
       "loginMode": "room-code"
     },
     {
@@ -297,33 +129,8 @@
       "homeClassName": "3학년 7반",
       "registrationComplete": true,
       "teamId": "12def9d7-603a-42c8-98a7-19fa3d0b0289",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "24b23132-dc76-49e5-a1dc-59adbe8fe687",
-      "email": null,
-      "name": "김동운",
-      "role": "student",
-      "studentNumber": "5",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 7반",
-      "registrationComplete": true,
-      "teamId": "a346510a-1478-42e7-872a-f16f0cc0bf79",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "5101433f-e39d-40bc-b399-b79b422cecf7",
-      "email": null,
-      "name": "신경호",
-      "role": "student",
-      "studentNumber": "17",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 7반",
-      "registrationComplete": true,
-      "teamId": "a346510a-1478-42e7-872a-f16f0cc0bf79",
-      "loginMode": "room-code"
+      "loginMode": "room-code",
+      "disabled": false
     },
     {
       "id": "491e4b40-b888-4564-8102-73f79a2e79b0",
@@ -336,19 +143,6 @@
       "homeClassName": "3학년 7반",
       "registrationComplete": true,
       "teamId": "71568438-55da-43d0-886f-c6c3219233c9",
-      "loginMode": "room-code"
-    },
-    {
-      "id": "baccd37f-4ed8-46f5-925e-e1191d5ba413",
-      "email": null,
-      "name": "김영서",
-      "role": "student",
-      "studentNumber": "5",
-      "projectId": "project-1",
-      "classId": "class-1",
-      "homeClassName": "3학년 8반",
-      "registrationComplete": true,
-      "teamId": "921ca6a6-532b-4dd5-85f8-bb6e3a00fdc5",
       "loginMode": "room-code"
     },
     {
@@ -994,13 +788,13 @@
         "nextStep": "관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.",
         "concepts": [],
         "methodRevision": "",
-        "updatedAt": "2026-12-14T09:31:44.198Z",
+        "updatedAt": "2026-12-14T09:37:04.162Z",
         "source": "demo"
       },
       "stageHistory": [],
       "unresolved": "",
       "createdAt": "2026-12-13T03:44:10.272Z",
-      "updatedAt": "2026-12-14T09:24:40.271Z",
+      "updatedAt": "2026-12-14T09:33:11.091Z",
       "roomActive": true,
       "roomJoinCount": 0,
       "roomCode": "SZJ2-HL",
@@ -4132,29 +3926,7 @@
       "topic": "미정",
       "profileSetupCompleted": false,
       "status": "approved",
-      "members": [
-        {
-          "id": "942975d6-abed-47f4-8a3d-41d03e7970b2",
-          "studentId": "3322959a-f997-4bc3-b04f-efb5660f4f5f",
-          "name": "박지후",
-          "studentNumber": "11",
-          "representative": true
-        },
-        {
-          "id": "fcffec20-8f6c-4d20-bcf2-9af3058e7c40",
-          "studentId": "2fbb6a64-5254-4625-ba5f-c25001b383eb",
-          "name": "양소연",
-          "studentNumber": "15",
-          "representative": false
-        },
-        {
-          "id": "9499cd66-b1ab-4ac4-bdc7-8efab93202f9",
-          "studentId": "d306a81a-4dff-402e-ac61-6e9e7b480ad0",
-          "name": "신유나",
-          "studentNumber": "14",
-          "representative": false
-        }
-      ],
+      "members": [],
       "roomCode": "F49D-CB",
       "roomCodeVersion": 1,
       "roomActive": true,
@@ -4178,7 +3950,7 @@
       "unresolved": "",
       "demo": false,
       "createdAt": "2026-12-13T10:13:49.124Z",
-      "updatedAt": "2026-12-13T10:13:49.124Z",
+      "updatedAt": "2026-12-14T09:36:46.795Z",
       "researchMemory": {
         "summary": "",
         "decisions": [],
@@ -4272,36 +4044,7 @@
       "topic": "미정",
       "profileSetupCompleted": false,
       "status": "approved",
-      "members": [
-        {
-          "id": "9b2bf07a-b40a-4ab9-a230-ac513784bf8c",
-          "studentId": "student-1",
-          "name": "이채영",
-          "studentNumber": "30701",
-          "representative": true
-        },
-        {
-          "id": "dbedd2b5-e587-4c3f-b8c4-61687309aeb3",
-          "studentId": "66aad7db-cdf4-45ad-9d62-1333935532c9",
-          "name": "김지훈",
-          "studentNumber": "9",
-          "representative": false
-        },
-        {
-          "id": "1d233a9c-18ec-4ea2-887f-0f0139e96144",
-          "studentId": "a3a17733-41d0-410d-91ce-74307ca532cd",
-          "name": "김우찬",
-          "studentNumber": "7",
-          "representative": false
-        },
-        {
-          "id": "4bb026b0-ab15-4937-bcc5-7fd93fea675c",
-          "studentId": "33258a11-f8a8-4b72-935a-47bf1f10b6ca",
-          "name": "이예주(공동)",
-          "studentNumber": "24",
-          "representative": false
-        }
-      ],
+      "members": [],
       "roomCode": "8QVQ-DR",
       "roomCodeVersion": 1,
       "roomActive": true,
@@ -4325,7 +4068,7 @@
       "unresolved": "",
       "demo": false,
       "createdAt": "2026-12-13T10:22:14.027Z",
-      "updatedAt": "2026-12-13T10:22:14.027Z",
+      "updatedAt": "2026-12-14T09:37:04.159Z",
       "researchMemory": {
         "summary": "",
         "decisions": [],
@@ -4552,43 +4295,7 @@
       "topic": "미정",
       "profileSetupCompleted": false,
       "status": "approved",
-      "members": [
-        {
-          "id": "987e8dd0-b238-4bda-b4eb-985283b48c75",
-          "studentId": "6c66d719-5c06-4aaf-84d8-814c82aa030f",
-          "name": "장승원",
-          "studentNumber": "27",
-          "representative": true
-        },
-        {
-          "id": "d7619f51-a8bc-4096-9fe6-8b7756099694",
-          "studentId": "edb1406c-29b0-40a4-9b34-e1d5b9992a55",
-          "name": "김예서",
-          "studentNumber": "6",
-          "representative": false
-        },
-        {
-          "id": "161e6976-4aa8-4d9f-a03c-30d5b04cc279",
-          "studentId": "a9b16119-fc5f-4d0d-9872-03e94dc5093b",
-          "name": "김태건",
-          "studentNumber": "9",
-          "representative": false
-        },
-        {
-          "id": "0645e1ff-ab3e-4781-9e8b-e9caed54e246",
-          "studentId": "6fb8532a-a87e-409b-ae13-45a2dbda5548",
-          "name": "윤채연",
-          "studentNumber": "19",
-          "representative": false
-        },
-        {
-          "id": "f0dc95e8-b8af-4072-8ef1-211a630b1678",
-          "studentId": "baccd37f-4ed8-46f5-925e-e1191d5ba413",
-          "name": "김영서",
-          "studentNumber": "5",
-          "representative": false
-        }
-      ],
+      "members": [],
       "roomCode": "SSKT-TQ",
       "roomCodeVersion": 1,
       "roomActive": true,
@@ -4612,7 +4319,7 @@
       "unresolved": "",
       "demo": false,
       "createdAt": "2026-12-13T10:23:41.457Z",
-      "updatedAt": "2026-12-13T10:23:41.457Z",
+      "updatedAt": "2026-12-14T09:37:01.858Z",
       "researchMemory": {
         "summary": "",
         "decisions": [],
@@ -4708,13 +4415,6 @@
       "status": "approved",
       "members": [
         {
-          "id": "3beb7abb-d08d-4b65-b24a-002ef490775a",
-          "studentId": "42601adb-f9f8-4e2e-a02d-8e79028b33b4",
-          "name": "강다은",
-          "studentNumber": "1",
-          "representative": true
-        },
-        {
           "id": "e998431c-d84e-4bbb-b9e5-16fb8af86c81",
           "studentId": "491e4b40-b888-4564-8102-73f79a2e79b0",
           "name": "조은별",
@@ -4752,7 +4452,7 @@
       "unresolved": "",
       "demo": false,
       "createdAt": "2026-12-13T10:24:15.185Z",
-      "updatedAt": "2026-12-13T10:24:15.185Z",
+      "updatedAt": "2026-12-14T09:34:28.673Z",
       "researchMemory": {
         "summary": "",
         "decisions": [],
@@ -4776,29 +4476,7 @@
       "topic": "미정",
       "profileSetupCompleted": false,
       "status": "approved",
-      "members": [
-        {
-          "id": "e95bf64d-17d7-46c8-949f-98d98968625b",
-          "studentId": "a5ac9363-60f4-4bdb-955c-f48ee8402183",
-          "name": "심은호",
-          "studentNumber": "16",
-          "representative": true
-        },
-        {
-          "id": "13db94b7-a692-4507-b422-7c2c814440c7",
-          "studentId": "24b23132-dc76-49e5-a1dc-59adbe8fe687",
-          "name": "김동운",
-          "studentNumber": "5",
-          "representative": false
-        },
-        {
-          "id": "18e96a5a-4b14-4e52-a85e-747b845f588d",
-          "studentId": "5101433f-e39d-40bc-b399-b79b422cecf7",
-          "name": "신경호",
-          "studentNumber": "17",
-          "representative": false
-        }
-      ],
+      "members": [],
       "roomCode": "FHAL-PH",
       "roomCodeVersion": 1,
       "roomActive": true,
@@ -4822,7 +4500,7 @@
       "unresolved": "",
       "demo": false,
       "createdAt": "2026-12-13T10:28:56.020Z",
-      "updatedAt": "2026-12-13T10:28:56.020Z",
+      "updatedAt": "2026-12-14T09:36:51.482Z",
       "researchMemory": {
         "summary": "",
         "decisions": [],
