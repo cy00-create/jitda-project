@@ -1084,6 +1084,18 @@ body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border
 .teacher-orientation-next span{margin-left:7px}
 @media(max-width:520px){.teacher-orientation-coachmark{gap:8px;padding:16px}.teacher-orientation-coachmark h2{font-size:17px}.teacher-orientation-copy p{font-size:13px;line-height:1.55}}
 
+/* Make the currently guided navigation item unmissable. */
+#appShell .sidebar .main-nav button.nav-item.teacher-orientation-nav-target,
+#appShell .sidebar .main-nav button.nav-item.teacher-orientation-nav-target.active{border:1px solid #d6ad16!important;background:#fff0a8!important;color:#102a66!important;box-shadow:0 0 0 3px #fff8dc,0 3px 10px #17385f16!important}
+#appShell .sidebar .main-nav button.nav-item.teacher-orientation-nav-target:before{position:absolute;top:6px;bottom:6px;left:0;width:4px;border-radius:0 4px 4px 0;background:#c99f00!important;content:''}
+#appShell .sidebar .main-nav button.nav-item.teacher-orientation-nav-target .nav-icon{color:#173b70!important}
+
+/* Recent team questions use the same readable body scale as dashboard cards. */
+#appShell .dashboard-side-stack .recent-question{gap:7px;padding:12px 15px;border-top-color:#e5ebf2}
+#appShell .dashboard-side-stack .recent-question strong{color:#294766;font-size:13px;line-height:1.45}
+#appShell .dashboard-side-stack .recent-question span{color:#304966;font-size:14px;line-height:1.65;-webkit-line-clamp:3}
+#appShell .dashboard-side-stack .recent-question small{color:#71839a;font-size:11px;line-height:1.45}
+
 /* Dashboard KPIs: a clean typographic row, not four separate tiles. */
 body:not(.student-mode) #appShell .view-root .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:15px 0 20px;padding:10px 2px;border:0;border-bottom:1px solid #e2e9f1;border-radius:0;background:transparent;box-shadow:none}
 body:not(.student-mode) #appShell .view-root .dashboard-metrics>article,
