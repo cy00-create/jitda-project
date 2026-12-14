@@ -693,10 +693,10 @@ function renderStudentOrientationStep() {
   coachmark.innerHTML = `<div class="student-orientation-count">처음 이용 안내 · ${step + 1} / ${steps.length}</div><button type="button" class="student-orientation-close" data-orientation-close aria-label="안내 닫기">×</button><h2 id="studentOrientationTitle">${esc(current.title)}</h2><div class="student-orientation-body">${current.body.split('\n').map((line) => `<p>${esc(line)}</p>`).join('')}</div><div class="student-orientation-actions"><button type="button" class="student-orientation-skip" data-orientation-close>건너뛰기</button><button type="button" class="student-orientation-next" data-orientation-next>${step === steps.length - 1 ? '시작하기' : '다음'} <span aria-hidden="true">→</span></button></div>`;
   if (!coachmark.isConnected) document.body.append(coachmark);
   const rect = target.getBoundingClientRect();
-  const width = Math.min(360, window.innerWidth - 28);
+  const width = Math.min(440, window.innerWidth - 28);
   coachmark.style.width = `${width}px`;
   const left = Math.max(14, Math.min(window.innerWidth - width - 14, rect.left + Math.min(20, Math.max(0, (rect.width - width) / 2))));
-  const estimatedHeight = 204;
+  const estimatedHeight = 270;
   const top = rect.bottom + estimatedHeight + 14 < window.innerHeight ? rect.bottom + 12 : Math.max(12, rect.top - estimatedHeight - 12);
   coachmark.style.left = `${left}px`;
   coachmark.style.top = `${top}px`;

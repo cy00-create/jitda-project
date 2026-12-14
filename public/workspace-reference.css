@@ -1019,19 +1019,22 @@ body:not(.student-mode) #appShell .team-conversation-overlay #closeTeamConversat
 
 /* First-entry coachmarks point at the actual student task areas. */
 .student-orientation-target{position:relative!important;z-index:270!important;outline:3px solid #78a8df!important;outline-offset:4px!important;box-shadow:0 0 0 8px #ffffffef,0 0 0 100vmax #102a6666!important;transition:outline-color .18s ease}
-.student-orientation-coachmark{position:fixed;z-index:500;display:grid;gap:8px;max-width:calc(100vw - 28px);padding:17px 18px 15px;border:1px solid #cbdcf0;border-radius:13px;background:#fff;box-shadow:0 15px 45px #102a6630;color:#304965;animation:orientationPop .18s ease-out}
+.student-orientation-coachmark{position:fixed;z-index:500;display:grid;gap:11px;max-width:calc(100vw - 28px);padding:22px 23px 19px;border:1px solid #cbdcf0;border-radius:15px;background:#fff;box-shadow:0 15px 45px #102a6630;color:#304965;animation:orientationPop .18s ease-out}
 .student-orientation-coachmark.is-above-target:after{position:absolute;top:100%;left:28px;width:12px;height:12px;border-right:1px solid #cbdcf0;border-bottom:1px solid #cbdcf0;background:#fff;content:'';transform:translateY(-6px) rotate(45deg)}
-.student-orientation-count{color:#5278a5;font-size:10px;font-weight:750;letter-spacing:.02em}
-.student-orientation-coachmark h2{margin:0;padding-right:28px;color:#102a66;font-size:16px;font-weight:800;line-height:1.4}
-.student-orientation-body{display:grid;gap:5px}
-.student-orientation-body p{margin:0;color:#526984;font-size:13px;line-height:1.65}
-.student-orientation-close{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:28px;height:28px;border:1px solid #dce5ef;border-radius:7px;background:#fff;color:#657992;font-size:19px;line-height:1}
-.student-orientation-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
-.student-orientation-skip{min-height:36px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#71839a;font-size:11px}
-.student-orientation-next{min-height:38px;padding:0 13px;border:1px solid #155eef;border-radius:8px;background:#155eef;color:#fff;font-size:12px;font-weight:700}
+.student-orientation-count{color:#5278a5;font-size:12px;font-weight:750;letter-spacing:.02em}
+.student-orientation-coachmark h2{margin:0;padding-right:34px;color:#102a66;font-size:21px;font-weight:800;line-height:1.45}
+.student-orientation-body{display:grid;gap:8px}
+.student-orientation-body p{margin:0;color:#233f63;font-size:16px;line-height:1.75}
+.student-orientation-close{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:34px;height:34px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#526984;font-size:22px;line-height:1}
+.student-orientation-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:5px}
+.student-orientation-skip{min-height:42px;padding:0 13px;border:1px solid transparent;border-radius:8px;background:transparent;color:#617792;font-size:13px}
+.student-orientation-next{min-height:44px;padding:0 16px;border:1px solid #155eef;border-radius:8px;background:#155eef;color:#fff;font-size:14px;font-weight:700}
 .student-orientation-next span{margin-left:7px}
 @keyframes orientationPop{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:520px){.student-orientation-coachmark{gap:7px;padding:14px}.student-orientation-coachmark h2{font-size:14px}.student-orientation-coachmark p{font-size:12px;line-height:1.55}}
+@media(max-width:520px){.student-orientation-coachmark{gap:9px;padding:18px 17px 15px}.student-orientation-count{font-size:11px}.student-orientation-coachmark h2{font-size:18px}.student-orientation-body{gap:6px}.student-orientation-body p{font-size:14px;line-height:1.65}.student-orientation-close{top:9px;right:9px;width:30px;height:30px;font-size:20px}.student-orientation-skip{min-height:38px;font-size:12px}.student-orientation-next{min-height:40px;font-size:13px}}
+.student-orientation-coachmark h2{font-size:22px!important}
+.student-orientation-body p{font-size:16px!important;line-height:1.75!important}
+@media(max-width:520px){.student-orientation-coachmark h2{font-size:18px!important}.student-orientation-body p{font-size:14px!important;line-height:1.65!important}}
 @media(prefers-reduced-motion:reduce){.student-orientation-coachmark{animation:none}}
 
 /* Full-screen stage mentor diagnosis dialog */
