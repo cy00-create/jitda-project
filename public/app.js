@@ -200,7 +200,7 @@ function renderView(target) {
     if (!profileReady) {
       const form = $('#chatForm'); if (form) form.hidden = true;
       const setupForm = $('#topicSetupForm');
-      if (!data?.team?.currentMemberIsRepresentative) {
+      if (!data?.team?.currentMemberId) {
         if (setupForm) setupForm.hidden = true;
       }
       const typeSelect = $('#topicSetupForm [name="researchType"]');
@@ -212,7 +212,7 @@ function renderView(target) {
       const topicInput = $('#topicSetupForm [name="topic"]'); if (topicInput) { topicInput.required = true; topicInput.minLength = 5; topicInput.placeholder = '예: 빛의 각도에 따른 식물 생장'; }
       const setupButton = $('button[type="submit"]', setupForm);
       if (setupButton) { setupButton.classList.add('primary-button'); setupButton.textContent = '주제 확정'; }
-      if (setupForm && !$('.team-topic-requirement', setupForm)) setupForm.insertAdjacentHTML('beforeend', '<small class="team-topic-requirement">대표 학생이 주제를 확정하면 팀원 모두의 챗봇에 반영됩니다.</small>');
+  if (setupForm && !$('.team-topic-requirement', setupForm)) setupForm.insertAdjacentHTML('beforeend', '<small class="team-topic-requirement">팀원 중 한 명이 주제를 확정하면 팀 전체에 반영됩니다.</small>');
     }
     const stageTrack = $('#viewRoot .stage-card');
     if (stageTrack) stageTrack.insertAdjacentHTML('beforeend', '<div class="stage-jump-panel" id="stageJumpPanel" hidden></div>');
@@ -363,7 +363,7 @@ function teamTopicLabel(team) {
   const hasType = team?.researchType && !['미정', '연구 유형 미정'].includes(team.researchType);
   return hasTopic && (team.profileSetupCompleted || hasType)
     ? team.topic
-    : '대표 학생이 확정하면 주제가 표시됩니다.';
+    : '팀원 중 한 명이 확정하면 주제가 표시됩니다.';
 }
 function stageQuestionQuota(stage) {
   const limit = Math.max(0, Number(data?.project?.settings?.stageQuestionLimits?.[stage]) || 0);
@@ -558,7 +558,7 @@ function enhanceStudentMentorLayout() {
   const topicValue = $('.mentor-topic-value', page);
   if (topicValue) {
     const ready = Boolean(team.profileSetupCompleted && team.topic && team.topic !== '미정');
-    topicValue.textContent = ready ? team.topic : '대표 학생이 연구 주제를 확정하면 여기에 표시됩니다.';
+    topicValue.textContent = ready ? team.topic : '팀원 중 한 명이 연구 주제를 확정하면 여기에 표시됩니다.';
     topicValue.classList.toggle('is-unset', !ready);
   }
   const topicType = $('.mentor-topic-type', page);
@@ -658,17 +658,17 @@ function renderStudentOrientationStep() {
   const { step } = state;
   const team = data?.team;
   const followupLimit = Math.max(0, Number(data?.project?.settings?.followupLimit ?? 5));
-  const isRepresentative = Boolean(team?.currentMemberIsRepresentative);
+  const canSetProfile = Boolean(team?.currentMemberId);
   const steps = [
-    { title: isRepresentative ? '먼저 연구 주제를 입력해 주세요' : '대표 학생이 연구 주제를 입력해요', body: isRepresentative ? '팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' : '연구 주제는 팀 대표 학생이 입력하고 확정합니다.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있어요.' },
-    { title: isRepresentative ? '연구 유형도 선택해 주세요' : '연구 유형을 확인해요', body: isRepresentative ? '연구 유형 선택 칸에서 실험·문헌·조사 등 팀 연구에 맞는 유형을 골라주세요.\n유형과 주제는 대표 학생이 함께 확정합니다.' : '연구 유형은 대표 학생이 주제와 함께 선택합니다.\n팀에서 어떤 방식으로 탐구할지 대표 학생과 확인해 보세요.' },
+    { title: canSetProfile ? '먼저 연구 주제를 입력해 주세요' : '팀원이 연구 주제를 입력해요', body: '팀원 중 한 명이 팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' },
+    { title: '연구 유형도 선택해 주세요', body: '연구 유형 선택 칸에서 실험·문헌·조사 등 팀 연구에 맞는 유형을 골라주세요.\n팀원 중 한 명이 주제와 유형을 확정하면 팀 전체에 반영됩니다.' },
     { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요.\nAI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다.\n연구를 대신 수행하지는 않아요.', placement: 'above' },
     { title: '질문 사용량을 확인해요', body: `새 질문은 단계별 배정 횟수에서 차감됩니다.\n질문 횟수가 제한되어 있으니 신중하게 사용해 주세요.\n같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.` }
   ];
   const current = steps[step];
   const setupForm = $('#topicSetupForm');
   const chatForm = $('#chatForm');
-  if (step === 1 && isRepresentative && setupForm?.hidden) {
+  if (step === 1 && setupForm?.hidden) {
     setupForm.hidden = false;
     const cancel = $('[data-topic-edit-cancel]', setupForm);
     if (cancel) cancel.hidden = false;
@@ -739,12 +739,12 @@ function renderMentor() {
   const team = data.team;
   const member = team.members?.find((item) => item.id === team.currentMemberId);
   const profileReady = Boolean(team.profileSetupCompleted && researchTypeOptions.includes(team.researchType) && team.topic && team.topic !== '미정');
-  const canEditTopic = Boolean(team.currentMemberIsRepresentative);
+  const canEditTopic = Boolean(team.currentMemberId && team.members?.some((item) => item.id === team.currentMemberId));
   const threadIds = [...new Set((data.messages || []).map((message) => message.conversationId).filter(Boolean))];
-  const messages = data.messages?.length ? data.messages.map(messageHtml).join('') : messageHtml({ id: 'welcome', role: 'assistant', authorName: '탐구결 AI 멘토', content: '화면 위 ‘연구 주제’ 칸에 대표 학생과 팀원이 정한 주제를 입력해 주세요. 주제가 아직 확정되지 않았다면 관심 있는 문제와 그 이유부터 함께 정리해도 좋습니다.', createdAt: new Date().toISOString() });
-  const topicForm = canEditTopic ? `<form id="topicSetupForm" class="topic-setup-inline" ${profileReady ? 'hidden' : ''}><div class="topic-editor-heading"><strong>${profileReady ? '연구 정보 수정' : '연구 주제 확정'}</strong><small>대표 학생이 정한 내용을 입력해 주세요.</small></div><label class="topic-editor-topic">연구 주제<input name="topic" maxlength="180" minlength="5" required value="${team.topic === '미정' ? '' : esc(team.topic)}" placeholder="연구 주제를 입력해 주세요. 예: 빛의 각도에 따른 식물 생장"></label><label class="topic-editor-type">연구 유형<select name="researchType" required><option value="" disabled ${researchTypeOptions.includes(team.researchType) ? '' : 'selected'}>유형 선택</option>${researchTypeOptions.map((type) => `<option value="${esc(type)}" ${team.researchType === type ? 'selected' : ''}>${esc(type)}</option>`).join('')}</select></label><div class="topic-editor-actions"><button type="button" class="topic-editor-cancel" data-topic-edit-cancel ${profileReady ? '' : 'hidden'}>취소</button><button type="submit" class="primary-button">${profileReady ? '저장' : '주제 확정'}</button></div></form>` : '';
+  const messages = data.messages?.length ? data.messages.map(messageHtml).join('') : messageHtml({ id: 'welcome', role: 'assistant', authorName: '탐구결 AI 멘토', content: '화면 위 ‘연구 주제’ 칸에 팀원 중 한 명이 팀에서 정한 주제를 입력해 주세요. 주제가 아직 확정되지 않았다면 관심 있는 문제와 그 이유부터 함께 정리해도 좋습니다.', createdAt: new Date().toISOString() });
+  const topicForm = canEditTopic ? `<form id="topicSetupForm" class="topic-setup-inline" ${profileReady ? 'hidden' : ''}><div class="topic-editor-heading"><strong>${profileReady ? '연구 정보 수정' : '연구 주제 확정'}</strong><small>팀원 중 한 명이 팀에서 정한 내용을 입력해 주세요.</small></div><label class="topic-editor-topic">연구 주제<input name="topic" maxlength="180" minlength="5" required value="${team.topic === '미정' ? '' : esc(team.topic)}" placeholder="연구 주제를 입력해 주세요. 예: 빛의 각도에 따른 식물 생장"></label><label class="topic-editor-type">연구 유형<select name="researchType" required><option value="" disabled ${researchTypeOptions.includes(team.researchType) ? '' : 'selected'}>유형 선택</option>${researchTypeOptions.map((type) => `<option value="${esc(type)}" ${team.researchType === type ? 'selected' : ''}>${esc(type)}</option>`).join('')}</select></label><div class="topic-editor-actions"><button type="button" class="topic-editor-cancel" data-topic-edit-cancel ${profileReady ? '' : 'hidden'}>취소</button><button type="submit" class="primary-button">${profileReady ? '저장' : '주제 확정'}</button></div></form>` : '';
   const studyMaterials = (data.materials || []).map((material) => `<a class="mentor-material-link" href="/api/materials/${encodeURIComponent(material.id)}/file" target="_blank" rel="noopener"><span class="mentor-material-type">${esc(material.type || '자료')}</span><span><strong>${esc(material.name)}</strong><small>${material.scope === 'global' ? '공통 연구 자료' : '프로젝트 자료'}</small></span><span aria-hidden="true">↗</span></a>`).join('') || '<p class="mentor-material-empty">공개된 연구 지도 자료가 없습니다.</p>';
-  const topicText = profileReady ? team.topic : '대표 학생이 연구 주제를 확정하면 여기에 표시됩니다.';
+  const topicText = profileReady ? team.topic : '팀원 중 한 명이 연구 주제를 확정하면 여기에 표시됩니다.';
   const memberNames = (team.members || []).map((item) => [item.studentNumber, item.name].filter(Boolean).join(' ')).filter(Boolean);
   const memberList = memberNames.length ? memberNames.map((name) => `<span class="mentor-team-member-name">${esc(name)}</span>`).join('') : '<span class="mentor-team-member-name">팀원 정보 없음</span>';
   const usageGuide = '';
@@ -1032,7 +1032,7 @@ function roomTeamCard(team) {
   const members = (team.members || []).map((member) => member.name).filter(Boolean);
   const searchable = [team.name, team.topic, team.field, team.researchType, team.stage?.current, ...members].join(' ').toLocaleLowerCase();
   const confirmedProfile = Boolean(team.profileSetupCompleted && team.topic && team.topic !== '미정');
-  const topicLabel = confirmedProfile ? team.topic : '연구 주제는 대표 학생이 정한 뒤 여기에 표시됩니다.';
+  const topicLabel = confirmedProfile ? team.topic : '연구 주제는 팀원 중 한 명이 정한 뒤 여기에 표시됩니다.';
   return `<article class="managed-team-entry team-room-card" data-team-id="${esc(team.id)}" data-team-search="${esc(searchable)}"><header class="team-room-card-heading"><span class="field-tag">${esc(team.field || '분야 미정')}</span><span class="state-badge ${team.roomActive ? 'state-good' : 'state-guide'}">${team.roomActive ? '코드 활성' : '코드 중지'}</span></header><div class="team-room-identity"><h3>${team.demo ? '<span class="team-demo-label">예시 · </span>' : ''}${esc(team.name)}</h3><p data-team-topic class="${confirmedProfile ? '' : 'team-topic-not-set'}">${esc(topicLabel)}</p><small>${esc(team.projectName || '')} · ${esc(team.className || '')}</small></div><div class="team-room-facts"><div><span>팀원 ${team.members.length}명</span><p>${members.length ? members.map(esc).join(' · ') : '배정된 팀원이 없습니다.'}</p></div></div><section class="room-code-box"><div><span>학생 입장 코드</span><small>${team.roomCode ? '학생에게 이 코드를 전달해 주세요' : '아직 발급되지 않았습니다'}</small></div><div class="room-code-value"><code>${esc(team.roomCode || '미발급')}</code><button type="button" class="room-code-copy" data-copy-room="${esc(team.id)}" aria-label="${esc(team.name)} 입장 코드 복사">복사</button></div><small class="room-code-recent">${recentJoin ? `최근 입장 ${esc(recentJoin.studentName)} · ${fmt(recentJoin.joinedAt)}` : `입장 사용 ${team.roomJoinCount || 0}회`}</small></section><div class="team-room-card-actions"><button type="button" class="primary-button" data-team-members-open="${esc(team.id)}" aria-label="${esc(team.name)} 팀원 편성">팀원 편성</button><button type="button" class="small-outline" data-rotate-room="${esc(team.id)}" aria-label="${esc(team.name)} 코드 재발급">코드 재발급</button></div><details class="member-manage-details" data-team-members-panel="${esc(team.id)}"><summary>팀원 배정 관리 · ${team.members.length}명</summary><form data-team-member-form="${esc(team.id)}" class="member-manage-form">${students.map((student) => `<label><input type="checkbox" name="studentIds" value="${esc(student.id)}" ${student.teamId === team.id ? 'checked' : ''} ${student.teamId && student.teamId !== team.id ? 'disabled' : ''}> ${esc(student.studentNumber)} · ${esc(student.name)}${student.teamId && student.teamId !== team.id ? ` — ${esc(student.teamName)} 소속` : ''}</label>`).join('') || '<small>이 학급에 등록된 학생 계정이 없습니다.</small>'}<button class="primary-button">팀원 배정 저장</button><button type="button" class="team-room-secondary" data-room-toggle="${esc(team.id)}" data-active="${team.roomActive}">${team.roomActive ? '입장 코드 중지' : '입장 코드 활성화'}</button><button type="button" class="team-room-delete" data-delete-team="${esc(team.id)}">빈 연구팀 방 삭제</button></form></details></article>`;
 }
 
@@ -2573,7 +2573,7 @@ function applyTeacherLiveEvent(event) {
       const option = [...select.options].find((item) => item.value === event.teamId);
       if (option && team) option.textContent = `${team.className || ''} · ${team.name} · ${event.topic}`;
     }
-    const status = $('#teacherLiveStatus'); if (status) status.textContent = '대표 학생이 연구 주제를 확정했습니다.';
+    const status = $('#teacherLiveStatus'); if (status) status.textContent = '팀원이 연구 주제를 확정했습니다.';
   }
 }
 

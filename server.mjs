@@ -1410,7 +1410,7 @@ async function handleStudentChat(req, res, user) {
   const team = studentTeam(user);
   if (!user.registrationComplete || !team) return sendJson(res, 409, { error: '먼저 연구팀 정보를 등록해 주세요.' });
   if (team.status !== 'approved') return sendJson(res, 403, { error: '연구팀 정보가 교사 확인 중입니다. 승인 후 대화를 시작할 수 있습니다.' });
-  if (!isTeamResearchSetupComplete(team, researchTypeOptions)) return sendJson(res, 409, { error: '질문을 시작하기 전에 팀 대표 학생이 연구 주제와 연구 유형을 먼저 등록해야 합니다.' });
+    if (!isTeamResearchSetupComplete(team, researchTypeOptions)) return sendJson(res, 409, { error: '질문을 시작하기 전에 팀원 중 한 명이 연구 주제와 연구 유형을 먼저 등록해야 합니다.' });
   const conversationId = `${team.id}-team-chat`;
   const unansweredBefore = getUnansweredTeamQuestions(teamMessages(team.id), { projectId: project.id, teamId: team.id, conversationId });
   if (unansweredBefore.length) {
@@ -1948,7 +1948,6 @@ async function handler(req, res) {
     const team = studentTeam(user); if (!team) return sendJson(res, 409, { error: '먼저 교사가 지정한 연구팀 방에 입장해 주세요.' });
     const currentMember = team.members.find((member) => member.id === user.memberId);
     if (!currentMember) return sendJson(res, 403, { error: '이 연구팀의 등록된 학생만 팀 연구 정보를 입력할 수 있습니다.' });
-    if (!currentMember.representative) return sendJson(res, 403, { error: '연구 주제와 유형은 대표 학생이 확정합니다. 팀 대표에게 입력을 부탁해 주세요.' });
     let body; try { body = await readBody(req, 5000); } catch (error) { return sendJson(res, error.status || 400, { error: error.message }); }
     if (typeof body.topic !== 'string' || body.topic.trim().length < 5 || body.topic.trim().length > 180 || body.topic.trim() === '미정') return sendJson(res, 400, { error: '팀에서 정한 연구 주제를 5~180자로 입력해 주세요.' });
     if (!researchTypeOptions.includes(body.researchType)) return sendJson(res, 400, { error: '목록에서 연구 유형을 선택해 주세요.' });
