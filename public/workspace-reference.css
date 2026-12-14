@@ -1035,6 +1035,19 @@ body:not(.student-mode) #appShell .team-conversation-overlay #closeTeamConversat
 .student-orientation-coachmark h2{font-size:22px!important}
 .student-orientation-body p{font-size:16px!important;line-height:1.75!important}
 @media(max-width:520px){.student-orientation-coachmark h2{font-size:18px!important}.student-orientation-body p{font-size:14px!important;line-height:1.65!important}}
+
+/* Shared teacher scope filters stand apart from the content below. */
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{position:relative;margin:0 0 18px;padding:16px 17px 15px 20px;border:2px solid #173567!important;border-radius:12px;background:#f5f8fd!important;box-shadow:0 3px 12px #1735670b!important}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter:before,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar:before{position:absolute;top:10px;bottom:10px;left:7px;width:3px;border-radius:3px;background:#e1bd37;content:''}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter>label,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar>label{color:#294366;font-size:12px;font-weight:700}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter select,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar select{border-color:#cbd8e8;background:#fff;color:#203b5f}
+body:not(.student-mode) #appShell .view-root .unified-analytics-filter .filter-result-count,
+body:not(.student-mode) #appShell .view-root .dashboard-filter-bar .filter-result-count{color:#173567;font-size:12px;font-weight:750}
+@media(max-width:620px){body:not(.student-mode) #appShell .view-root .unified-analytics-filter,body:not(.student-mode) #appShell .view-root .dashboard-filter-bar{padding:13px 12px 12px 17px;margin-bottom:14px;border-width:2px!important}}
 @media(prefers-reduced-motion:reduce){.student-orientation-coachmark{animation:none}}
 
 /* Full-screen stage mentor diagnosis dialog */
