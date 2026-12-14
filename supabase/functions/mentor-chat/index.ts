@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import {
   conciseOutOfScopeResponse,
   countQuestionsForStage,
@@ -15,6 +16,7 @@ const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const service = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const upstageKey = Deno.env.get('UPSTAGE_API_KEY') || '';
 const stageNames = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
+const researchTypeOptions = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -57,8 +59,69 @@ async function solarAnswer(system: string, messages: { role: string; content: st
   return answer;
 }
 
+function decodeXml(value: string) {
+  return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+
+function decodePdfBytes(bytes: Uint8Array) {
+  if (bytes.length > 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    const swapped = bytes.slice(2);
+    for (let index = 0; index + 1 < swapped.length; index += 2) [swapped[index], swapped[index + 1]] = [swapped[index + 1], swapped[index]];
+    return new TextDecoder('utf-16le').decode(swapped);
+  }
+  return new TextDecoder('windows-1252').decode(bytes);
+}
+
+function parsePdfText(bytes: Uint8Array) {
+  const raw = new TextDecoder('windows-1252').decode(bytes);
+  const sources = [raw];
+  for (const stream of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    const start = stream.index! + stream[0].indexOf(stream[1]);
+    const compressed = bytes.subarray(start, start + stream[1].length);
+    try { sources.push(new TextDecoder('windows-1252').decode(unzlibSync(compressed, { out: new Uint8Array(4 * 1024 * 1024) }))); }
+    catch { try { sources.push(new TextDecoder('windows-1252').decode(inflateSync(compressed, { out: new Uint8Array(4 * 1024 * 1024) }))); } catch {} }
+  }
+  const decodeLiteral = (literal: string) => {
+    const result: number[] = [];
+    for (let index = 0; index < literal.length; index += 1) {
+      if (literal[index] !== '\\') { result.push(literal.charCodeAt(index) & 255); continue; }
+      const next = literal[++index];
+      if (next === undefined) break;
+      if (/[0-7]/.test(next)) {
+        const octal = `${next}${literal[index + 1] || ''}${literal[index + 2] || ''}`.match(/^[0-7]{1,3}/)?.[0] || next;
+        result.push(parseInt(octal, 8) & 255); index += octal.length - 1;
+      } else if (next === 'n') result.push(10);
+      else if (next === 'r') result.push(13);
+      else if (next === 't') result.push(9);
+      else if (next === 'b') result.push(8);
+      else if (next === 'f') result.push(12);
+      else if (next !== '\n' && next !== '\r') result.push(next.charCodeAt(0) & 255);
+    }
+    return decodePdfBytes(Uint8Array.from(result));
+  };
+  const decodeHex = (hex: string) => decodePdfBytes(Uint8Array.from((hex.length % 2 ? `${hex}0` : hex).match(/.{2}/g) || [], (part) => parseInt(part, 16)));
+  const extracted: string[] = [];
+  for (const source of sources) {
+    const operators = /\(((?:\\.|[^\\)])*)\)\s*Tj|\[((?:\\.|[^\]])*)\]\s*TJ|<([\da-fA-F]+)>\s*Tj/g;
+    for (const match of source.matchAll(operators)) {
+      if (match[1] !== undefined) extracted.push(decodeLiteral(match[1]));
+      else if (match[2] !== undefined) for (const item of match[2].matchAll(/\(((?:\\.|[^\\)])*)\)/g)) extracted.push(decodeLiteral(item[1]));
+      else if (match[3]) extracted.push(decodeHex(match[3]));
+    }
+  }
+  return [...new Set(extracted)].join(' ').replace(/[^\x20-\x7E\n\t가-힣ㄱ-ㅎㅏ-ㅣ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 14_000);
+}
+
 function extractPlainText(filename: string, bytes: Uint8Array) {
   if (/\.(txt|csv|md|json)$/i.test(filename)) return new TextDecoder().decode(bytes).slice(0, 14_000);
+  if (/\.docx$/i.test(filename)) {
+    try {
+      const archive = unzipSync(bytes, { filter: (file) => file.name === 'word/document.xml' });
+      const xml = new TextDecoder().decode(archive['word/document.xml'] || new Uint8Array());
+      return [...xml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)].map((paragraph) => [...paragraph[1].matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)].map((match) => decodeXml(match[1])).join('')).join('\n\n').slice(0, 14_000);
+    } catch { return ''; }
+  }
+  if (/\.pdf$/i.test(filename)) return parsePdfText(bytes);
   return '';
 }
 
@@ -68,6 +131,10 @@ Deno.serve(async (request: Request) => {
   let teamId: string | null = null;
   let userId: string | null = null;
   let lockHeld = false;
+  let savedQuestionId: string | null = null;
+  let savedQuestionMetadata: Record<string, unknown> | null = null;
+  let answerSaved = false;
+  const uploadedStoragePaths: string[] = [];
   try {
     const { user, binding } = await authBinding(request);
     teamId = binding.team_id;
@@ -85,6 +152,7 @@ Deno.serve(async (request: Request) => {
     ]);
     if (memberError || !member || member.student_roster?.disabled) return fail(403, '현재 학생은 이 연구팀에 입장할 수 없습니다.');
     if (projectError || !project) return fail(403, '수업 정보를 확인하지 못했습니다.');
+    if (!team.metadata?.profileSetupCompleted || !researchTypeOptions.includes(team.research_type) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(409, '질문을 시작하기 전에 팀에서 연구 주제와 연구 유형을 먼저 등록해 주세요.');
     const displayName = member.student_roster?.display_name || member.display_name || '학생';
     const studentNumber = member.student_roster?.student_number || member.student_number || '';
     const { data: memberMessages, error: messageError } = await service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', team.id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500);
@@ -121,10 +189,12 @@ Deno.serve(async (request: Request) => {
       const mimeType = String(attachment.mimeType || 'application/octet-stream').slice(0, 100);
       const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
       if (uploadError) return fail(400, '첨부 파일을 비공개 저장소에 올리지 못했습니다.');
+      uploadedStoragePaths.push(storagePath);
       const extractedText = extractPlainText(filename, bytes);
       const { error: insertError } = await service.from('attachments').insert({ id, team_id: team.id, project_id: project.id, uploaded_by: user.id, storage_path: storagePath, filename, mime_type: mimeType, extracted_text: extractedText, metadata: { studentName: displayName, studentNumber, size: bytes.length } });
       if (insertError) return fail(400, '첨부 파일 정보를 저장하지 못했습니다.');
-      uploaded.push({ id, filename, size: bytes.length, href: '' });
+      const { data: signed } = await service.storage.from('research-files').createSignedUrl(storagePath, 300);
+      uploaded.push({ id, filename, size: bytes.length, href: signed?.signedUrl || '' });
     }
 
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
@@ -154,6 +224,8 @@ Deno.serve(async (request: Request) => {
     const userMeta = { authorName: displayName, studentNumber, conversationId, attachments: uploaded, quotaStage: stage, stageKeys: [stage], contextGate: guidanceOnly, authorMemberId: member.id };
     const { error: userInsertError } = await service.from('messages').insert({ id: userMessageId, team_id: team.id, author_id: user.id, role: 'user', content, metadata: userMeta, created_at: now });
     if (userInsertError) return fail(400, '질문을 저장하지 못했습니다. 다시 시도해 주세요.');
+    savedQuestionId = userMessageId;
+    savedQuestionMetadata = userMeta;
 
     let answer = '';
     let understandingLevel = '확인 중';
@@ -184,6 +256,8 @@ Deno.serve(async (request: Request) => {
     const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [] };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
     if (answerInsertError) return fail(500, 'AI 답변을 팀 기록에 저장하지 못했습니다. 같은 질문은 다시 보내지 말고 교사에게 알려 주세요.');
+    answerSaved = true;
+    savedQuestionId = null;
     await service.from('activities').insert({ project_id: project.id, class_id: team.class_id, team_id: team.id, actor_id: user.id, activity_type: 'question', message: `${displayName}: ${content.slice(0, 120)}`, metadata: { messageId: userMessageId }, created_at: now });
     const stageCount = countQuestionsForStage([...counted, { role: 'user', quotaStage: stage, stageKeys: [stage], contextGate }], stage);
     const newUsage = (await service.from('messages').select('id, role, content, metadata, created_at').eq('team_id', team.id).eq('role', 'user')).data || [];
@@ -195,8 +269,27 @@ Deno.serve(async (request: Request) => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '질문을 처리하지 못했습니다.';
+    if (savedQuestionId && !answerSaved && teamId && userId && savedQuestionMetadata) {
+      const fallback = '질문은 팀 기록에 저장했지만 이번에는 AI 답변을 완성하지 못했습니다. 잠시 뒤 다시 시도하거나 담당 교사에게 알려 주세요.';
+      const replyId = crypto.randomUUID();
+      const recoverMeta = { authorName: '탐구결 AI 멘토', replyToMessageId: savedQuestionId, conversationId: `${teamId}-team-chat`, attachments: [], sources: [], contextGate: true, coachingStep: '잠시 뒤 다시 시도하거나 담당 교사에게 확인을 요청합니다.' };
+      const { error: fallbackError } = await service.from('messages').insert({ id: replyId, team_id: teamId, author_id: null, role: 'assistant', content: fallback, metadata: recoverMeta, created_at: new Date().toISOString() });
+      if (!fallbackError) {
+        await service.from('messages').update({ metadata: { ...savedQuestionMetadata, contextGate: true } }).eq('id', savedQuestionId).eq('team_id', teamId);
+        answerSaved = true;
+        const { data: currentTeam } = await service.from('teams').select('project_id, metadata').eq('id', teamId).maybeSingle();
+        const { data: currentProject } = currentTeam ? await service.from('projects').select('metadata').eq('id', currentTeam.project_id).maybeSingle() : { data: null };
+        const { data: currentQuestions } = await service.from('messages').select('id, metadata').eq('team_id', teamId).eq('role', 'user');
+        const currentSettings = currentProject?.metadata?.settings || {};
+        return response(200, { answer: fallback, messageId: replyId, userMessageId: savedQuestionId, authorName: savedQuestionMetadata.authorName || '학생', attachments: uploaded, sources: [], contextGate: true, recovered: true, stage: currentTeam?.metadata?.stage || { current: '단계 확인 중' }, stageHistory: currentTeam?.metadata?.stageHistory || [], quotaStage: savedQuestionMetadata.quotaStage || '연구 주제 탐색', questionCount: (currentQuestions || []).filter((item: any) => !item.metadata?.contextGate).length, questionLimit: currentSettings.questionLimit || 0 });
+      }
+    }
     return fail(Number((error as any)?.status) || (/세션|입장/.test(message) ? 401 : 400), message);
   } finally {
+    if (!answerSaved && uploadedStoragePaths.length) {
+      await service.storage.from('research-files').remove(uploadedStoragePaths);
+      await service.from('attachments').delete().in('storage_path', uploadedStoragePaths);
+    }
     if (lockHeld && teamId && userId) await service.rpc('release_team_chat_slot', { target_team_id: teamId, target_user_id: userId });
   }
 });

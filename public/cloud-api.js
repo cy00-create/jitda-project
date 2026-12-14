@@ -251,7 +251,8 @@ export async function supabaseApi(path, options = {}) {
     if (user.role !== 'student') throw fail('학생 입장이 필요합니다.', 403);
     const topic = String(body.topic || '').trim();
     const researchType = String(body.researchType || '').trim();
-    if (topic.length < 5 || topic.length > 300 || !researchType) throw fail('연구 주제와 유형을 확인해 주세요.');
+    const allowedResearchTypes = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
+    if (topic.length < 5 || topic.length > 300 || !allowedResearchTypes.includes(researchType)) throw fail('연구 주제와 유형을 확인해 주세요.');
     const { data: binding } = await supabase.from('student_room_sessions').select('team_id, member_id, expires_at').eq('auth_user_id', user.id).maybeSingle();
     if (!binding || Date.parse(binding.expires_at) <= Date.now()) throw fail('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.', 401);
     const { data: member } = await supabase.from('team_members').select('representative, student_roster(disabled)').eq('id', binding.member_id).eq('team_id', binding.team_id).maybeSingle();

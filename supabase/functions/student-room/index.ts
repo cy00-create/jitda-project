@@ -68,11 +68,12 @@ async function studentWorkspace(request: Request) {
     service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', binding.team_id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500)
   ]);
   if (teamError || !team || messageError || !member || member.student_roster?.disabled) throw new Error('연구팀 정보를 불러오지 못했습니다. 입장 코드를 다시 확인해 주세요.');
-  const [{ data: project }, { data: classItem }, { data: allMembers }, { data: materials }, { data: attachments }] = await Promise.all([
-    service.from('projects').select('id, name, metadata').eq('id', team.project_id).maybeSingle(),
+  const { data: project, error: projectError } = await service.from('projects').select('id, name, owner_id, metadata').eq('id', team.project_id).maybeSingle();
+  if (projectError || !project) throw new Error('수업 정보를 확인하지 못했습니다.');
+  const [{ data: classItem }, { data: allMembers }, { data: materials }, { data: attachments }] = await Promise.all([
     service.from('classes').select('id, name').eq('id', team.class_id).maybeSingle(),
     service.from('team_members').select('id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('team_id', team.id),
-    service.from('materials').select('id, name, scope, access, project_id, team_id, storage_path, metadata, updated_at').eq('owner_id', project?.owner_id || '').eq('access', 'student'),
+    service.from('materials').select('id, name, scope, access, project_id, team_id, storage_path, metadata, updated_at').eq('owner_id', project.owner_id).eq('access', 'student'),
     service.from('attachments').select('id, filename, storage_path, mime_type, created_at').eq('team_id', team.id)
   ]);
   const visibleMaterials = await Promise.all((materials || []).filter((item: any) =>
