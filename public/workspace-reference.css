@@ -1955,6 +1955,8 @@ body:not(.student-mode) #appShell .course-list-section{margin-top:30px}
 body:not(.student-mode) #appShell .course-list-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
 body:not(.student-mode) #appShell .course-list-card{padding:18px;border:1px solid #dfe8f1;border-radius:13px;background:#fff;box-shadow:0 4px 14px #19385b08}
 body:not(.student-mode) #appShell .course-list-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+body:not(.student-mode) #appShell .course-card-actions{display:flex;align-items:center;gap:7px;flex:none}
+body:not(.student-mode) #appShell .course-delete-button{min-height:34px;height:34px;padding:0 10px;font-size:11px}
 body:not(.student-mode) #appShell .course-list-card-head h3{margin:9px 0 3px;color:#1d3d60;font-size:17px}
 body:not(.student-mode) #appShell .course-list-card-head p{margin:0;color:#71849a;font-size:12px}
 body:not(.student-mode) #appShell .course-list-card-meta{display:flex;gap:8px;margin-top:15px;padding-top:12px;border-top:1px solid #edf1f5;color:#71849a;font-size:11px}

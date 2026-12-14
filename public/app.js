@@ -2554,6 +2554,35 @@ function bindCoursesLegacy() {
 function bindCourses() {
   bindTeamDeleteActions();
   mountTeacherAiSettings();
+  $$('[data-course-edit-form]').forEach((form) => {
+    const card = form.closest('.course-list-card');
+    const heading = $('.course-list-card-head', card);
+    const toggle = $('[data-course-edit-toggle]', card);
+    if (!card || !heading || !toggle || $('[data-course-delete]', card)) return;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'icon-quiet delete-quiet course-delete-button';
+    remove.dataset.courseDelete = form.dataset.courseEditForm;
+    remove.setAttribute('aria-label', `${data.projects.find((project) => project.id === form.dataset.courseEditForm)?.name || '수업'} 삭제`);
+    remove.textContent = '삭제';
+    toggle.insertAdjacentElement('afterend', remove);
+  });
+  $$('[data-course-delete]').forEach((button) => button.addEventListener('click', async () => {
+    const project = data.projects.find((item) => item.id === button.dataset.courseDelete);
+    if (!project) return;
+    if (!window.confirm(`‘${project.name}’ 수업을 삭제할까요? 학급·학생·연구팀·자료·기록이 하나라도 연결되어 있으면 삭제되지 않습니다.`)) return;
+    button.disabled = true;
+    try {
+      await api(`/api/teacher/projects/${encodeURIComponent(project.id)}`, { method: 'DELETE' });
+      await refreshData();
+      if (!data.projects.some((item) => item.id === teacherSelection.projectId)) teacherSelection.projectId = data.projects[0]?.id || '';
+      renderView('courses');
+      toast('수업을 삭제했습니다.');
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message || '수업을 삭제하지 못했습니다.');
+    }
+  }));
   $$('[data-course-edit-toggle]').forEach((button) => button.addEventListener('click', () => {
     const form = $(`[data-course-edit-form="${CSS.escape(button.dataset.courseEditToggle)}"]`);
     if (!form) return;

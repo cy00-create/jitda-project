@@ -392,6 +392,36 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { project } };
   }
   const projectRoute = route.match(/^\/api\/teacher\/projects\/([\w-]+)$/);
+  if (projectRoute && method === 'DELETE') {
+    const user = await withTimeout(currentProfile(), 10000, '교사 계정 확인');
+    const projectId = projectRoute[1];
+    const { data: project, error: projectError } = await withTimeout(
+      supabase.from('projects').select('id, owner_id, name').eq('id', projectId).maybeSingle().abortSignal(AbortSignal.timeout(8000)),
+      9000,
+      '수업 확인'
+    );
+    if (projectError || !project) throw fail(`수업을 확인하지 못했습니다: ${projectError?.message || '찾을 수 없습니다.'}`, 404);
+    if (project.owner_id !== user.id) throw fail('본인이 개설한 수업만 삭제할 수 있습니다.', 403);
+    const checks = await Promise.all([
+      supabase.from('classes').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('teams').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('student_roster').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('materials').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('growth_drafts').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('activities').select('id').eq('project_id', projectId).limit(1),
+      supabase.from('attachments').select('id').eq('project_id', projectId).limit(1)
+    ]);
+    const names = ['학급', '연구팀', '학생 명단', '수업 자료', '성장 기록', '활동 기록', '첨부 파일'];
+    const blocking = checks.flatMap((result, index) => result.error ? [`${names[index]} 확인 오류: ${result.error.message}`] : result.data?.length ? [names[index]] : []);
+    if (blocking.length) throw fail(`연결된 ${blocking.join('·')}이 있어 삭제할 수 없습니다. 먼저 해당 자료와 하위 항목을 정리해 주세요.`, 409);
+    const { data: deleted, error: deleteError } = await withTimeout(
+      supabase.from('projects').delete().eq('id', projectId).eq('owner_id', user.id).select('id').maybeSingle().abortSignal(AbortSignal.timeout(8000)),
+      9000,
+      '수업 삭제'
+    );
+    if (deleteError || !deleted) throw fail(`수업 삭제 실패: ${deleteError?.message || '삭제 권한을 확인해 주세요.'}`, 400);
+    return { handled: true, data: { ok: true, id: deleted.id } };
+  }
   if (projectRoute && method === 'PATCH') {
     const user = await currentProfile();
     if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
@@ -426,9 +456,18 @@ export async function supabaseApi(path, options = {}) {
     const projectId = String(body.projectId || '');
     const name = String(body.name || body.className || '').trim();
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
-    const result = await invokeMentorFunction({ action: 'create-class', projectId, name, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams });
-    if (!result?.class?.id) throw fail('Supabase가 학급 생성 확인을 반환하지 않았습니다. 잠시 후 학급 목록을 다시 불러와 확인해 주세요.', 502);
-    return { handled: true, data: result };
+    const metadata = {
+      grade: '',
+      membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
+      expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
+    };
+    const { data: created, error } = await withTimeout(
+      supabase.from('classes').insert({ project_id: projectId, name: name.slice(0, 80), metadata }).select('id, project_id, name, metadata').single().abortSignal(AbortSignal.timeout(8000)),
+      9000,
+      '학급 저장'
+    );
+    if (error || !created) throw fail(`학급 저장 실패: ${error?.message || 'Supabase가 생성된 학급을 반환하지 않았습니다.'}`, 400);
+    return { handled: true, data: { class: { id: created.id, projectId: created.project_id, name: created.name, ...created.metadata } } };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {
