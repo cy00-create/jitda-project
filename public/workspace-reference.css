@@ -175,6 +175,9 @@ body:not(.student-mode) #appShell .sidebar-section-head,body:not(.student-mode) 
 #appShell .team-room-card-heading{display:flex;align-items:center;justify-content:space-between;gap:9px}
 #appShell .team-room-card-heading .field-tag{max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #d3e2f4;border-radius:20px;background:#eaf3ff;color:#315f99;font-size:11px}
 #appShell .team-room-card-heading .state-badge{font-size:10px}
+#appShell .team-room-delete-x{display:grid!important;place-items:center;flex:none;width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;padding:0!important;border:1px solid #e6caca!important;border-radius:8px!important;background:#fff8f8!important;color:#a64545!important;font-family:Arial,sans-serif!important;font-size:23px!important;font-weight:500!important;line-height:1!important;cursor:pointer}
+#appShell .team-room-delete-x:hover{border-color:#d89a9a!important;background:#ffeded!important;color:#922f36!important}
+#appShell .team-room-delete-x:focus-visible{outline:3px solid #ffdada;outline-offset:2px}
 #appShell .team-room-identity h3{margin:0;color:#102a66;font-size:23px;font-weight:800;letter-spacing:-.05em;line-height:1.3}
 #appShell .team-room-identity p{margin:5px 0 8px;color:#29496f;font-size:16px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
 #appShell .team-room-identity>small{color:#7b8ea6;font-size:11px}

@@ -240,6 +240,7 @@ function renderView(target) {
   removeRepresentativeLabels($('#viewRoot'));
   if (target === 'process') enhanceProcessReviewLayout();
   if (target === 'growth') enhanceGrowthDetailLayout();
+  if (target === 'students' || target === 'courses') ensureTeamDeleteButtons();
   bindTeacherView(target);
   decorateActiveTeams();
 }
@@ -426,7 +427,64 @@ function renderGrowthVisuals(teams) {
   return `<section class="growth-insight-grid"><article class="dashboard-insight-card"><header><div><span class="card-kicker">STUDENT ACTIVITY · SAVED RECORDS</span><h3>학생별 연구 대화 기록</h3><p>선택 범위에 저장된 질문 수입니다. 예시 팀은 표시하며, 질문 수는 역량·기여도 평가가 아닙니다.</p></div></header><div class="growth-participation-list">${bars || '<p class="growth-empty-chart">선택 범위에 저장된 학생 질문이 없습니다.</p>'}</div></article><article class="dashboard-insight-card"><header><div><span class="card-kicker">RESEARCH PROCESS</span><h3>현재 연구 단계</h3><p>선택 범위에 표시 중인 팀들의 현재 단계 분포입니다.</p></div></header><div class="stage-distribution"><div class="stage-donut" role="img" aria-label="선택 연구팀 ${stageTotal}개의 단계별 분포" style="--stage-donut:conic-gradient(${gradient})"><span>연구팀<strong>${stageTotal}</strong></span></div><div class="stage-legend">${stageLegend}</div></div></article><article class="dashboard-insight-card growth-timeline-panel"><header><div><span class="card-kicker">RESEARCH TIMELINE</span><h3>최근 학생 탐구 기록</h3><p>선택 범위의 저장된 학생 질문·AI 피드백·자료 제출 기록입니다.</p></div></header><div class="growth-timeline">${timeline || '<p class="growth-empty-chart">선택 범위에 학생 질문과 제출 자료 기록이 없습니다.</p>'}</div></article></section>`;
 }
 
+function ensureTeamDeleteButtons() {
+  for (const team of data?.teams || []) {
+    const card = $(`[data-copy-room="${CSS.escape(team.id)}"]`)?.closest('.team-room-card');
+    if (!card) continue;
+    if ($('[data-delete-team]', card)) continue;
+    const heading = $('.team-room-card-heading', card);
+    if (!heading) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'team-room-delete-x';
+    button.dataset.deleteTeam = team.id;
+    const teamName = team.name || $('.team-room-identity h3', card)?.textContent.trim() || '연구팀';
+    button.setAttribute('aria-label', `${teamName} 연구팀 삭제`);
+    button.title = `${teamName} 연구팀 삭제`;
+    button.textContent = '×';
+    heading.append(button);
+  }
+}
+
+function bindTeamDeleteActions() {
+  const root = $('#viewRoot');
+  if (!root || root.dataset.teamDeleteActionsBound) return;
+  root.dataset.teamDeleteActionsBound = 'true';
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-delete-team]');
+    if (!button || !root.contains(button)) return;
+    const returnView = view;
+    const team = data.teams.find((item) => item.id === button.dataset.deleteTeam);
+    if (!team) return;
+    $('#teamDeleteDialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'teamDeleteDialog';
+    overlay.className = 'student-roster-action-overlay';
+    overlay.innerHTML = `<div class="student-roster-action-backdrop" data-team-delete-cancel></div><section class="student-roster-action-dialog" role="dialog" aria-modal="true" aria-labelledby="teamDeleteTitle"><header><div><span>연구팀 편성 관리</span><h2 id="teamDeleteTitle">연구팀 삭제</h2></div><button type="button" class="student-roster-action-close" data-team-delete-cancel aria-label="닫기">×</button></header><p>‘${esc(team.name)}’ 팀을 삭제할까요? 연구 대화·첨부 자료·성장 분석 기록 또는 팀 전용 자료가 있는 팀은 삭제할 수 없습니다.</p><div class="student-roster-action-student"><strong>${esc(team.projectName || '')} · ${esc(team.className || '')}</strong><span>삭제해도 학생 명단은 남고, 팀원은 미배정 상태가 됩니다.</span></div><footer><button type="button" class="student-roster-action-cancel" data-team-delete-cancel>취소</button><button type="button" class="student-roster-action-confirm is-danger" data-team-delete-confirm>연구팀 삭제</button></footer></section>`;
+    document.body.append(overlay);
+    const close = () => overlay.remove();
+    $$('[data-team-delete-cancel]', overlay).forEach((control) => control.addEventListener('click', close));
+    overlay.addEventListener('keydown', (keyEvent) => { if (keyEvent.key === 'Escape') close(); });
+    $('[data-team-delete-confirm]', overlay)?.addEventListener('click', async (confirmEvent) => {
+      const confirmButton = confirmEvent.currentTarget;
+      confirmButton.disabled = true;
+      try {
+        await api(`/api/teacher/teams/${encodeURIComponent(team.id)}`, { method: 'DELETE' });
+        close();
+        await refreshData();
+        if (returnView === 'students') studentsData = await api('/api/teacher/students');
+        renderView(returnView);
+        toast('연구팀을 삭제하고 팀원을 미배정 상태로 변경했습니다.');
+      } catch (error) {
+        confirmButton.disabled = false;
+        toast(error.message || '연구팀을 삭제하지 못했습니다.');
+      }
+    });
+  });
+}
+
 function decorateActiveTeams() {
+  ensureTeamDeleteButtons();
   for (const team of data?.teams || []) {
     if (!team.activeConversation) continue;
     const treeButton = $(`[data-tree-team="${CSS.escape(team.id)}"]`);
@@ -1174,6 +1232,9 @@ function roomTeamCard(team) {
   const topicLabel = confirmedProfile ? team.topic : '연구 주제는 팀원 중 한 명이 정한 뒤 여기에 표시됩니다.';
   return `<article class="managed-team-entry team-room-card" data-team-id="${esc(team.id)}" data-team-search="${esc(searchable)}"><header class="team-room-card-heading"><span class="field-tag">${esc(team.field || '분야 미정')}</span><span class="state-badge ${team.roomActive ? 'state-good' : 'state-guide'}">${team.roomActive ? '코드 활성' : '코드 중지'}</span></header><div class="team-room-identity"><h3>${team.demo ? '<span class="team-demo-label">예시 · </span>' : ''}${esc(team.name)}</h3><p data-team-topic class="${confirmedProfile ? '' : 'team-topic-not-set'}">${esc(topicLabel)}</p><small>${esc(team.projectName || '')} · ${esc(team.className || '')}</small></div><div class="team-room-facts"><div><span>팀원 ${team.members.length}명</span><p>${members.length ? members.map(esc).join(' · ') : '배정된 팀원이 없습니다.'}</p></div></div><section class="room-code-box"><div><span>학생 입장 코드</span><small>${team.roomCode ? '학생에게 이 코드를 전달해 주세요' : '아직 발급되지 않았습니다'}</small></div><div class="room-code-value"><code>${esc(team.roomCode || '미발급')}</code><button type="button" class="room-code-copy" data-copy-room="${esc(team.id)}" aria-label="${esc(team.name)} 입장 코드 복사">복사</button></div><small class="room-code-recent">${recentJoin ? `최근 입장 ${esc(recentJoin.studentName)} · ${fmt(recentJoin.joinedAt)}` : `입장 사용 ${team.roomJoinCount || 0}회`}</small></section><div class="team-room-card-actions"><button type="button" class="primary-button" data-team-members-open="${esc(team.id)}" aria-label="${esc(team.name)} 팀원 편성">팀원 편성</button><button type="button" class="small-outline" data-rotate-room="${esc(team.id)}" aria-label="${esc(team.name)} 코드 재발급">코드 재발급</button></div><details class="member-manage-details" data-team-members-panel="${esc(team.id)}"><summary>팀원 배정 관리 · ${team.members.length}명</summary><form data-team-member-form="${esc(team.id)}" class="member-manage-form">${students.map((student) => `<label><input type="checkbox" name="studentIds" value="${esc(student.id)}" ${student.teamId === team.id ? 'checked' : ''} ${student.teamId && student.teamId !== team.id ? 'disabled' : ''}> ${esc(student.studentNumber)} · ${esc(student.name)}${student.teamId && student.teamId !== team.id ? ` — ${esc(student.teamName)} 소속` : ''}</label>`).join('') || '<small>이 학급에 등록된 학생 계정이 없습니다.</small>'}<button class="primary-button">팀원 배정 저장</button><button type="button" class="team-room-secondary" data-room-toggle="${esc(team.id)}" data-active="${team.roomActive}">${team.roomActive ? '입장 코드 중지' : '입장 코드 활성화'}</button><button type="button" class="team-room-delete" data-delete-team="${esc(team.id)}">빈 연구팀 방 삭제</button></form></details></article>`;
 }
+
+const roomTeamCardBeforeDeleteControl = roomTeamCard;
+roomTeamCard = (team) => roomTeamCardBeforeDeleteControl(team).replace('</header>', `<button type="button" class="team-room-delete-x" data-delete-team="${esc(team.id)}" aria-label="${esc(team.name)} 연구팀 삭제" title="${esc(team.name)} 연구팀 삭제">×</button></header>`);
 
 function renderCoursesLegacyCurrent() {
   return '';
@@ -2201,20 +2262,7 @@ function bindStudents() {
 }
 
 function bindTeamAdmin() {
-  $$('.team-room-card').forEach((card) => {
-    if ($('[data-delete-team]', card)) return;
-    const teamId = card.dataset.teamId;
-    const team = data.teams.find((item) => item.id === teamId);
-    const actions = $('.team-room-card-actions', card);
-    if (!team || !actions) return;
-    const deleteButton = document.createElement('button');
-    deleteButton.type = 'button';
-    deleteButton.className = 'team-room-delete';
-    deleteButton.dataset.deleteTeam = team.id;
-    deleteButton.setAttribute('aria-label', `${team.name} 연구팀 삭제`);
-    deleteButton.textContent = '팀 삭제';
-    actions.append(deleteButton);
-  });
+  bindTeamDeleteActions();
   $('#teamRoomSearch')?.addEventListener('input', (event) => {
     teamRoomSearchValue = event.target.value;
     const query = teamRoomSearchValue.trim().toLocaleLowerCase();
@@ -2282,34 +2330,6 @@ function bindTeamAdmin() {
     const active = button.dataset.active !== 'true';
     try { await api(`/api/teacher/teams/${button.dataset.roomToggle}/room`, { method: 'PATCH', body: JSON.stringify({ active }) }); await refreshData(); renderView('students'); toast(active ? '팀 코드와 현재 코드 세션을 새로 열었습니다.' : '팀 코드를 중지하고 현재 코드 세션을 종료했습니다.'); }
     catch (error) { toast(error.message); }
-  }));
-  $$('[data-delete-team]').forEach((button) => button.addEventListener('click', () => {
-    const team = data.teams.find((item) => item.id === button.dataset.deleteTeam);
-    if (!team) return;
-    $('#teamDeleteDialog')?.remove();
-    const overlay = document.createElement('div');
-    overlay.id = 'teamDeleteDialog';
-    overlay.className = 'student-roster-action-overlay';
-    overlay.innerHTML = `<div class="student-roster-action-backdrop" data-team-delete-cancel></div><section class="student-roster-action-dialog" role="dialog" aria-modal="true" aria-labelledby="teamDeleteTitle"><header><div><span>연구팀 편성 관리</span><h2 id="teamDeleteTitle">연구팀 삭제</h2></div><button type="button" class="student-roster-action-close" data-team-delete-cancel aria-label="닫기">×</button></header><p>‘${esc(team.name)}’ 팀을 삭제할까요? 연구 대화·첨부 자료·성장 분석 기록 또는 팀 전용 자료가 있는 팀은 삭제할 수 없습니다.</p><div class="student-roster-action-student"><strong>${esc(team.projectName || '')} · ${esc(team.className || '')}</strong><span>삭제해도 학생 명단은 남고, 팀원은 미배정 상태가 됩니다.</span></div><footer><button type="button" class="student-roster-action-cancel" data-team-delete-cancel>취소</button><button type="button" class="student-roster-action-confirm is-danger" data-team-delete-confirm>연구팀 삭제</button></footer></section>`;
-    document.body.append(overlay);
-    const close = () => overlay.remove();
-    $$('[data-team-delete-cancel]', overlay).forEach((control) => control.addEventListener('click', close));
-    overlay.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
-    $('[data-team-delete-confirm]', overlay)?.addEventListener('click', async (event) => {
-      const confirmButton = event.currentTarget;
-      confirmButton.disabled = true;
-      try {
-        await api(`/api/teacher/teams/${encodeURIComponent(team.id)}`, { method: 'DELETE' });
-        close();
-        await refreshData();
-        studentsData = await api('/api/teacher/students');
-        renderView('students');
-        toast('연구팀을 삭제하고 팀원을 미배정 상태로 변경했습니다.');
-      } catch (error) {
-        confirmButton.disabled = false;
-        toast(error.message || '연구팀을 삭제하지 못했습니다.');
-      }
-    });
   }));
   $$('[data-student-rename]').forEach((button) => button.addEventListener('click', async () => {
     const student = studentsData?.students.find((item) => item.id === button.dataset.studentRename); if (!student) return;
@@ -2393,6 +2413,7 @@ function bindCoursesLegacy() {
 }
 
 function bindCourses() {
+  bindTeamDeleteActions();
   bindStageQuestionLimits($('#courseSettingsForm'), data.projects.find((project) => project.id === $('#courseSettingsForm')?.dataset.projectId)?.settings || {});
   $$('[data-course-tab]').forEach((button) => button.addEventListener('click', () => { courseManagementTab = button.dataset.courseTab; renderView('courses'); }));
   $('#courseProjectPicker')?.addEventListener('change', (event) => { teacherSelection = { projectId: event.target.value, classId: '', teamId: '' }; renderView('courses'); });
@@ -2450,11 +2471,6 @@ function bindLegacyCourseHandlersUnused() {
   $$('[data-room-toggle]').forEach((button) => button.addEventListener('click', async () => {
     const active = button.dataset.active !== 'true';
     try { await api(`/api/teacher/teams/${button.dataset.roomToggle}/room`, { method: 'PATCH', body: JSON.stringify({ active }) }); await refreshData(); renderView('courses'); toast(active ? '입장 코드를 다시 활성화했습니다.' : '입장 코드를 중지했습니다.'); }
-    catch (error) { toast(error.message); }
-  }));
-  $$('[data-delete-team]').forEach((button) => button.addEventListener('click', async () => {
-    if (!window.confirm('이 방에 대화·첨부 기록이 없을 때만 삭제할 수 있습니다. 팀 방을 삭제할까요?')) return;
-    try { await api(`/api/teacher/teams/${button.dataset.deleteTeam}`, { method: 'DELETE' }); await refreshData(); renderView('courses'); toast('비어 있는 연구팀 방을 삭제했습니다.'); }
     catch (error) { toast(error.message); }
   }));
   $$('[data-select-project]').forEach((button) => button.addEventListener('click', () => { teacherSelection = { projectId: button.dataset.selectProject, classId: '', teamId: '' }; renderView('courses'); }));
