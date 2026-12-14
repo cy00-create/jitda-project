@@ -1,7 +1,7 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
 import { supabaseApi } from './cloud-api.js';
 
-const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('cloud') === '1');
+const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
 let supabaseConnectionReady = false;
 if (supabase && supabaseAppMode) {
   supabase.auth.onAuthStateChange((event) => {
@@ -3339,7 +3339,16 @@ if (loginFormButton && !$('.admin-login-inline', loginFormButton.parentElement))
   loginFormButton.after(adminLink);
 }
 const legacyForgotPasswordLink = $('.forgot-password-link');
-if (legacyForgotPasswordLink && !supabaseAppMode) { legacyForgotPasswordLink.removeAttribute('href'); legacyForgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 소속 관리자에게 초기화를 요청해 주세요.'; }
+if (legacyForgotPasswordLink) {
+  if (supabaseAppMode) {
+    legacyForgotPasswordLink.id = 'forgotPasswordAction';
+    legacyForgotPasswordLink.href = '#reset-password';
+    legacyForgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 이메일로 재설정';
+  } else {
+    legacyForgotPasswordLink.removeAttribute('href');
+    legacyForgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 소속 관리자에게 초기화를 요청해 주세요.';
+  }
+}
 
 const modeFromHash = () => {
   if (location.hash === '#teacher-login') authPanelMode('teacher', { updateHistory: false });
