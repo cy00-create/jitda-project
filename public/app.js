@@ -3111,7 +3111,39 @@ function renderPendingFiles() {
   $$('[data-remove-file]').forEach((button) => button.addEventListener('click', () => { pendingFiles.splice(Number(button.dataset.removeFile), 1); renderPendingFiles(); }));
 }
 
+const forgotPasswordLink = $('.forgot-password-link');
+if (forgotPasswordLink) {
+  forgotPasswordLink.id = 'forgotPasswordAction';
+  forgotPasswordLink.href = '#reset-password';
+  if (supabaseAppMode) forgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 이메일로 재설정';
+}
 $('#loginForm').addEventListener('submit', (event) => { event.preventDefault(); login($('#emailInput').value, $('#passwordInput').value, 'teacher'); });
+$('#forgotPasswordAction')?.addEventListener('click', async (event) => {
+  event.preventDefault();
+  const emailInput = $('#emailInput');
+  const email = String(emailInput?.value || '').trim().toLowerCase();
+  $('#loginError').textContent = '';
+  if (!email) {
+    $('#loginError').textContent = '비밀번호를 재설정할 이메일을 먼저 입력해 주세요.';
+    emailInput?.focus();
+    return;
+  }
+  const button = event.currentTarget;
+  button.setAttribute('aria-disabled', 'true');
+  try {
+    if (supabaseAppMode) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/` });
+      if (error) throw error;
+      $('#loginError').textContent = '해당 이메일 계정이 있다면 비밀번호 재설정 안내를 보냈습니다. 받은 편지함을 확인해 주세요.';
+    } else {
+      $('#loginError').textContent = 'Supabase 연결 모드에서 이메일을 입력한 뒤 다시 시도해 주세요.';
+    }
+  } catch (error) {
+    $('#loginError').textContent = error.message || '재설정 이메일을 보내지 못했습니다.';
+  } finally {
+    button.removeAttribute('aria-disabled');
+  }
+});
 $$('.demo-account').forEach((button) => button.addEventListener('click', () => { login('teacher@research.local', 'teach2026'); }));
 const authPanelMode = (mode, { updateHistory = true, focus = false } = {}) => {
   if (!['teacher', 'signup'].includes(mode)) return;
@@ -3250,8 +3282,8 @@ if (loginFormButton && !$('.admin-login-inline', loginFormButton.parentElement))
   adminLink.className = 'admin-login-inline'; adminLink.href = '/admin'; adminLink.textContent = '관리자이신가요? 관리자 로그인';
   loginFormButton.after(adminLink);
 }
-const forgotPasswordLink = $('.forgot-password-link');
-if (forgotPasswordLink) { forgotPasswordLink.removeAttribute('href'); forgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 소속 관리자에게 초기화를 요청해 주세요.'; }
+const legacyForgotPasswordLink = $('.forgot-password-link');
+if (legacyForgotPasswordLink && !supabaseAppMode) { legacyForgotPasswordLink.removeAttribute('href'); legacyForgotPasswordLink.textContent = '비밀번호를 잊으셨나요? 소속 관리자에게 초기화를 요청해 주세요.'; }
 
 const modeFromHash = () => {
   if (location.hash === '#teacher-login') authPanelMode('teacher', { updateHistory: false });
@@ -3301,7 +3333,19 @@ $('#forcePasswordForm').addEventListener('submit', async (event) => {
   const password = $('#newTeacherPassword').value;
   $('#forcePasswordError').textContent = '';
   if (password !== $('#confirmTeacherPassword').value) { $('#forcePasswordError').textContent = '비밀번호가 서로 일치하지 않습니다.'; return; }
-  try { const result = await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ password }) }); user = result.user; await refreshData(); openApp(); toast('비밀번호를 변경했습니다.'); }
+  try {
+    if (supabaseAppMode) {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      await supabase.auth.signOut();
+      $('#forcePasswordScreen').hidden = true;
+      $('#loginScreen').hidden = false;
+      $('#loginError').textContent = '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.';
+      $('#emailInput').focus();
+      return;
+    }
+    const result = await api('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ password }) }); user = result.user; await refreshData(); openApp(); toast('비밀번호를 변경했습니다.');
+  }
   catch (error) { $('#forcePasswordError').textContent = error.message; }
 });
 $('#roomPreviewForm').addEventListener('submit', async (event) => {
@@ -3382,6 +3426,14 @@ async function start() {
     document.documentElement.dataset.supabaseConfigured = 'true';
   } else {
     document.documentElement.dataset.supabaseConfigured = 'false';
+  }
+  if (supabaseAppMode && new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery') {
+    $('#loginScreen').hidden = true;
+    $('#forcePasswordScreen').hidden = false;
+    $('#forcePasswordTitle').textContent = '새 비밀번호를 설정해 주세요.';
+    $('#forcePasswordScreen .force-password-card>p').textContent = '이메일로 받은 재설정 링크가 확인되었습니다. 이 계정에서 사용할 새 비밀번호를 입력해 주세요.';
+    $('#newTeacherPassword')?.focus();
+    return;
   }
   try {
     const config = await api('/api/auth/config');
