@@ -1921,3 +1921,7 @@ body:not(.student-mode) #appShell .dashboard-stage-assignment textarea{min-heigh
 body:not(.student-mode) #appShell .dashboard-stage-assignment select:focus,body:not(.student-mode) #appShell .dashboard-stage-assignment textarea:focus{outline:3px solid #dceaff;border-color:#6d9bd1}
 body:not(.student-mode) #appShell .dashboard-stage-assignment>button{justify-self:start;min-height:38px!important;padding:0 14px!important;font-size:12px!important}
 body:not(.student-mode) #appShell .dashboard-stage-assignment>button:disabled{opacity:.65;cursor:wait}
+
+/* Match the gap between dashboard overview sections. */
+body:not(.student-mode) #appShell .dashboard-side-stack{margin-top:20px}
+@media(max-width:760px){body:not(.student-mode) #appShell .dashboard-side-stack{margin-top:18px}}
