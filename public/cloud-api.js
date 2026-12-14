@@ -69,6 +69,14 @@ async function ensureDefaultResearchGuidance(user) {
   }
 }
 
+async function restoreDefaultResearchGuidance() {
+  const user = await currentProfile();
+  if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+  const warning = await ensureDefaultResearchGuidance(user);
+  if (warning) throw fail(warning, 503);
+  return { installed: true };
+}
+
 async function loadTeacherDashboard(user) {
   const materialSetupWarning = await ensureDefaultResearchGuidance(user);
   const [projectResponse, classResponse, rosterResponse, teamResponse, accessResponse, activityResponse, messageResponse, materialResponse] = await Promise.all([
@@ -442,6 +450,9 @@ export async function supabaseApi(path, options = {}) {
     if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
     const data = await invokeMentorFunction({ action: 'upload-material', ...body });
     return { handled: true, data };
+  }
+  if (route === '/api/teacher/materials/bootstrap-guidance' && method === 'POST') {
+    return { handled: true, data: await restoreDefaultResearchGuidance() };
   }
   const materialRoute = route.match(/^\/api\/teacher\/materials\/([\w-]+)$/);
   if (materialRoute && ['PATCH', 'DELETE'].includes(method)) {

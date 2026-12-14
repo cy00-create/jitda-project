@@ -153,9 +153,10 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   if (profileError || !canTeach) return fail(403, '승인된 교사만 연구 지도 자료를 관리할 수 있습니다.');
 
   if (action === 'bootstrap-guideline') {
-    const { data: existing, error } = await service.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: 'common-ai-mentor-guidance' }).limit(1).maybeSingle();
+    const { data: existing, error } = await service.from('materials').select('*').eq('owner_id', user.id).contains('metadata', { builtInKey: 'common-ai-mentor-guidance' }).limit(1).maybeSingle();
     if (error) return fail(503, '기본 연구 지도 파일 상태를 확인하지 못했습니다.');
-    if (existing) return response(200, { installed: true, alreadyPresent: true });
+    if (existing && existing.scope !== 'disabled' && !existing.metadata?.dismissedByTeacher) return response(200, { installed: true, alreadyPresent: true });
+    body.restoreMaterial = existing || null;
     body.name = '탐구결 AI 연구멘토 공통 운영 및 연구지도 지침';
     body.filename = String(body.filename || 'common-research-guidance.pdf');
     body.mimeType = 'application/pdf';
@@ -188,26 +189,29 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     }
     const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
     if (!bytes.length || bytes.length > 2 * 1024 * 1024) return fail(400, '자료 파일은 2MB 이하로 올려 주세요.');
-    const id = crypto.randomUUID();
+    const id = body.restoreMaterial?.id || crypto.randomUUID();
     const storagePath = `${user.id}/materials/${id}/${filename}`;
     const mimeType = String(body.mimeType || 'application/octet-stream').slice(0, 100);
     const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
-    if (uploadError) return fail(400, '자료 파일을 안전한 저장소에 업로드하지 못했습니다.');
+    if (uploadError) return fail(400, `자료 파일 업로드 실패: ${uploadError.message}`);
     const extractedText = extractPlainText(filename, bytes);
     const metadata = {
       aiEnabled: true, materialType: String(body.materialType || (scope === 'global' ? 'research-guidance' : 'project-guide')),
       filename, mimeType, type: filename.split('.').pop()?.toUpperCase() || '', size: `${(bytes.length / 1024).toFixed(0)} KB`,
       ...(body.builtInKey ? { builtInKey: String(body.builtInKey) } : {})
     };
-    const { error: insertError } = await service.from('materials').insert({
-      id, owner_id: user.id, project_id: projectId, team_id: teamId, scope,
+    const materialRecord = {
+      owner_id: user.id, project_id: projectId, team_id: teamId, scope,
       access: body.shareWithStudents ? 'student' : 'ai', storage_path: storagePath,
-      name, extracted_text: extractedText, metadata
-    });
+      name, extracted_text: extractedText, metadata, updated_at: new Date().toISOString()
+    };
+    const { error: insertError } = body.restoreMaterial
+      ? await service.from('materials').update(materialRecord).eq('id', id).eq('owner_id', user.id)
+      : await service.from('materials').insert({ id, ...materialRecord });
     if (insertError) {
       await service.storage.from('research-files').remove([storagePath]);
       if (body.builtInKey && insertError.code === '23505') return response(200, { installed: true, alreadyPresent: true });
-      return fail(400, '자료 정보 저장에 실패했습니다. 최신 Supabase SQL을 적용했는지 확인해 주세요.');
+      return fail(400, `자료 정보 저장 실패: ${insertError.message}`);
     }
     return response(200, { material: { id, name, filename, scope, projectId, teamId, builtInKey: metadata.builtInKey || '', size: metadata.size } });
   }
