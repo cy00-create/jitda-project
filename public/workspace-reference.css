@@ -1340,13 +1340,18 @@ body.student-mode #appShell .mentor-followup-prompts>button:hover{border-color:#
 
 /* Conversation save and readable font controls in the chat header. */
 body.student-mode #appShell .student-mentor-page .chat-display-tools{display:flex;align-items:center;gap:4px;margin-left:auto}
+body.student-mode #appShell .student-mentor-page .chat-welcome-line{position:relative;padding-right:118px!important}
+body.student-mode #appShell .student-mentor-page .chat-display-tools{position:absolute;top:50%;right:14px;margin:0!important;transform:translateY(-50%)}
+body.student-mode #appShell .student-mentor-page .save-indicator{margin-left:0!important}
+body.student-mode #appShell .student-mentor-page .chat-context-copy{flex:1;min-width:0}
+body.student-mode #appShell .student-mentor-page .student-usage-guide{display:none!important}
 body.student-mode #appShell .student-mentor-page .chat-display-tools>button{display:grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:1px solid #d8e3ef;border-radius:7px;background:#fff;color:#436183;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:12px;font-weight:750;line-height:1;cursor:pointer}
 body.student-mode #appShell .student-mentor-page .chat-display-tools>button:hover{border-color:#a4bedf;background:#f2f7fd;color:#155eef}
 body.student-mode #appShell .student-mentor-page .chat-save-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 body.student-mode #appShell .student-mentor-page .conversation{font-size:var(--mentor-conversation-font-size,14px)}
 body.student-mode #appShell .student-mentor-page .message-bubble>p,body.student-mode #appShell .student-mentor-page .mentor-answer-content{font-size:var(--mentor-conversation-font-size,14px)!important}
 body.student-mode #appShell .student-mentor-page .mentor-answer-content h3,body.student-mode #appShell .student-mentor-page .mentor-answer-content h4,body.student-mode #appShell .student-mentor-page .mentor-answer-content h5{font-size:calc(var(--mentor-conversation-font-size,14px) + 1px)}
-@media(max-width:520px){body.student-mode #appShell .student-mentor-page .chat-display-tools{gap:2px}body.student-mode #appShell .student-mentor-page .chat-display-tools>button{width:27px;height:27px;min-width:27px;min-height:27px;font-size:10px}body.student-mode #appShell .student-mentor-page .chat-save-button svg{width:14px;height:14px}}
+@media(max-width:520px){body.student-mode #appShell .student-mentor-page .chat-welcome-line{padding-right:93px!important}body.student-mode #appShell .student-mentor-page .chat-display-tools{right:8px;gap:2px}body.student-mode #appShell .student-mentor-page .chat-display-tools>button{width:25px;height:25px;min-width:25px;min-height:25px;font-size:9px}body.student-mode #appShell .student-mentor-page .chat-save-button svg{width:13px;height:13px}}
 
 /* Compact one-row composer with attachment and send controls on its right. */
 body.student-mode #appShell .student-mentor-page .chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:4px 9px;padding:7px 10px!important;border-top:1px solid #e2eaf3!important;box-shadow:0 -2px 8px #1d3b6105!important}
