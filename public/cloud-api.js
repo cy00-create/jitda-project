@@ -39,7 +39,7 @@ async function currentProfile({ platformAdmin = false } = {}) {
 }
 
 async function invokeMentorFunction(body) {
-  const { data, error } = await supabase.functions.invoke('mentor-chat', { body });
+  const { data, error } = await supabase.functions.invoke('mentor-chat', { body, signal: AbortSignal.timeout(12000) });
   if (!error) return data;
   let message = error.message || '자료 처리를 완료하지 못했습니다.';
   try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
@@ -426,19 +426,9 @@ export async function supabaseApi(path, options = {}) {
     const projectId = String(body.projectId || '');
     const name = String(body.name || body.className || '').trim();
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
-    const id = String(body.id || crypto.randomUUID());
-    const metadata = {
-      grade: '',
-      membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
-      expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
-    };
-    const { data: classRow, error } = await withTimeout(
-      supabase.from('classes').upsert({ id, project_id: projectId, name: name.slice(0, 80), metadata }, { onConflict: 'id' }).select('id, project_id, name, metadata').single().abortSignal(AbortSignal.timeout(6000)),
-      7000,
-      '학급 저장'
-    );
-    if (error) throw fail(`학급 저장 실패: ${error.message}`, 400);
-    return { handled: true, data: { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } } };
+    const result = await invokeMentorFunction({ action: 'create-class', projectId, name, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams });
+    if (!result?.class?.id) throw fail('Supabase가 학급 생성 확인을 반환하지 않았습니다. 잠시 후 학급 목록을 다시 불러와 확인해 주세요.', 502);
+    return { handled: true, data: result };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {

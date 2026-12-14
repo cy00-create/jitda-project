@@ -2312,8 +2312,8 @@ function bindStudents() {
       const savedClass = { ...createdClass, projectId: project.id, grade: '', studentAccounts: 0, registeredStudents: 0, unregisteredStudents: 0, filledTeams: 0, registeredTeams: 0, pendingTeams: 0, unassignedStudents: 0 };
       project.classes = [savedClass, ...project.classes];
       data.classes = [savedClass, ...(data.classes || [])];
-      studentsData ||= { projects: [], students: [], classes: [] };
-      studentsData.projects ||= [];
+      if (!studentsData) studentsData = { projects: [], students: [], classes: [] };
+      if (!Array.isArray(studentsData.projects)) studentsData.projects = [];
       let rosterProject = studentsData.projects.find((item) => item.id === project.id);
       if (!rosterProject) {
         rosterProject = { id: project.id, name: project.name, classes: [] };
