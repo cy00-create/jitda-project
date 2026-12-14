@@ -226,6 +226,51 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/dashboard' && method === 'GET') return { handled: true, data: await loadTeacherDashboard(await currentProfile()) };
+  if (route === '/api/teacher/ai-credentials' && method === 'GET') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const { data, error } = await supabase.rpc('get_teacher_ai_setting_status');
+    if (error) throw fail('AI 제공사 설정을 불러오지 못했습니다. 최신 Supabase SQL을 적용해 주세요.', 503);
+    return { handled: true, data: data || { activeProvider: null, credentials: [] } };
+  }
+  if (route === '/api/teacher/ai-credentials' && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const provider = String(body.provider || '');
+    const apiKey = String(body.apiKey || '').trim();
+    if (!['gemini', 'upstage'].includes(provider)) throw fail('Gemini 또는 Upstage를 선택해 주세요.');
+    if (!apiKey || apiKey.length > 500) throw fail('API 키를 확인해 주세요.');
+    const { data, error } = await supabase.rpc('save_teacher_ai_credential', { target_provider: provider, target_api_key: apiKey });
+    if (error) throw fail(error.message || 'API 키를 안전하게 저장하지 못했습니다.', 400);
+    return { handled: true, data };
+  }
+  if (route === '/api/teacher/ai-credentials/import-upstage' && method === 'POST') {
+    const user = await currentProfile();
+    if (!user.isAdmin) throw fail('기존 공유 키는 플랫폼 관리자만 가져올 수 있습니다.', 403);
+    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'import-upstage-key' } });
+    if (error) {
+      let message = error.message || 'Upstage 키를 가져오지 못했습니다.';
+      try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
+      throw fail(message, error.context?.status || 400);
+    }
+    return { handled: true, data };
+  }
+  if (route === '/api/teacher/ai-credentials/provider' && method === 'PATCH') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const provider = String(body.provider || '');
+    const { data, error } = await supabase.rpc('set_teacher_ai_provider', { target_provider: provider });
+    if (error) throw fail(error.message || 'AI 제공사를 변경하지 못했습니다.', 400);
+    return { handled: true, data };
+  }
+  const aiCredentialRoute = route.match(/^\/api\/teacher\/ai-credentials\/(gemini|upstage)$/);
+  if (aiCredentialRoute && method === 'DELETE') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const { data, error } = await supabase.rpc('clear_teacher_ai_credential', { target_provider: aiCredentialRoute[1] });
+    if (error) throw fail(error.message || 'API 키를 삭제하지 못했습니다.', 400);
+    return { handled: true, data };
+  }
   if (route === '/api/admin/teachers' && method === 'GET') {
     const user = await currentProfile({ platformAdmin: true });
     if (!user.isAdmin || user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);

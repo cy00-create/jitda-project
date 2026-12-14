@@ -2444,6 +2444,7 @@ function bindCoursesLegacy() {
 
 function bindCourses() {
   bindTeamDeleteActions();
+  mountTeacherAiSettings();
   bindStageQuestionLimits($('#courseSettingsForm'), data.projects.find((project) => project.id === $('#courseSettingsForm')?.dataset.projectId)?.settings || {});
   $$('[data-course-tab]').forEach((button) => button.addEventListener('click', () => { courseManagementTab = button.dataset.courseTab; renderView('courses'); }));
   $('#courseProjectPicker')?.addEventListener('change', (event) => { teacherSelection = { projectId: event.target.value, classId: '', teamId: '' }; renderView('courses'); });
@@ -2467,6 +2468,85 @@ function bindCourses() {
   });
   $$('[data-material-scope]').forEach(bindMaterialUpload);
   bindMaterialListActions();
+}
+
+function mountTeacherAiSettings() {
+  const settingsCard = $('.course-settings-card');
+  const courseForm = $('#courseSettingsForm');
+  if (!supabaseAppMode || !settingsCard || settingsCard.querySelector('#teacherAiCredentialSettings')) return;
+  const section = document.createElement('section');
+  section.id = 'teacherAiCredentialSettings';
+  section.className = 'teacher-ai-credential-settings';
+  section.innerHTML = `<div class="teacher-ai-settings-heading"><div><span class="card-kicker">YOUR AI PROVIDER</span><h3>교사 API 키 및 제공사</h3><p>Upstage 키를 먼저 사용하고, 잔액·한도가 소진되면 Gemini 키를 등록해 제공사를 바꿔 사용하세요. 키는 암호화된 서버 비밀 저장소에 보관되며 학생에게 전달되지 않습니다.</p></div><span class="teacher-ai-active-chip" id="teacherAiActiveChip">설정 확인 중</span></div><div class="teacher-ai-provider-status" id="teacherAiProviderStatus"></div><form id="teacherAiCredentialForm"><label>등록할 제공사<select name="provider"><option value="upstage">Upstage</option><option value="gemini">Google Gemini</option></select></label><label>API 키<input name="apiKey" type="password" autocomplete="new-password" spellcheck="false" placeholder="키를 입력해 주세요" required maxlength="500"></label><button type="submit" class="primary-button">키를 안전하게 저장</button><p class="teacher-ai-settings-message" id="teacherAiSettingsMessage" role="status"></p></form><div class="teacher-ai-switch-row"><label>현재 사용할 제공사<select id="teacherAiActiveProvider"><option value="upstage">Upstage</option><option value="gemini">Google Gemini</option></select></label><button type="button" class="small-outline" id="teacherAiActivate">사용 제공사 변경</button></div>`;
+  if (user?.isAdmin) section.insertAdjacentHTML('beforeend', '<button type="button" class="small-outline teacher-ai-import-upstage" id="teacherAiImportUpstage">기존 Upstage 키 가져오기</button>');
+  if (courseForm) courseForm.insertAdjacentElement('afterend', section);
+  else settingsCard.append(section);
+  const statusNode = $('#teacherAiProviderStatus', section);
+  const message = $('#teacherAiSettingsMessage', section);
+  const activeSelect = $('#teacherAiActiveProvider', section);
+  const refreshStatus = async () => {
+    try {
+      const status = await api('/api/teacher/ai-credentials');
+      const configured = new Map((status.credentials || []).map((item) => [item.provider, item]));
+      const active = status.activeProvider || '';
+      $('#teacherAiActiveChip', section).textContent = active ? `현재 사용 중 · ${active === 'gemini' ? 'Gemini' : 'Upstage'}` : '제공사를 설정해 주세요';
+      statusNode.innerHTML = ['upstage', 'gemini'].map((provider) => {
+        const item = configured.get(provider);
+        const label = provider === 'gemini' ? 'Google Gemini' : 'Upstage';
+        return `<div class="teacher-ai-provider-status-card ${active === provider ? 'is-active' : ''}"><span><strong>${label}</strong><small>${item ? `${active === provider ? '현재 사용 중' : '키 등록됨'} · 키는 다시 표시하지 않습니다` : '키 미등록'}</small></span>${item ? `<button type="button" data-remove-ai-key="${provider}">키 삭제</button>` : ''}</div>`;
+      }).join('');
+      if (active) activeSelect.value = active;
+      for (const option of activeSelect.options) option.disabled = !configured.has(option.value);
+      statusNode.querySelectorAll('[data-remove-ai-key]').forEach((button) => button.addEventListener('click', async () => {
+        const provider = button.dataset.removeAiKey;
+        const label = provider === 'gemini' ? 'Google Gemini' : 'Upstage';
+        if (!window.confirm(`${label} API 키를 서버에서 삭제할까요?`)) return;
+        button.disabled = true;
+        try { await api(`/api/teacher/ai-credentials/${provider}`, { method: 'DELETE' }); message.textContent = `${label} 키를 삭제했습니다.`; await refreshStatus(); }
+        catch (error) { button.disabled = false; message.textContent = error.message; }
+      }));
+    } catch (error) {
+      message.textContent = error.message || '제공사 설정을 불러오지 못했습니다.';
+    }
+  };
+  $('#teacherAiCredentialForm', section).addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = $('button[type="submit"]', form);
+    const payload = Object.fromEntries(new FormData(form));
+    button.disabled = true; message.textContent = '키를 암호화해 저장하고 있습니다.';
+    try {
+      const result = await api('/api/teacher/ai-credentials', { method: 'POST', body: JSON.stringify(payload) });
+      form.reset();
+      message.textContent = result.activeProvider === payload.provider
+        ? `${payload.provider === 'gemini' ? 'Gemini' : 'Upstage'} 키를 암호화해 저장했습니다. 현재 사용할 제공사로 설정되어 있습니다.`
+        : `${payload.provider === 'gemini' ? 'Gemini' : 'Upstage'} 키를 암호화해 저장했습니다. 현재 사용 중인 제공사는 유지했어요. 전환할 때 아래에서 선택해 주세요.`;
+      await refreshStatus();
+    } catch (error) { message.textContent = error.message || 'API 키를 저장하지 못했습니다.'; }
+    finally { button.disabled = false; }
+  });
+  $('#teacherAiActivate', section).addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const provider = activeSelect.value;
+      await api('/api/teacher/ai-credentials/provider', { method: 'PATCH', body: JSON.stringify({ provider }) });
+      message.textContent = `이제 ${provider === 'gemini' ? 'Google Gemini' : 'Upstage'}로 학생 질문에 답변합니다.`;
+      await refreshStatus();
+    } catch (error) { message.textContent = error.message || '사용 제공사를 변경하지 못했습니다.'; }
+    finally { button.disabled = false; }
+  });
+  $('#teacherAiImportUpstage', section)?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true; message.textContent = '기존 Upstage 키를 암호화 저장소로 옮기는 중입니다.';
+    try {
+      await api('/api/teacher/ai-credentials/import-upstage', { method: 'POST', body: '{}' });
+      message.textContent = '기존 Upstage 키를 안전하게 가져왔고 현재 제공사로 설정했습니다.';
+      await refreshStatus();
+    } catch (error) { message.textContent = error.message || '기존 Upstage 키를 가져오지 못했습니다.'; }
+    finally { button.disabled = false; }
+  });
+  refreshStatus();
 }
 
 function bindLegacyCourseHandlersUnused() {

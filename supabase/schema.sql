@@ -205,6 +205,185 @@ create table if not exists public.audit_events (
   created_at timestamptz not null default now()
 );
 
+-- Each teacher chooses their AI provider. The raw API key is stored only in
+-- Supabase Vault; this table keeps a secret reference, never the key itself.
+create table if not exists public.teacher_ai_settings (
+  teacher_id uuid primary key references public.profiles(id) on delete cascade,
+  active_provider text not null check (active_provider in ('gemini', 'upstage')),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.teacher_ai_credentials (
+  teacher_id uuid not null references public.profiles(id) on delete cascade,
+  provider text not null check (provider in ('gemini', 'upstage')),
+  vault_secret_id uuid not null,
+  updated_at timestamptz not null default now(),
+  primary key (teacher_id, provider)
+);
+alter table public.teacher_ai_settings enable row level security;
+alter table public.teacher_ai_credentials enable row level security;
+revoke all on public.teacher_ai_settings from anon, authenticated;
+revoke all on public.teacher_ai_credentials from anon, authenticated;
+
+create or replace function public.save_teacher_ai_credential(target_provider text, target_api_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, vault
+as $$
+declare
+  actor_id uuid := auth.uid();
+  previous_secret uuid;
+  next_secret uuid;
+begin
+  if actor_id is null then raise exception '로그인이 필요합니다.' using errcode = '28000'; end if;
+  if target_provider not in ('gemini', 'upstage') then raise exception '지원하지 않는 AI 제공사입니다.' using errcode = '22023'; end if;
+  if length(coalesce(target_api_key, '')) < 12 or length(target_api_key) > 500 then raise exception 'API 키 형식을 확인해 주세요.' using errcode = '22023'; end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = actor_id and p.disabled = false
+      and ((p.role = 'teacher' and p.approval_status = 'approved') or (p.role = 'admin' and p.is_admin and p.teacher_access))
+  ) then raise exception '승인된 교사 계정만 AI 제공사를 설정할 수 있습니다.' using errcode = '42501'; end if;
+
+  select vault_secret_id into previous_secret from public.teacher_ai_credentials where teacher_id = actor_id and provider = target_provider for update;
+  next_secret := vault.create_secret(target_api_key, 'teacher-ai-' || actor_id::text || '-' || target_provider || '-' || gen_random_uuid()::text, 'Encrypted AI provider credential');
+  insert into public.teacher_ai_credentials(teacher_id, provider, vault_secret_id, updated_at)
+  values (actor_id, target_provider, next_secret, now())
+  on conflict (teacher_id, provider) do update set vault_secret_id = excluded.vault_secret_id, updated_at = excluded.updated_at;
+  if previous_secret is not null and previous_secret <> next_secret then perform vault.delete_secret(previous_secret); end if;
+  insert into public.teacher_ai_settings(teacher_id, active_provider, updated_at)
+  values (actor_id, target_provider, now())
+  on conflict (teacher_id) do nothing;
+  return jsonb_build_object('provider', target_provider, 'activeProvider', (select active_provider from public.teacher_ai_settings where teacher_id = actor_id), 'configured', true, 'updatedAt', now());
+end;
+$$;
+
+create or replace function public.set_teacher_ai_provider(target_provider text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor_id uuid := auth.uid();
+  configured boolean;
+begin
+  if actor_id is null then raise exception '로그인이 필요합니다.' using errcode = '28000'; end if;
+  if target_provider not in ('gemini', 'upstage') then raise exception '지원하지 않는 AI 제공사입니다.' using errcode = '22023'; end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = actor_id and p.disabled = false
+      and ((p.role = 'teacher' and p.approval_status = 'approved') or (p.role = 'admin' and p.is_admin and p.teacher_access))
+  ) then raise exception '승인된 교사 계정만 설정을 확인할 수 있습니다.' using errcode = '42501'; end if;
+  select exists(select 1 from public.teacher_ai_credentials where teacher_id = actor_id and provider = target_provider) into configured;
+  if not configured then raise exception '먼저 선택한 제공사의 API 키를 등록해 주세요.' using errcode = '22023'; end if;
+  insert into public.teacher_ai_settings(teacher_id, active_provider, updated_at)
+  values (actor_id, target_provider, now())
+  on conflict (teacher_id) do update set active_provider = excluded.active_provider, updated_at = excluded.updated_at;
+  return jsonb_build_object('provider', target_provider, 'activeProvider', target_provider, 'configured', true);
+end;
+$$;
+
+create or replace function public.get_teacher_ai_setting_status()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'activeProvider', (select settings.active_provider from public.teacher_ai_settings settings where settings.teacher_id = (select auth.uid())),
+    'credentials', coalesce((
+      select jsonb_agg(jsonb_build_object('provider', credentials.provider, 'configured', true, 'updatedAt', credentials.updated_at) order by credentials.provider)
+      from public.teacher_ai_credentials credentials where credentials.teacher_id = (select auth.uid())
+    ), '[]'::jsonb)
+  )
+  where exists (
+    select 1 from public.profiles p where p.id = (select auth.uid()) and p.disabled = false
+      and ((p.role = 'teacher' and p.approval_status = 'approved') or (p.role = 'admin' and p.is_admin and p.teacher_access))
+  )
+$$;
+
+create or replace function public.clear_teacher_ai_credential(target_provider text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, vault
+as $$
+declare
+  actor_id uuid := auth.uid();
+  previous_secret uuid;
+begin
+  if actor_id is null then raise exception '로그인이 필요합니다.' using errcode = '28000'; end if;
+  if target_provider not in ('gemini', 'upstage') then raise exception '지원하지 않는 AI 제공사입니다.' using errcode = '22023'; end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = actor_id and p.disabled = false
+      and ((p.role = 'teacher' and p.approval_status = 'approved') or (p.role = 'admin' and p.is_admin and p.teacher_access))
+  ) then raise exception '승인된 교사 계정만 AI 설정을 변경할 수 있습니다.' using errcode = '42501'; end if;
+  delete from public.teacher_ai_credentials where teacher_id = actor_id and provider = target_provider returning vault_secret_id into previous_secret;
+  if previous_secret is not null then perform vault.delete_secret(previous_secret); end if;
+  if exists (select 1 from public.teacher_ai_settings where teacher_id = actor_id and active_provider = target_provider) then
+    delete from public.teacher_ai_settings where teacher_id = actor_id;
+  end if;
+  return jsonb_build_object('provider', target_provider, 'configured', false);
+end;
+$$;
+
+create or replace function public.get_teacher_ai_credential(target_teacher_id uuid)
+returns table(provider text, api_key text)
+language sql
+security definer
+set search_path = public, vault
+as $$
+  select credentials.provider, secrets.decrypted_secret
+  from public.teacher_ai_settings settings
+  join public.teacher_ai_credentials credentials on credentials.teacher_id = settings.teacher_id and credentials.provider = settings.active_provider
+  join vault.decrypted_secrets secrets on secrets.id = credentials.vault_secret_id
+  join public.profiles teacher on teacher.id = settings.teacher_id
+  where settings.teacher_id = target_teacher_id and teacher.disabled = false
+    and ((teacher.role = 'teacher' and teacher.approval_status = 'approved') or (teacher.role = 'admin' and teacher.is_admin and teacher.teacher_access))
+$$;
+
+create or replace function public.import_admin_upstage_credential(target_teacher_id uuid, target_api_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, vault
+as $$
+declare
+  previous_secret uuid;
+  next_secret uuid;
+begin
+  if target_api_key is null or length(target_api_key) < 12 then raise exception 'Upstage 키가 설정되어 있지 않습니다.' using errcode = '22023'; end if;
+  if not exists (
+    select 1 from public.profiles p where p.id = target_teacher_id and p.disabled = false
+      and p.role = 'admin' and p.is_admin and p.teacher_access and p.approval_status = 'approved'
+  ) then raise exception '초기 플랫폼 관리자 계정만 기존 Upstage 키를 가져올 수 있습니다.' using errcode = '42501'; end if;
+  select vault_secret_id into previous_secret from public.teacher_ai_credentials where teacher_id = target_teacher_id and provider = 'upstage' for update;
+  next_secret := vault.create_secret(target_api_key, 'teacher-ai-' || target_teacher_id::text || '-upstage-' || gen_random_uuid()::text, 'Imported encrypted Upstage credential');
+  insert into public.teacher_ai_credentials(teacher_id, provider, vault_secret_id, updated_at)
+  values (target_teacher_id, 'upstage', next_secret, now())
+  on conflict (teacher_id, provider) do update set vault_secret_id = excluded.vault_secret_id, updated_at = excluded.updated_at;
+  if previous_secret is not null and previous_secret <> next_secret then perform vault.delete_secret(previous_secret); end if;
+  insert into public.teacher_ai_settings(teacher_id, active_provider, updated_at)
+  values (target_teacher_id, 'upstage', now())
+  on conflict (teacher_id) do update set active_provider = 'upstage', updated_at = excluded.updated_at;
+  return jsonb_build_object('provider', 'upstage', 'configured', true, 'activeProvider', 'upstage');
+end;
+$$;
+
+revoke all on function public.save_teacher_ai_credential(text, text) from public, anon;
+revoke all on function public.set_teacher_ai_provider(text) from public, anon;
+revoke all on function public.get_teacher_ai_setting_status() from public, anon;
+revoke all on function public.clear_teacher_ai_credential(text) from public, anon;
+revoke all on function public.get_teacher_ai_credential(uuid) from public, anon, authenticated;
+revoke all on function public.import_admin_upstage_credential(uuid, text) from public, anon, authenticated;
+grant execute on function public.save_teacher_ai_credential(text, text) to authenticated;
+grant execute on function public.set_teacher_ai_provider(text) to authenticated;
+grant execute on function public.get_teacher_ai_setting_status() to authenticated;
+grant execute on function public.clear_teacher_ai_credential(text) to authenticated;
+grant execute on function public.get_teacher_ai_credential(uuid) to service_role;
+grant execute on function public.import_admin_upstage_credential(uuid, text) to service_role;
+
 do $$
 begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages') then
