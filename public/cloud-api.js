@@ -423,7 +423,18 @@ export async function supabaseApi(path, options = {}) {
     const projectId = String(body.projectId || '');
     const name = String(body.name || body.className || '').trim();
     if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
-    return { handled: true, data: await invokeMentorFunction({ action: 'create-class', projectId, name, grade: body.grade, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams }) };
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const { data: project, error: projectError } = await supabase.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    if (projectError) throw fail(`수업 확인 실패: ${projectError.message}`, 400);
+    if (!project || project.owner_id !== user.id) throw fail('이 수업을 만든 교사 계정으로 로그인했는지 확인해 주세요.', 403);
+    const metadata = {
+      grade: String(body.grade || '').trim().slice(0, 30),
+      membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
+      expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
+    };
+    const { data: classRow, error } = await supabase.from('classes').insert({ project_id: projectId, name: name.slice(0, 80), metadata }).select('id, project_id, name, metadata, created_at').single();
+    if (error) throw fail(`학급 저장 실패: ${error.message}`, 400);
+    return { handled: true, data: { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } } };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {

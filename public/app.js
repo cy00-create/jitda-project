@@ -2297,13 +2297,16 @@ function bindStudents() {
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const button = $('button[type="submit"]', event.currentTarget);
     const status = $('#classFormStatus');
-    if (status) status.textContent = '저장 중입니다…';
+    if (status) status.textContent = '학급을 저장하는 중입니다…';
     button.disabled = true;
     try {
       const result = await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify(form) });
       const createdClass = result.class;
       if (!createdClass?.id) throw new Error('학급 저장 응답에 학급 정보가 없습니다. 잠시 후 학급 목록을 새로고침해 확인해 주세요.');
       teacherSelection = { projectId: form.projectId, classId: createdClass.id, teamId: '' };
+      if (status) status.textContent = '저장됐어요. 학급 목록과 학생 선택을 갱신하는 중입니다…';
+      button.disabled = false;
+      button.textContent = '학급 추가';
       await refreshData();
       studentsData = await api('/api/teacher/students');
       renderView('students');
@@ -2318,6 +2321,7 @@ function bindStudents() {
       toast(`${createdClass.name} 학급을 저장했습니다. 출석부와 학생 등록의 기본 학급으로 선택했습니다.`);
     } catch (error) {
       button.disabled = false;
+      button.textContent = '학급 추가';
       if (status) status.textContent = error.message || '학급을 추가하지 못했습니다.';
       toast(error.message || '학급을 추가하지 못했습니다.');
     }
