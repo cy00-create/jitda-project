@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f6">
+  <title>관리자 | 탐구결</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/auth.css">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/admin-state.css">
+  <link rel="stylesheet" href="/admin-dashboard.css">
+  <link rel="stylesheet" href="/admin-dashboard-overrides.css">
+  <link rel="stylesheet" href="/design-system.css">
+  <link rel="stylesheet" href="/workspace-brand.css">
+  <link rel="stylesheet" href="/workspace-brand-final.css">
+  <link rel="stylesheet" href="/workspace-brand-last.css?v=4">
+  <script src="/admin.js" defer></script>
+</head>
+<body class="admin-page-body">
+  <main class="admin-portal">
+    <section class="admin-login" id="adminLoginPanel">
+      <a class="brand login-brand" href="/" aria-label="탐구결 메인으로"><span class="brand-mark brand-mascot-mark"><img src="/assets/robot-scientist.png" alt="" class="brand-mascot-head"></span><span class="brand-copy"><strong>탐구결</strong><small>ADMIN PORTAL</small></span></a>
+      <span class="login-kicker">관리자 전용</span><h1>관리자 로그인</h1><p>교사 가입 승인과 계정 관리를 위한 별도 공간입니다.</p>
+        <form id="adminLoginForm" class="login-form"><label for="adminEmail">관리자 이메일</label><input id="adminEmail" type="email" autocomplete="username" required><label for="adminPassword">비밀번호</label><input id="adminPassword" type="password" autocomplete="current-password" required><p class="login-error" id="adminLoginError" role="alert"></p><button class="login-submit" id="adminLoginSubmit" type="submit">관리자 로그인 <span>→</span></button></form>
+      <p class="admin-bootstrap-note" id="adminBootstrapNote"></p><a class="admin-back-link" href="/">← 학생·교사 로그인으로</a>
+    </section>
+    <section class="admin-dashboard" id="adminDashboard" hidden>
+      <aside class="admin-sidebar"><a class="brand" href="/" aria-label="탐구결 홈"><span class="brand-mark brand-mascot-mark"><img src="/assets/robot-scientist.png" alt="" class="brand-mascot-head"></span><span class="brand-copy"><strong>탐구결</strong><small>ADMIN PORTAL</small></span></a><span class="admin-sidebar-label">운영 메뉴</span><nav aria-label="관리자 메뉴"><button class="active" data-admin-view="home">대시보드</button><button data-admin-view="teachers">교사 계정 관리 <i id="sidebarPendingCount">0</i></button><button data-admin-view="projects">강좌 및 프로젝트</button><button data-admin-view="platform">플랫폼 현황</button><button data-admin-view="settings">관리자 설정</button></nav><a class="admin-sidebar-back" href="/">← 일반 로그인</a></aside>
+      <div class="admin-main"><header class="admin-header"><div><span class="admin-header-kicker">PLATFORM OPERATIONS</span><h1 id="adminPageTitle">대시보드</h1><p id="adminPageSubtitle">실제 저장된 계정과 연구 활동 현황입니다.</p></div><div class="admin-header-user"><span class="admin-avatar" id="adminAvatar">관</span><span><strong id="adminIdentityName">관리자</strong><small id="adminIdentityEmail"></small></span><button type="button" class="small-outline" id="adminLogout">로그아웃</button></div></header>
+        <div class="admin-security-note"><strong>관리자 전용</strong> 이메일 발송은 비활성화되어 있습니다. 계정 권한과 전체 현황은 서버가 관리자 세션을 확인한 뒤 제공합니다.</div>
+        <div class="admin-error" id="adminError" role="alert"></div>
+        <section class="admin-one-time-password" id="adminResetResult" hidden><div><strong>임시 비밀번호 (이번에만 표시)</strong><p>교사에게 안전한 경로로 전달해 주세요. 로그인 후 새 비밀번호를 설정해야 합니다.</p><code id="adminResetPassword"></code></div><button class="small-outline" id="copyResetPassword">복사</button></section>
+        <section class="admin-view active" id="adminViewHome"><div class="admin-welcome"><div><span>ADMIN OVERVIEW</span><h2>플랫폼 운영 현황</h2><p>등록된 실제 계정과 개설 프로젝트를 기준으로 집계합니다.</p></div><button class="admin-refresh" data-admin-refresh>새로고침</button></div><div class="admin-stat-grid" id="adminStats"></div><div class="admin-home-grid"><article class="admin-panel"><header><div><h2>최근 교사 가입</h2><p>승인 상태와 신청 시각</p></div><button class="text-button" data-go-view="teachers">전체 보기 →</button></header><div id="recentTeachers" class="admin-recent-list"></div></article><article class="admin-panel"><header><div><h2>최근 연구 활동</h2><p>학생·교사가 저장한 활동 기록</p></div><button class="text-button" data-go-view="platform">현황 보기 →</button></header><div id="recentActivity" class="admin-recent-list"></div></article></div></section>
+        <section class="admin-view" id="adminViewTeachers"><div class="admin-view-heading"><div><h2>교사 계정 관리</h2><p>가입 승인, 접근 중지 및 임시 비밀번호를 관리합니다.</p></div><input id="teacherSearch" type="search" placeholder="이름·학교·이메일 검색" aria-label="교사 검색"></div><nav class="admin-tabs" aria-label="교사 계정 상태"><button type="button" class="active" data-admin-tab="pending">승인 대기 <span id="pendingCount">0</span></button><button type="button" data-admin-tab="approved">승인 완료 <span id="approvedCount">0</span></button><button type="button" data-admin-tab="rejected">승인 거절 <span id="rejectedCount">0</span></button></nav><div class="admin-table-wrap"><table class="admin-teacher-table"><thead><tr><th>이름 / 학교</th><th>이메일</th><th>가입 신청일</th><th>담당 강좌·프로젝트</th><th>상태</th><th>관리</th></tr></thead><tbody id="adminTeacherRows"></tbody></table></div><p class="admin-empty" id="adminEmpty" hidden>검색 결과가 없거나 이 상태의 교사 계정이 없습니다.</p></section>
+        <section class="admin-view" id="adminViewProjects"><div class="admin-view-heading"><div><h2>강좌 및 연구 프로젝트</h2><p>교사 소유권을 변경하지 않고 전체 프로젝트의 운영 현황을 조회합니다.</p></div><input id="projectSearch" type="search" placeholder="프로젝트·교사 검색" aria-label="프로젝트 검색"></div><div id="adminProjectList" class="admin-project-list"></div></section>
+        <section class="admin-view" id="adminViewPlatform"><div class="admin-view-heading"><div><h2>플랫폼 현황</h2><p>연구팀 참여 학생과 연구 진행 단계를 확인합니다.</p></div><input id="platformSearch" type="search" placeholder="팀·학생·주제 검색" aria-label="플랫폼 검색"></div><div class="admin-table-wrap"><table class="admin-teacher-table"><thead><tr><th>프로젝트 / 학급</th><th>연구팀 / 주제</th><th>참여 학생</th><th>진행 단계</th><th>학생 수</th><th>최근 활동</th></tr></thead><tbody id="platformRows"></tbody></table></div><p class="admin-empty" id="platformEmpty" hidden>검색 결과가 없습니다.</p></section>
+        <section class="admin-view" id="adminViewSettings"><div class="admin-view-heading"><div><h2>관리자 설정</h2><p>최초 관리자와 추가 관리자 계정을 관리합니다.</p></div></div><div class="admin-settings-grid"><article class="admin-panel"><header><div><h2>최초 관리자 초기화</h2><p>환경변수 기반 1회 초기화 상태</p></div></header><div id="initialAdminStatus"></div></article><article class="admin-panel"><header><div><h2>추가 관리자 등록</h2><p>생성된 계정은 관리자 권한을 가지며 작업 이력이 기록됩니다.</p></div></header><form id="createAdminForm" class="admin-create-form"><label>이름<input name="name" required minlength="2" maxlength="80"></label><label>이메일<input name="email" type="email" required></label><label>소속 학교 (선택)<input name="schoolName" maxlength="140"></label><label>초기 비밀번호 (8자 이상)<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><p class="admin-inline-error" id="createAdminError"></p><button type="submit" class="admin-primary-button">관리자 계정 생성</button></form></article></div><article class="admin-panel"><header><div><h2>관리자 계정</h2><p>권한 변경 이력은 시스템 기록에 남습니다.</p></div></header><div id="adminAccountList" class="admin-account-list"></div></article><article class="admin-panel"><header><div><h2>최근 관리자 작업</h2><p>승인·거절·비밀번호 재설정·관리자 생성 이력</p></div></header><div id="adminAuditList" class="admin-recent-list"></div></article></section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

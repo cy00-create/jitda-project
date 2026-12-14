@@ -1,0 +1,165 @@
+/* Shared non-marketing UI theme. Blue is the neutral interaction color; semantic success/warning/error colors remain intact. */
+:root{--brand-blue:#155eef;--brand-blue-strong:#104dcc;--brand-blue-soft:#eaf3ff;--brand-navy:#102a66;--brand-yellow:#ffd83d;--brand-line:#d8e5f5;--brand-ink:#213653;--brand-muted:#687b95;--brand-surface:#fff;--brand-canvas:#f7faff;--ink:#213653;--muted:#687b95;--line:#dfe7f1;--green:#155eef;--green-dark:#104dcc;--mint:#eaf3ff;--surface:#fff;--canvas:#f7faff;--tq-navy:#102a66;--tq-blue:#155eef;--tq-blue-light:#eaf3ff;--tq-yellow:#ffd83d}
+body{font-family:'Pretendard Variable','Pretendard','SUIT','DM Sans','Noto Sans KR',sans-serif;background:#f7faff;color:#213653}
+button,input,select,textarea{font-family:'Pretendard Variable','Pretendard','SUIT','DM Sans','Noto Sans KR',sans-serif}
+#appShell{color:#213653;background:#f7faff}
+#appShell .sidebar,#appShell .topbar{border-color:#e3ebf6;background:#fff}
+#appShell .brand-mark{background:#eaf3ff;color:#155eef}
+#appShell .brand-mark svg{stroke:#155eef}
+#appShell .brand-copy strong{color:#102a66}
+#appShell .brand-copy small{color:#7c8fa9}
+#appShell .nav-label,#appShell .card-kicker{color:#788ba5}
+#appShell .eyebrow-dot{background:#155eef;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .main-nav button{color:#536b89}
+#appShell .main-nav button:hover{background:#f3f7fc;color:#155eef}
+#appShell .main-nav button.active{background:#eaf3ff;color:#155eef}
+#appShell .main-nav button.active:before{background:#155eef}
+#appShell .project-switcher,#appShell .connection-card,#appShell .profile-button{border-color:#e1e9f3;background:#fff}
+#appShell .switcher-icon{background:#eaf3ff;color:#155eef}
+#appShell .breadcrumbs{color:#7486a0}
+#appShell .breadcrumbs strong,#appShell .page-heading h1,#appShell .page-heading h2,#appShell .section-heading h2{color:#102a66}
+#appShell .page-heading p,#appShell .muted-copy{color:#697c95}
+#appShell .panel-card,#appShell .dashboard-table-card,#appShell .panel,#appShell .course-panel,#appShell .team-create-panel,#appShell .growth-team-card,#appShell .process-team-card,#appShell .diagnostic-team-card,#appShell .dashboard-metrics article,#appShell .class-detail-row{border-color:#e1e9f3;background:#fff;box-shadow:0 4px 16px #1d3b6108}
+#appShell .primary-button,#appShell .login-submit{min-height:40px;border:1px solid #155eef;border-radius:7px;background:#155eef;color:#fff;font-weight:650;box-shadow:none}
+#appShell .primary-button:hover,#appShell .login-submit:hover{border-color:#104dcc;background:#104dcc;box-shadow:0 4px 12px #155eef24}
+#appShell .outline-button,#appShell .small-outline,#appShell .filter-button,#appShell .detail-button{border-color:#c9d9ee;background:#fff;color:#315d91}
+#appShell .outline-button:hover,#appShell .small-outline:hover,#appShell .filter-button:hover,#appShell .detail-button:hover{border-color:#8bb4ec;background:#f2f7ff;color:#155eef}
+#appShell input:not([type=checkbox]):not([type=radio]),#appShell select,#appShell textarea{border-color:#d7e3f2;border-radius:7px;background:#fff;color:#263f61}
+#appShell input::placeholder,#appShell textarea::placeholder{color:#8798ae}
+#appShell input:focus,#appShell select:focus,#appShell textarea:focus{border-color:#77a5ea;box-shadow:0 0 0 3px #eaf3ff}
+#appShell input[type=checkbox],#appShell input[type=radio]{accent-color:#155eef}
+#appShell .scope-project-tab.selected,#appShell .scope-class-tab.selected,#appShell .project-selector-tab.selected,#appShell .class-selector-tab.selected{border-color:#8cb4ec;background:#eaf3ff;color:#155eef}
+#appShell .student-admin-tab.active,#appShell .course-admin-tabs .student-admin-tab.active{border-bottom-color:#155eef;color:#155eef}
+#appShell .course-admin-tabs .student-admin-tab.active{background:#eaf3ff}
+#appShell .hierarchy-tree button:hover,#appShell .hierarchy-tree button.selected,#appShell .hierarchy-tree button.active{background:#eaf3ff;color:#155eef}
+#appShell .tree-marker{background:#155eef}
+#appShell .dashboard-filter-bar,#appShell .process-scope-sticky,#appShell .analytics-tabs,#appShell .course-admin-tabs{border-color:#e0e8f2;background:#fffffff2}
+#appShell .process-scope-caption span{color:#315d91}
+#appShell .process-scope-sticky .scope-project-tab.selected,#appShell .process-scope-sticky .scope-class-tab.selected{border-color:#8cb4ec;background:#eaf3ff;color:#155eef}
+#appShell .field-tag,#appShell .project-type-tag,#appShell .scope-chip.global-scope,#appShell .scope-chip.project-scope,#appShell .ai-reference-fixed,#appShell .built-in-guidance-badge{border-color:#d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .material-scope-heading h4,#appShell .material-name strong{color:#284361}
+#appShell .material-scope-heading p,#appShell .material-name small,#appShell .material-table .material-date{color:#71829a}
+#appShell .material-upload-inline,#appShell .team-material-upload{border-color:#dce6f2;background:#f7faff}
+#appShell .material-upload-inline input,#appShell .material-upload-inline select,#appShell .material-row input:not([type=checkbox]){border-color:#d7e3f2;background:#fff;color:#294363}
+#appShell .material-upload-inline button{border-color:#155eef;background:#155eef;color:#fff}
+#appShell .material-upload-inline button:hover{background:#104dcc}
+#appShell .material-table .material-row{border-color:#e1e9f2;background:#fff}
+#appShell .material-download-link{border-color:#d0def0;background:#fff;color:#315f99}
+#appShell .material-download-link:hover{border-color:#8cb4ec;background:#eaf3ff;color:#155eef}
+#appShell .material-share-toggle{color:#496584}
+#appShell .material-share-toggle input,#appShell .material-ai-toggle input{accent-color:#155eef}
+#appShell .ai-reference-fixed{border:1px solid #d7e5f6}
+#appShell .course-settings-always-on,#appShell .stage-question-settings,#appShell .team-selection-hint,#appShell .team-selection-guidance{border-color:#dbe7f4;background:#f1f6fc;color:#536f8d}
+#appShell .course-settings-always-on,#appShell .ai-reference-fixed{color:#315f99}
+#appShell .stage-question-settings>div:nth-of-type(1) strong,#appShell .team-selection-hint span{color:#315f99}
+#appShell .stage-question-limit-grid label{border-color:#e0e8f2}
+#appShell .stage-question-limit-grid label:has(input:checked){border-color:#9bbce8;background:#f1f6ff}
+#appShell .built-in-guidance-badge{background:#eaf3ff;color:#315f99}
+#appShell .project-type-tag{background:#eaf3ff;color:#315f99}
+#appShell .scope-chip{border-color:#d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .resource-lock,#appShell .resource-link:hover strong{color:#155eef}
+#appShell .resource-list .resource-item:hover{background:#f3f7fc}
+#appShell .project-type-tag,#appShell .tree-project-button .project-type-tag{border-color:#d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .tree-project-button.selected,#appShell .tree-class-button.selected,#appShell .tree-team-button.selected{background:#eaf3ff;color:#155eef}
+#appShell .tree-project-button.selected strong,#appShell .tree-class-button.selected strong,#appShell .tree-team-button.selected strong{color:#155eef}
+#appShell .student-admin-tab.active{border-bottom-color:#155eef;color:#155eef}
+#appShell .analytics-tabs .student-admin-tab.active{background:#eaf3ff;color:#155eef}
+#appShell .diagnostic-trust-note{border-color:#d7e5f6;background:#f1f6fc;color:#536f8d}
+#appShell .diagnostic-trust-note strong{color:#315f99}
+#appShell .course-workflow-note{border-color:#d7e5f6;background:#f1f6fc}
+#appShell .course-workflow-note>span{color:#315f99}
+#appShell .course-tab-panel>.section-heading{display:flex;align-items:flex-start;min-height:0;margin:8px 0 16px;padding:0 0 12px;border-bottom:1px solid #dfe8f3}
+#appShell .course-tab-panel>.section-heading h2{margin:4px 0 0;font-size:21px;font-weight:700;line-height:1.35;letter-spacing:-.03em}
+#appShell .course-tab-panel>.section-heading p{margin:6px 0 0;color:#697d97;font-size:13px;line-height:1.6}
+#appShell .course-tab-panel>.section-heading .card-kicker{font-size:10px;letter-spacing:.08em;color:#6c83a0}
+#appShell .roster-workflow-note{border-left-color:#6e9ce0;background:#f1f6fc}
+#appShell .roster-workflow-note>span{color:#315f99}
+#appShell .team-student-picker{border-color:#dbe6f3;background:#f7faff}
+#appShell .team-student-picker legend,#appShell .team-student-picker legend b{color:#315f99}
+#appShell .team-student-option:has(input:checked){border-color:#8bb2ea;background:#edf4ff}
+#appShell .team-student-option input{accent-color:#155eef}
+#appShell .team-selection-hint span{color:#315f99}
+#appShell .live-monitor-banner{border-color:#d9e6f4;background:#f2f7fc}
+#appShell .live-monitor-banner strong{color:#315f99}
+#appShell .live-monitor-banner.live-received{border-color:#c7dcef;background:#edf5fc}
+#appShell .teacher-memory-panel{border-color:#e0e8f2;background:#f8fafd}
+#appShell .teacher-memory-panel summary{color:#426991}
+#appShell .student-mentor-purpose,#appShell .student-thinking-first-hint{border-left-color:#6e9ce0!important;background:#eff5fc!important;color:#536b86!important}
+#appShell .student-mentor-purpose strong,#appShell .student-thinking-first-hint strong{color:#284f7d!important}
+#appShell .student-mentor-page .conversation{background:#f3f7fc}
+#appShell .student-mentor-page .message-meta strong{color:#3d6085}
+#appShell .student-mentor-page .user-message .message-bubble{border-color:#c9dcf5;background:#e7f1ff;color:#243f60}
+#appShell .student-mentor-page .user-message .message-bubble p{color:#243f60}
+#appShell .student-mentor-page .assistant-avatar{border-color:#d6e4f4;color:#315f99}
+#appShell .student-mentor-page .student-message-avatar{border-color:#c9dcf5;background:#edf4ff;color:#315f99}
+#appShell .student-mentor-page .stage-node.active{color:#155eef}
+#appShell .student-mentor-page .stage-node.active>span{border-color:#155eef;background:#155eef;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .student-mentor-page .stage-node.done>span{border-color:#c9dcf5;background:#eaf3ff;color:#315f99}
+#appShell .student-mentor-page .stage-link.filled{background:#82a9dc}
+#appShell .student-mentor-page .confidence-pill{background:#eaf3ff;color:#315f99}
+#appShell .student-mentor-page .confidence-pill.uncertain{background:#f0f3f7;color:#687b92}
+#appShell .student-mentor-page .student-to-mentor-label{color:#315f99}
+#appShell .student-mentor-page .student-team-shared-note{background:#f1f6fc;color:#60758e}
+#appShell .course-admin-page .course-workflow-note{background:#f1f6fc;border-color:#d7e5f6}
+#appShell .course-admin-page .course-workflow-note>span{color:#315f99}
+#appShell .course-settings-always-on{border:1px solid #d7e5f6}
+#appShell .stage-allocation-status.valid{border-color:#d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .global-material-section .material-scope-heading .card-kicker,#appShell .project-material-section .material-scope-heading .card-kicker{color:#6b83a0}
+#appShell .course-admin-page .global-material-section .material-scope-heading{padding:10px 12px;border:1px solid #e0e9f5;border-bottom:0;border-radius:9px 9px 0 0;background:#f7faff}
+#appShell .course-admin-page .global-material-section .material-scope-heading h4{font-size:14px;font-weight:700;line-height:1.35}
+#appShell .course-admin-page .global-material-section .material-upload-inline{border-radius:0 0 8px 8px}
+#appShell .material-upload-inline input[type=file]::file-selector-button{min-height:29px;margin-right:8px;padding:4px 9px;border:1px solid #c8daef;border-radius:5px;background:#f1f6fc;color:#365f91;font:600 9px 'Pretendard Variable','Pretendard','SUIT',sans-serif;cursor:pointer}
+#appShell .material-upload-inline input[type=file]::file-selector-button:hover{border-color:#8db3e8;background:#eaf3ff}
+#appShell .material-row .material-name strong{font-size:12px;font-weight:650;line-height:1.45}
+#appShell .material-row .material-name small{font-size:10px;line-height:1.5}
+#appShell .material-row .scope-chip,#appShell .material-row .ai-reference-fixed{font-size:10px}
+#appShell .material-row .material-share-toggle{color:#526b86}
+#appShell .material-row .material-share-toggle input{accent-color:#155eef}
+#appShell .material-row .material-download-link,#appShell .material-row .icon-quiet{min-height:34px}
+#appShell .material-row .delete-quiet{border-color:#e9dddd;color:#9a625c}
+#appShell .material-row .delete-quiet:hover{background:#fbf2f0}
+#appShell .material-row .edit-quiet:hover{background:#eaf3ff;color:#155eef}
+#appShell input[type=checkbox],#appShell input[type=radio]{accent-color:#155eef}
+#appShell .material-upload-inline small,#appShell .material-row .material-date{color:#73849a}
+#appShell .material-table .material-row{border-color:#e0e8f2;background:#fff}
+#appShell .material-table .scope-chip.global-scope,#appShell .material-table .scope-chip.project-scope{border:1px solid #d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .global-material-section .material-scope-heading .scope-chip,#appShell .project-material-section .material-scope-heading .scope-chip{border:1px solid #d7e5f6;background:#eaf3ff;color:#315f99}
+#appShell .global-material-section .material-scope-heading h4,#appShell .project-material-section .material-scope-heading h4{color:#102a66}
+#appShell .material-row .file-icon{background:#eaf3ff;color:#315f99}
+#appShell .material-row .file-icon.pdf{background:#f5eeee;color:#8e5757}
+#appShell .material-row .delete-quiet{color:#9a625c}
+#appShell .material-row .icon-quiet:hover{border-color:#b7cde9;background:#f1f6fc;color:#155eef}
+#appShell .empty-materials{color:#73849a}
+#appShell .student-mode .top-profile span:first-child{background:#eaf3ff;color:#155eef}
+#appShell .profile-menu button:hover{background:#eaf3ff;color:#155eef}
+.admin-page-body .admin-security-note{border-left-color:#155eef;background:#edf4fc;color:#536b86}
+.admin-page-body .admin-security-note strong{color:#315f99}
+.admin-page-body .admin-stat-card.attention{border-color:#d7e5f6;background:#f1f6fc}
+.admin-page-body .admin-stat-card.attention>strong{color:#155eef}
+.admin-page-body .admin-one-time-password{border-color:#ecdca9;background:#fff9e4}
+@media(prefers-reduced-motion:reduce){#appShell *,body.admin-page-body *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+#appShell .student-entry-card{border-color:#a9c8f4;background:#155eef;color:#fff;box-shadow:0 8px 24px #155eef18}
+#appShell .student-entry-card .student-entry-heading strong,#appShell .student-entry-card .student-entry-heading small{color:#fff}
+#appShell .student-entry-card .student-entry-icon{background:#ffffff22;color:#fff}
+#appShell .room-preview-form input,#appShell .room-login-form select{border-color:#e1eaf5;background:#fff;color:#102a66}
+#appShell .room-preview-form button,#appShell .room-login-form .login-submit{border-color:#ffd83d;background:#ffd83d;color:#102a66}
+#appShell .room-preview-form button:hover,#appShell .room-login-form .login-submit:hover{background:#ffe36d}
+#appShell .student-auth-note{border-color:#ffffff55;color:#edf4ff}
+#appShell .analytics-filter-bar{border-color:#dfe8f3;background:#fff}
+#appShell .analytics-filter-bar label,#appShell .analytics-selection-count{color:#687b95}
+#appShell .dashboard-overview-row h2,#appShell .table-title h2{color:#102a66}
+#appShell .app-footer{border-color:#e2eaf4;color:#7b8ba0}
+/* Semantic green is retained only for real connection/success states; generic tags and selection chrome use brand blue. */
+#appShell .state-badge.state-good,#appShell .state-badge.approved,#appShell .state-good.state-approved{border-color:#dcebdd;background:#edf6ee;color:#4d7654}
+#appShell .state-badge.state-guide,#appShell .state-badge.pending{background:#fff5df;color:#89672c}
+#appShell .state-badge.state-danger,#appShell .state-badge.rejected{background:#fff0ed;color:#a45347}
+.admin-page-body{--ink:#213653;--muted:#687b95;--line:#dfe7f1;--green:#155eef;--green-dark:#104dcc;--mint:#eaf3ff;--tq-navy:#102a66;--tq-blue:#155eef;--tq-blue-light:#eaf3ff;--tq-yellow:#ffd83d;background:#f7faff;color:#213653;font-family:'Pretendard Variable','Pretendard','SUIT','DM Sans','Noto Sans KR',sans-serif}
+.admin-page-body button,.admin-page-body input,.admin-page-body select{font-family:'Pretendard Variable','Pretendard','SUIT','DM Sans','Noto Sans KR',sans-serif}
+.admin-page-body .admin-sidebar nav button.active{background:#eaf3ff;color:#155eef}
+.admin-page-body .admin-sidebar nav button:hover{background:#f2f7ff;color:#155eef}
+.admin-page-body .admin-tabs button.active{background:#eaf3ff;color:#155eef}
+.admin-page-body .admin-project-type,.admin-page-body .admin-stage-pill{background:#eaf3ff;color:#315f99}
+.admin-page-body .admin-account-toggle{border-color:#d5e2f1;color:#466889}
+.admin-page-body .admin-create-form input{border-color:#d7e3f2}
+.admin-page-body .admin-row-actions button.admin-approve{border-color:#155eef;background:#155eef;color:#fff}
+.admin-page-body .admin-row-actions button.admin-approve:hover{background:#104dcc}

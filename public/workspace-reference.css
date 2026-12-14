@@ -1,0 +1,1349 @@
+/* Internal workspace visual system based on the supplied dashboard references. */
+:root{
+  --brand-blue:#155eef;
+  --brand-blue-strong:#104dcc;
+  --brand-blue-soft:#eaf3ff;
+  --brand-navy:#102a66;
+  --brand-yellow:#ffd83d;
+  --brand-line:#d8e5f5;
+  --brand-ink:#213653;
+  --brand-muted:#687b95;
+  --brand-canvas:#f7faff;
+  --radius-card:13px;
+  --shadow-card:0 4px 16px #1d3b6109;
+}
+
+body{font-family:'Pretendard Variable','Pretendard','SUIT','DM Sans','Noto Sans KR',sans-serif;background:var(--brand-canvas);color:var(--brand-ink)}
+button,input,select,textarea{font-family:inherit}
+
+@media(min-width:901px){
+  #appShell .sidebar{width:204px;padding:24px 13px 16px}
+  #appShell .main-area{margin-left:204px}
+  #appShell .page-content{max-width:1480px;padding:30px clamp(22px,2.8vw,42px) 34px}
+}
+
+#appShell .brand{padding-bottom:24px}
+#appShell .brand-copy small,#appShell .connection-card small{display:none}
+#appShell .brand-copy strong{font-size:22px;letter-spacing:-.055em;color:var(--brand-navy)}
+#appShell .brand-mark{width:40px;height:40px;border-radius:50%;background:#eaf3ff;color:var(--brand-blue)}
+#appShell .brand-mascot-mark{border:1px solid #dce8f7;background:#f5f9ff}
+#appShell .nav-label{font-size:10px;letter-spacing:0;color:#7185a1}
+#appShell .main-nav{gap:5px}
+#appShell .main-nav button{min-height:40px;padding:0 11px;border-radius:9px;font-size:13px;font-weight:650}
+#appShell .main-nav button.active{background:#e7f0ff;color:var(--brand-blue)}
+#appShell .main-nav button.active:before{width:3px;border-radius:3px;background:var(--brand-blue)}
+#appShell .main-nav button.active .nav-icon{color:var(--brand-blue)}
+body:not(.student-mode) #appShell .sidebar-section-head,body:not(.student-mode) #appShell #sideContext{display:none}
+#appShell .topbar{height:54px;padding:0 28px;border-color:#e3ebf6;background:#ffffffed}
+#appShell .breadcrumbs{font-size:12px}
+#appShell .class-pill,#appShell .role-badge{border:0;border-radius:18px;background:#eaf3ff;color:#155eef;font-size:11px;font-weight:700}
+#appShell .page-content{color:#213653}
+#appShell .page-content .page-heading{align-items:flex-end;gap:20px;margin-bottom:20px}
+#appShell .page-content .page-heading h1{position:relative;width:max-content;max-width:calc(100% - 20px);margin:0;color:var(--brand-navy);font-size:clamp(26px,2.2vw,32px);font-weight:800;letter-spacing:-.055em;line-height:1.2}
+#appShell .page-content .page-heading h1:after{position:absolute;top:2px;right:-19px;width:3px;height:9px;border-radius:3px;background:var(--brand-yellow);box-shadow:-6px 8px 0 var(--brand-yellow),6px 10px 0 var(--brand-yellow);content:''}
+#appShell .page-content .page-heading p{margin:7px 0 0;color:#5d7391;font-size:13px;line-height:1.6}
+#appShell .page-content .eyebrow,#appShell .page-content .card-kicker{display:none!important}
+#appShell .page-content .section-heading h2,#appShell .page-content .dashboard-overview-row h2,#appShell .page-content .table-title h2{color:#102a66;font-size:17px;font-weight:750;letter-spacing:-.035em}
+#appShell .page-content .panel-card h2,#appShell .page-content .panel-card h3,#appShell .page-content .course-tab-panel h2{color:#183967;font-size:16px;font-weight:750;letter-spacing:-.03em}
+#appShell .page-content .student-count-pill{border-color:#d2e1f4;background:#edf4fc;color:#315f99;font-size:11px;font-weight:700}
+#appShell .page-content .section-heading p,#appShell .page-content .muted-copy{color:#71839a;font-size:12px;line-height:1.65}
+
+#appShell .dashboard-filter-bar,#appShell .analytics-filter-bar{display:flex;align-items:end;gap:12px;margin:0 0 14px;padding:12px 14px;border:1px solid #dfe9f7;border-radius:12px;background:#fff;box-shadow:0 3px 12px #1d3b6108}
+#appShell .dashboard-filter-bar label,#appShell .analytics-filter-bar label{display:grid;flex:1;gap:5px;min-width:130px;color:#455f82;font-size:11px;font-weight:700}
+#appShell .dashboard-filter-bar select,#appShell .analytics-filter-bar select{height:36px;border-color:#d9e5f4;border-radius:8px;font-size:12px}
+#appShell .filter-result-count,#appShell .analytics-selection-count{color:#526e91;font-size:11px;font-weight:650}
+#appShell .dashboard-metrics{gap:10px;margin:14px 0}
+#appShell .dashboard-metrics article{min-height:94px;padding:15px 16px;border:1px solid #dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .dashboard-metrics article:nth-child(1),#appShell .dashboard-metrics article:nth-child(4){background:linear-gradient(135deg,#f0f6ff,#fff)}
+#appShell .dashboard-metrics article:nth-child(2){border-color:#f0e3b2;background:linear-gradient(135deg,#fff9e8,#fff)}
+#appShell .dashboard-metrics article:nth-child(3){background:linear-gradient(135deg,#f4f6ff,#fff)}
+#appShell .dashboard-metrics article>span{color:#536c8c;font-size:11px;font-weight:700}
+#appShell .dashboard-metrics article>strong{color:#102a66;font-size:30px;font-weight:800;letter-spacing:-.055em}
+#appShell .dashboard-metrics article>strong small{font-size:13px}
+#appShell .dashboard-metrics .metric-foot{color:#7a8ba2;font-size:10px}
+#appShell .dashboard-metrics .metric-attention{border-color:#f0e3b2;background:linear-gradient(135deg,#fff8df,#fff)}
+#appShell .dashboard-insights,#appShell .growth-insight-grid{gap:12px;margin:14px 0 18px}
+#appShell .dashboard-insight-card{padding:16px;border-color:#dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .dashboard-insight-card header h3{margin:0;color:#102a66;font-size:15px;font-weight:750}
+#appShell .dashboard-insight-card header p{margin-top:5px;color:#71839a;font-size:10px;line-height:1.55}
+#appShell .activity-trend-chart{min-height:150px;border-color:#e5edf8;background:repeating-linear-gradient(to top,transparent 0,transparent 34px,#edf2f8 35px)}
+#appShell .activity-trend-day{height:140px}
+#appShell .activity-trend-day>button{border-radius:7px 7px 0 0;background:linear-gradient(180deg,#5fa1ff,#155eef)}
+#appShell .activity-trend-day>button:hover{background:#104dcc}
+#appShell .activity-trend-day time{color:#607792;font-size:9px}
+#appShell .stage-donut{box-shadow:0 3px 12px #155eef12}
+#appShell .stage-legend{gap:8px}
+#appShell .stage-legend button{color:#4b6382;font-size:10px}
+#appShell .dashboard-team-grid{gap:10px}
+#appShell .dashboard-team-grid .dashboard-team-card{min-height:230px;border-color:#dce7f5;border-radius:13px;box-shadow:var(--shadow-card)}
+#appShell .dashboard-team-grid .dashboard-team-card:hover{border-color:#9bbced;box-shadow:0 9px 24px #155eef16}
+#appShell .dashboard-team-grid .dashboard-team-card h3{color:#102a66}
+#appShell .dashboard-team-grid .team-card-top .field-tag{background:#eaf3ff;color:#315f99}
+#appShell .dashboard-current-stage{border-color:#e0e9f5;background:#f5f8fc}
+#appShell .dashboard-team-grid .team-status-good .state-badge,#appShell .state-badge.state-good,#appShell .state-badge.approved,#appShell .state-good.state-approved{border:1px solid #ccdef4;background:#eaf3ff;color:#315f99}
+#appShell .dashboard-team-grid .team-status-check .state-badge,#appShell .dashboard-team-grid .team-status-support .state-badge,#appShell .state-badge.state-guide,#appShell .state-badge.pending{border-color:#eddda3;background:#fff6d9;color:#755d21}
+#appShell .state-badge.state-danger,#appShell .state-badge.rejected{border-color:#f0d1cb;background:#fff0ed;color:#a45347}
+
+#appShell .panel-card,#appShell .dashboard-table-card,#appShell .panel,#appShell .course-panel,#appShell .team-create-panel,#appShell .growth-team-card,#appShell .process-team-card,#appShell .diagnostic-team-card,#appShell .class-detail-row{border-color:#dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .primary-button,#appShell .login-submit{min-height:40px;border:1px solid #155eef;border-radius:9px;background:#155eef;color:#fff;font-size:12px;font-weight:700;box-shadow:0 3px 9px #155eef20}
+#appShell .primary-button:hover,#appShell .login-submit:hover{border-color:#104dcc;background:#104dcc}
+#appShell .outline-button,#appShell .small-outline,#appShell .filter-button,#appShell .detail-button{min-height:35px;border-color:#cbdcf2;border-radius:8px;background:#fff;color:#315f99;font-size:11px;font-weight:650}
+#appShell .outline-button:hover,#appShell .small-outline:hover,#appShell .filter-button:hover,#appShell .detail-button:hover{border-color:#8bb4ec;background:#f1f6ff;color:#155eef}
+#appShell input:not([type=checkbox]):not([type=radio]),#appShell select,#appShell textarea{border-color:#d7e3f2;border-radius:8px;color:#263f61}
+#appShell input:focus,#appShell select:focus,#appShell textarea:focus{border-color:#77a5ea;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .student-admin-tabs,#appShell .course-admin-tabs{border-color:#dce7f5}
+#appShell .student-admin-tab{min-height:42px;color:#526b89;font-size:12px;font-weight:650}
+#appShell .student-admin-tab.active,#appShell .course-admin-tabs .student-admin-tab.active{border-bottom-color:#155eef;background:#eaf3ff;color:#155eef}
+#appShell .hierarchy-sidebar{border-color:#dce7f5;border-radius:12px;background:#fff}
+#appShell .tree-project{border-top-color:#e9eff7}
+#appShell .tree-project-button,#appShell .tree-class-button,#appShell .tree-team-button{min-height:37px;color:#526b89}
+#appShell .tree-project-button strong,#appShell .tree-class-button strong,#appShell .tree-team-button strong{color:#27466f;font-size:11px}
+#appShell .tree-project-button.selected,#appShell .tree-class-button.selected,#appShell .tree-team-button.selected,#appShell .tree-project-button:hover,#appShell .tree-class-button:hover,#appShell .tree-team-button:hover{background:#eaf3ff;color:#155eef}
+#appShell .process-scope-sticky{border-color:#dce7f5;background:#ffffffef}
+#appShell .process-scope-sticky .scope-project-tab.selected,#appShell .process-scope-sticky .scope-class-tab.selected{border-color:#8bb4ec;background:#eaf3ff;color:#155eef}
+#appShell .process-page .diagnostic-flag,#appShell .process-page .diagnostic-flag.review-priority,#appShell .process-page .diagnostic-priority-list .priority-row.urgent,#appShell .process-page .diagnostic-priority-list .priority-row.safety{border-color:#ead898;border-left-color:#ffd83d;background:#fff8df;color:#66531f}
+#appShell .process-page .diagnostic-flag>div strong,#appShell .process-page .diagnostic-priority-list .priority-row.urgent>strong{color:#102a66}
+#appShell .process-page .diagnostic-flag-type,#appShell .process-page .priority-kind{border-color:#e5d28b;background:#ffedab;color:#665019}
+#appShell .process-page .diagnostic-flag.urgent{border-left-color:#ffd83d}
+#appShell .process-page .diagnostic-flag.error,#appShell .process-page .diagnostic-flag.danger{border-color:#efc7c1;border-left-color:#c94a43;background:#fff1ef;color:#873b36}
+#appShell .process-page .diagnostic-trust-note,#appShell .growth-page .growth-warning{border-color:#d8e5f4;border-left-color:#155eef;background:#edf4fc;color:#506a88}
+#appShell .roster-card .roster-sort-button.active{background:#eaf3ff;color:#155eef}
+#appShell .roster-card .roster-sort-button.active span{color:#155eef}
+#appShell .roster-card .roster-sort-hint{border-color:#d8e5f4;background:#f2f7fd;color:#617895}
+#appShell .roster-card .state-badge.state-good{border-color:#ccdef4;background:#eaf3ff;color:#315f99}
+#appShell .roster-card .student-status-connected td{background:#f3f7fd;color:#294d78}
+#appShell .roster-card .student-status-unassigned td{background:#f3f7fc;color:#506985}
+#appShell .roster-card .student-status-disabled td{background:#f3f5f8;color:#758196}
+#appShell .roster-card .roster-sort-button{min-height:43px;color:#526b89;font-size:11px}
+#appShell .roster-card th{background:#f4f8fd}
+#appShell .roster-card td{color:#294361;font-size:11px}
+#appShell .roster-card .table-sub{color:#7386a0}
+#appShell .page-content>.section-heading:has(+ .roster-card){display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;margin:18px 0 10px;padding:0 0 10px;border-bottom:1px solid #dce7f5}
+#appShell .page-content>.section-heading:has(+ .roster-card)>div:not(.roster-table-actions){display:grid;flex:1;gap:4px;min-width:0;align-content:center}
+#appShell .page-content>.section-heading:has(+ .roster-card) h2{margin:0;line-height:1.35}
+#appShell .page-content>.section-heading:has(+ .roster-card) p{margin:0;line-height:1.5}
+#appShell .roster-table-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;width:auto}
+#appShell .roster-tools-disclosure{margin-top:14px;border:1px solid #dce7f5;border-radius:12px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .roster-tools-disclosure>summary{padding:13px 16px;color:#315f99;font-size:12px;font-weight:700;cursor:pointer;list-style:none}
+#appShell .roster-tools-disclosure>summary::-webkit-details-marker{display:none}
+#appShell .roster-tools-disclosure>summary:after{content:'＋';float:right;color:#155eef}
+#appShell .roster-tools-disclosure[open]>summary:after{content:'−'}
+#appShell .roster-tools-disclosure>.roster-workflow-note{margin:0 14px 12px}
+#appShell .roster-tools-disclosure>.management-grid{padding:0 14px 14px}
+#appShell .growth-page .growth-participation-row>i{background:#e9f0f8}
+#appShell .growth-page .growth-participation-row>i b{background:#155eef!important}
+#appShell .growth-page .growth-selection-summary{border-color:#dce7f5;background:#f2f7fd;color:#536b89}
+#appShell .growth-page .growth-selection-summary span,#appShell .growth-page .growth-selection-summary small{color:#71839a}
+#appShell .growth-page .growth-selection-summary strong{color:#294f7d}
+#appShell .growth-page .growth-timeline-item>i{border-color:#5482b4}
+#appShell .student-mentor-page .user-message .message-bubble{border-color:#bfd5f1;background:#e5f0ff;color:#203b61}
+#appShell .student-mentor-page .user-message .message-bubble p{color:#203b61}
+#appShell .student-mentor-page .chat-form button,#appShell .student-mentor-page .chat-send-button{background:#155eef;color:#fff}
+#appShell .connection-card .connection-light,#appShell .connection-card .connection-light.online{background:#155eef;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .app-footer{border-color:#e2eaf4;color:#7b8ba0;font-size:10px}
+
+@media(max-width:900px){
+  #appShell .page-content{padding:25px 22px 30px}
+  #appShell .dashboard-insights,#appShell .growth-insight-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  #appShell .topbar{height:52px;padding:0 13px}
+  #appShell .page-content{padding:22px 14px 25px}
+  #appShell .page-content .page-heading h1{font-size:24px}
+  #appShell .page-content .page-heading p{font-size:11px}
+  #appShell .dashboard-filter-bar,#appShell .analytics-filter-bar{align-items:stretch;flex-direction:column;gap:9px;padding:10px}
+  #appShell .dashboard-filter-bar label,#appShell .analytics-filter-bar label{width:100%}
+  #appShell .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #appShell .dashboard-metrics article{min-height:82px;padding:11px}
+  #appShell .dashboard-metrics article>strong{font-size:25px}
+  #appShell .dashboard-team-grid{grid-template-columns:1fr}
+  #appShell .page-content>.section-heading:has(+ .roster-card){align-items:flex-start;flex-direction:column}
+  #appShell .roster-table-actions{width:100%;justify-content:flex-start}
+}
+
+/* Research-team room cards */
+#appShell .team-management-workspace{display:grid;gap:18px}
+#appShell .team-room-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) minmax(165px,230px) minmax(130px,170px) auto auto;align-items:end;gap:10px;padding:15px;border:1px solid #dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .team-room-toolbar>div h2{margin:0;color:#102a66;font-size:20px;letter-spacing:-.04em}
+#appShell .team-room-toolbar>div p{margin:5px 0 0;color:#71839a;font-size:12px;line-height:1.5}
+#appShell .team-room-search,#appShell .team-room-sort{display:grid;gap:5px;color:#425d80;font-size:11px;font-weight:700}
+#appShell .team-room-search input,#appShell .team-room-sort select{width:100%;min-height:42px;font-size:12px}
+#appShell .team-room-toolbar>.team-result-count{align-self:center;justify-self:center;padding:8px 11px;font-size:13px}
+#appShell .managed-team-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
+#appShell .managed-team-list>.team-room-card{display:flex;min-width:0;min-height:100%;flex-direction:column;gap:14px;padding:17px;border:1px solid #d7e4f4;border-radius:14px;background:#fff;box-shadow:0 5px 18px #1d3b610a}
+#appShell .team-room-card[hidden]{display:none}
+#appShell .team-room-card-heading{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#appShell .team-room-card-heading .field-tag{max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #d3e2f4;border-radius:20px;background:#eaf3ff;color:#315f99;font-size:11px}
+#appShell .team-room-card-heading .state-badge{font-size:10px}
+#appShell .team-room-identity h3{margin:0;color:#102a66;font-size:23px;font-weight:800;letter-spacing:-.05em;line-height:1.3}
+#appShell .team-room-identity p{margin:5px 0 8px;color:#29496f;font-size:16px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}
+#appShell .team-room-identity>small{color:#7b8ea6;font-size:11px}
+#appShell .team-demo-label{color:#71839a;font-size:13px;font-weight:650}
+#appShell .team-room-facts{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(130px,.8fr);gap:10px}
+#appShell .team-room-facts>div{min-width:0;padding:11px 12px;border:1px solid #e4ebf5;border-radius:10px;background:#f8faff}
+#appShell .team-room-facts span,#appShell .room-code-box>div:first-child>span{display:block;color:#627b99;font-size:10px;font-weight:700}
+#appShell .team-room-facts p{margin:5px 0 0;color:#294766;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+#appShell .team-room-facts strong,#appShell .team-room-facts div>strong{display:block;margin-top:6px;color:#183967;font-size:13px;line-height:1.4}
+#appShell .team-room-card .room-code-box{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:12px 14px;border:1px solid #cbdcf2;border-radius:11px;background:#edf5ff}
+#appShell .room-code-box>div:first-child small{display:block;margin-top:3px;color:#7a8faa;font-size:10px}
+#appShell .room-code-value{display:flex;align-items:center;gap:9px}
+#appShell .team-room-card .room-code-value code{display:block;flex:1;min-width:0;color:#102a66;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:25px;font-weight:800;letter-spacing:.12em;overflow-wrap:anywhere}
+#appShell .room-code-copy{min-width:64px;min-height:40px;border:1px solid #b7cdec;border-radius:8px;background:#fff;color:#155eef;font-size:12px;font-weight:700}
+#appShell .room-code-copy:hover{border-color:#155eef;background:#e4efff}
+#appShell .team-room-card .room-code-recent{color:#6f83a0;font-size:10px}
+#appShell .team-room-card-actions{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin-top:auto}
+#appShell .team-room-card-actions>button{min-height:43px;font-size:12px}
+#appShell .team-room-card-actions>.primary-button{background:#155eef;color:#fff}
+#appShell .member-manage-details{margin-top:-4px;padding-top:10px;border-top:1px solid #e7edf5}
+#appShell .member-manage-details>summary{color:#315f99;font-size:12px;font-weight:700;cursor:pointer}
+#appShell .member-manage-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+#appShell .member-manage-form>label{display:flex;align-items:center;gap:7px;min-width:0;min-height:38px;padding:7px 9px;border:1px solid #e2eaf5;border-radius:8px;background:#fff;color:#344d6c;font-size:11px;line-height:1.35}
+#appShell .member-manage-form>label:has(input:checked){border-color:#a9c5eb;background:#f0f6ff}
+#appShell .member-manage-form input{flex:none;accent-color:#155eef}
+#appShell .member-manage-form>.primary-button{grid-column:1/-1}
+#appShell .team-room-secondary,#appShell .team-room-delete{min-height:36px;border:1px solid #d5e1ef;border-radius:8px;background:#fff;color:#526b89;font-size:11px}
+#appShell .team-room-delete{color:#96645f}
+#appShell .team-room-live-badge{padding:5px 9px;border:1px solid #cbdcf2;border-radius:20px;background:#eaf3ff;color:#315f99;font-size:10px;font-style:normal;font-weight:700}
+#appShell .team-room-toolbar .team-topic-sort{min-height:42px;white-space:nowrap}
+
+/* Student growth evidence dashboard */
+#appShell .growth-page .page-heading h1{max-width:none}
+#appShell .growth-page .growth-warning{margin:0 0 13px;padding:12px 15px;border:1px solid #d3e3f6;border-left:4px solid #155eef;border-radius:9px;background:#edf5ff;color:#405f83;font-size:12px;line-height:1.55}
+#appShell .growth-page .unified-analytics-filter{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr)) auto;align-items:end;gap:10px}
+#appShell .growth-page .unified-analytics-filter>label{display:grid;gap:6px;min-width:0;color:#425d80;font-size:11px;font-weight:700}
+#appShell .growth-page .unified-analytics-filter select{width:100%;min-height:42px;font-size:12px}
+#appShell .growth-page .unified-analytics-filter .filter-result-count{padding-bottom:11px;white-space:nowrap;color:#315f99;font-size:12px;font-weight:750}
+#appShell .growth-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+#appShell .growth-metric-grid article{min-height:118px;padding:16px;border:1px solid #dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .growth-metric-grid article:nth-child(1){background:linear-gradient(135deg,#eef5ff,#fff)}
+#appShell .growth-metric-grid article:nth-child(2){background:linear-gradient(135deg,#f5f8fd,#fff)}
+#appShell .growth-metric-grid article.growth-metric-confirmed{border-color:#f0dfa1;background:linear-gradient(135deg,#fff9e6,#fff)}
+#appShell .growth-metric-grid article>span{display:block;color:#536c8b;font-size:12px;font-weight:700}
+#appShell .growth-metric-grid article>strong{display:block;margin:8px 0 4px;color:#102a66;font-size:31px;font-weight:800;letter-spacing:-.05em}
+#appShell .growth-metric-grid article>strong small{margin-left:3px;font-size:13px}
+#appShell .growth-metric-grid article>p{margin:0;color:#788ba2;font-size:10px;line-height:1.5}
+#appShell .growth-metric-confirmed>strong{color:#735b1e!important}
+#appShell .growth-roster-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:5px 0 11px;padding-bottom:10px;border-bottom:1px solid #dce7f5}
+#appShell .growth-roster-heading h2{margin:0;color:#102a66;font-size:19px;font-weight:750}
+#appShell .growth-roster-heading p{margin:5px 0 0;color:#71839a;font-size:12px}
+#appShell .growth-roster-heading>span{color:#315f99;font-size:12px;font-weight:700}
+#appShell .student-growth-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#appShell .student-growth-card{min-width:0;padding:15px;border:1px solid #dce7f5;border-radius:13px;background:#fff;box-shadow:var(--shadow-card)}
+#appShell .student-growth-card.selected{grid-column:1/-1;border-color:#9bbced;box-shadow:0 8px 22px #155eef14}
+#appShell .student-growth-card-top{display:flex;align-items:center;gap:10px}
+#appShell .student-growth-avatar{display:grid;flex:none;place-items:center;width:42px;height:42px;border:1px solid #cdddf2;border-radius:50%;background:#eaf3ff;color:#315f99;font-size:17px;font-weight:750}
+#appShell .student-growth-card-top>div{flex:1;min-width:0}
+#appShell .student-growth-card-top h3{margin:0;color:#183967;font-size:16px;font-weight:750}
+#appShell .student-growth-card-top h3 small{margin-left:6px;color:#6d84a0;font-size:10px;font-weight:600}
+#appShell .student-growth-card-top p{margin:4px 0 0;color:#7488a0;font-size:11px}
+#appShell .growth-evidence-count{flex:none;padding:6px 9px;border:1px solid #d4e2f4;border-radius:18px;background:#f1f6fd;color:#315f99;font-size:10px;font-weight:700}
+#appShell .student-growth-summary{display:grid;gap:8px;margin:13px 0}
+#appShell .student-growth-summary>div{display:grid;grid-template-columns:145px minmax(0,1fr);gap:8px;padding:9px 10px;border-radius:8px;background:#f7f9fc}
+#appShell .student-growth-summary dt{color:#71839a;font-size:11px;font-weight:700}
+#appShell .student-growth-summary dd{margin:0;color:#314d6e;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+#appShell .student-growth-summary>div:nth-child(2){background:#fff9e9}
+#appShell .student-growth-summary>div:nth-child(2) dd{color:#685720}
+#appShell .student-growth-card-actions{display:flex;justify-content:flex-end;gap:8px}
+#appShell .student-growth-card-actions>button{min-height:39px}
+#appShell .growth-student-detail{display:grid;gap:14px;margin-top:15px;padding-top:15px;border-top:1px solid #e4ebf5}
+#appShell .growth-student-detail>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#appShell .growth-student-detail>header h3{margin:4px 0;color:#102a66;font-size:21px}
+#appShell .growth-student-detail>header p{margin:0;color:#71839a;font-size:12px}
+#appShell .growth-detail-context{color:#6c82a0;font-size:11px}
+#appShell .growth-review-badge{flex:none;padding:7px 10px;border:1px solid #ebdda8;border-radius:18px;background:#fff7dc;color:#735c20;font-size:11px;font-weight:700}
+#appShell .growth-summary-block{padding:17px 18px}
+#appShell .growth-section-title h4,#appShell .growth-simple-section-title h4{color:#183967;font-size:15px}
+#appShell .growth-section-title small,#appShell .growth-simple-section-title small{color:#71839a;font-size:11px}
+#appShell .growth-summary-block>p{color:#314b6b;font-size:13px;line-height:1.75}
+#appShell .growth-activity-card{padding:14px;border-color:#dce7f5;border-radius:9px;background:#fbfdff}
+#appShell .growth-activity-title strong{color:#213f68;font-size:13px}
+#appShell .growth-activity-line{grid-template-columns:105px minmax(0,1fr);gap:10px}
+#appShell .growth-activity-line>strong{color:#526c8b;font-size:11px}
+#appShell .growth-activity-line>p,#appShell .growth-activity-meaning>p,#appShell .growth-ai-distinction>p{color:#334f70;font-size:12px;line-height:1.7}
+#appShell .growth-action-level{background:#eaf3ff;color:#315f99;font-size:10px}
+#appShell .growth-activity-meaning{background:#eff5fc}
+#appShell .growth-activity-meaning>strong{color:#315f99;font-size:11px}
+#appShell .growth-ai-distinction{border:1px solid #e1e8f1;background:#f4f7fb}
+#appShell .growth-ai-distinction>strong{color:#526c8b;font-size:11px}
+#appShell .growth-evidence{border:1px solid #dbe6f3;background:#f2f7fd}
+#appShell .growth-evidence summary{color:#315f99;font-size:11px}
+#appShell .growth-evidence li{padding:9px 10px;border-left-color:#6c9bd6}
+#appShell .growth-evidence-label{color:#294f7d;font-size:11px}
+#appShell .growth-evidence li p{color:#405b79;font-size:11px;line-height:1.6}
+#appShell .growth-record-highlight{border-color:#d5e4f5;background:#eff5fc}
+#appShell .growth-record-highlight>p{color:#243e62;font-size:13px;line-height:1.75}
+#appShell .growth-record-editor-label{color:#385777;font-size:12px}
+#appShell .growth-record-draft{font-size:13px!important;line-height:1.7!important}
+#appShell .growth-teacher-questions-block{padding:10px 12px;border:1px solid #eadba7;border-radius:9px;background:#fff9e7}
+#appShell .growth-teacher-questions-block>summary{color:#735b20;font-size:12px;font-weight:700;cursor:pointer}
+#appShell .growth-teacher-questions-block ul{display:grid;gap:8px;margin:10px 0 0;padding-left:20px}
+#appShell .growth-teacher-questions-block li{color:#594e35;font-size:12px;line-height:1.6}
+#appShell .growth-change-section .growth-section-content{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+#appShell .growth-change-card{min-width:0;padding:13px;border:1px solid #dce7f5;border-radius:10px;background:#fff}
+#appShell .growth-change-card h5{margin:0 0 10px;color:#183967;font-size:13px}
+#appShell .growth-change-card ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+#appShell .growth-change-card li{position:relative;padding:0 0 8px 13px;border-left:2px solid #bfd2ec}
+#appShell .growth-change-card li:before{position:absolute;left:-5px;top:2px;width:8px;height:8px;border-radius:50%;background:#155eef;content:''}
+#appShell .growth-change-card li:last-child{padding-bottom:0;border-left-color:transparent}
+#appShell .growth-change-card li>span{display:block;color:#315f99;font-size:10px;font-weight:750}
+#appShell .growth-change-card li>p{margin:3px 0 0;color:#294766;font-size:11px;line-height:1.55}
+#appShell .growth-change-card li.not-recorded>span,#appShell .growth-change-card li.not-recorded>p{color:#8796a9}
+#appShell .growth-change-card li.not-recorded:before{background:#bdc8d5}
+#appShell .growth-student-detail .growth-evidence{margin-top:5px}
+#appShell .growth-source-link{display:inline-flex;align-items:center;min-height:30px;margin-top:5px;padding:4px 8px;border:1px solid #cddcf0;border-radius:6px;background:#fff;color:#155eef;font-size:10px;font-weight:650;text-decoration:none;cursor:pointer}
+#appShell .growth-source-link:hover{background:#eaf3ff}
+#appShell .growth-reanalysis-action{display:flex;justify-content:flex-end}
+
+@media(max-width:1050px){
+  #appShell .team-room-toolbar{grid-template-columns:1fr 1fr 1fr}
+  #appShell .team-room-toolbar>div{grid-column:1/-1}
+  #appShell .team-room-toolbar>.team-result-count{justify-self:start}
+  #appShell .growth-page .unified-analytics-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #appShell .growth-page .unified-analytics-filter .filter-result-count{padding:0}
+}
+@media(max-width:760px){
+  #appShell .managed-team-list,#appShell .student-growth-list{grid-template-columns:1fr}
+  #appShell .team-room-toolbar{grid-template-columns:1fr 1fr}
+  #appShell .team-room-toolbar>div{grid-column:1/-1}
+  #appShell .team-room-search{grid-column:1/-1}
+  #appShell .team-room-card-actions{grid-template-columns:1fr}
+  #appShell .team-room-facts{grid-template-columns:1fr 1fr}
+  #appShell .growth-change-section .growth-section-content{grid-template-columns:1fr}
+}
+@media(max-width:520px){
+  #appShell .team-room-toolbar{grid-template-columns:1fr}
+  #appShell .team-room-toolbar>div,#appShell .team-room-search{grid-column:auto}
+  #appShell .growth-page .unified-analytics-filter{grid-template-columns:1fr}
+  #appShell .growth-metric-grid{grid-template-columns:1fr}
+  #appShell .growth-metric-grid article{min-height:95px}
+  #appShell .student-growth-summary>div{grid-template-columns:1fr;gap:4px}
+  #appShell .student-growth-card-top{flex-wrap:wrap}
+  #appShell .growth-evidence-head{align-items:flex-start;flex-direction:column}
+}
+/* Horizontal topic metadata, balanced chat typography, and clickable stage jumps. */
+body.student-mode #appShell .mentor-topic-line{align-items:center;gap:20px}
+body.student-mode #appShell .mentor-topic-category,body.student-mode #appShell .mentor-topic-current{display:flex;align-items:baseline;gap:8px}
+body.student-mode #appShell .mentor-topic-category{flex:none;padding-right:18px}
+body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{flex:none;color:#71839a;font-size:12px}
+body.student-mode #appShell .mentor-topic-category>strong{color:#355c88;font-size:16px;font-weight:750}
+body.student-mode #appShell .mentor-topic-current{flex:1;min-width:0}
+body.student-mode #appShell .mentor-topic-value{font-size:17px;font-weight:750;letter-spacing:-.02em}
+body.student-mode #appShell .mentor-topic-value.is-unset{font-size:13px;font-weight:500}
+body.student-mode #appShell .mentor-topic-edit{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;font-size:16px!important}
+body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p{font-size:14px!important;line-height:1.8!important}
+body.student-mode #appShell .student-mentor-page .assistant-message .mentor-answer-content{font-size:14px!important;line-height:1.8!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{cursor:pointer}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node:hover>small{color:#155eef;text-decoration:underline;text-underline-offset:3px}
+body.student-mode #appShell .student-mentor-page .message.stage-jump-highlight{outline:2px solid #8db3df;outline-offset:5px;border-radius:10px;background:#f4f8fd;transition:background .25s ease}
+@media(max-width:760px){body.student-mode #appShell .mentor-topic-line{gap:12px}body.student-mode #appShell .mentor-topic-category{padding-right:11px}body.student-mode #appShell .mentor-topic-category>strong{font-size:14px}body.student-mode #appShell .mentor-topic-current>span{font-size:11px}body.student-mode #appShell .mentor-topic-value{font-size:15px}}
+@media(max-width:520px){body.student-mode #appShell .mentor-topic-line{gap:7px}body.student-mode #appShell .mentor-topic-category{gap:4px;padding-right:6px}body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{font-size:8px}body.student-mode #appShell .mentor-topic-category>strong{font-size:10px}body.student-mode #appShell .mentor-topic-current{gap:4px}body.student-mode #appShell .mentor-topic-value{font-size:11px}body.student-mode #appShell .mentor-topic-value.is-unset{font-size:9px}body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p,body.student-mode #appShell .student-mentor-page .assistant-message .mentor-answer-content{font-size:12px!important;line-height:1.7!important}}
+/* Give the removed duplicate intro row back to the conversation pane. */
+body.student-mode #appShell .student-mentor-page{grid-template-rows:auto auto minmax(0,1fr)!important}
+body.student-mode #appShell .mentor-topic-line{grid-row:2!important}
+body.student-mode #appShell .mentor-workspace{grid-row:3!important}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto minmax(0,1fr)!important}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .topic-setup-inline{grid-row:3!important}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:4!important}
+@media(max-width:520px){
+ body.student-mode #appShell .student-mentor-page{grid-template-rows:auto auto minmax(0,1fr)!important}
+ body.student-mode #appShell .mentor-workspace{grid-row:3!important}
+ body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto minmax(0,1fr)!important}
+ body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .topic-setup-inline{grid-row:3!important}
+ body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:4!important}
+}
+
+/* Research transcript modal */
+.team-conversation-overlay{position:fixed;inset:0;z-index:180;display:grid;place-items:center;padding:22px;background:#102a6670;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.team-conversation-overlay .team-conversation-view{display:grid;width:min(1080px,100%);height:min(86dvh,900px);max-height:calc(100dvh - 44px);grid-template-rows:auto auto minmax(0,1fr) auto;gap:0;overflow:hidden;margin:0;padding:0;border:1px solid #d5e2f1;border-radius:16px;background:#fff;box-shadow:0 24px 80px #102a6640;animation:teamTranscriptIn .22s ease-out both}
+.team-conversation-overlay .team-conversation-header{position:relative;top:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;border-bottom:1px solid #e3ebf5;background:#fff}
+.team-conversation-overlay .team-conversation-header h2{margin:4px 0;color:#102a66;font-size:21px;font-weight:750;letter-spacing:-.035em}
+.team-conversation-overlay .team-conversation-header p{margin:4px 0 0;color:#71839a;font-size:12px}
+.team-conversation-overlay .team-conversation-header .card-kicker{display:inline;color:#6480a2;font-size:10px;letter-spacing:0}
+.team-conversation-overlay .team-conversation-header .outline-button{min-width:64px;min-height:42px;font-size:12px}
+.team-conversation-overlay .transcript-stage-sticky{position:relative;top:auto;z-index:2;margin:0;padding:12px 18px;border-bottom:1px solid #e4ebf5;background:#f8faff}
+.team-conversation-overlay .transcript-stage-sticky>span{margin-bottom:8px;color:#536d8c;font-size:11px;font-weight:700}
+.team-conversation-overlay .transcript-stage-track{gap:7px;padding:0 0 3px}
+.team-conversation-overlay .transcript-stage-button{min-width:132px;min-height:50px;border-color:#d6e3f3;border-radius:9px;background:#fff;color:#355675}
+.team-conversation-overlay .transcript-stage-button>span{font-size:11px}
+.team-conversation-overlay .transcript-stage-button>small{font-size:10px}
+.team-conversation-overlay .transcript-stage-button.active,.team-conversation-overlay .transcript-stage-button.has-transcript:hover{border-color:#91b4e6;background:#eaf3ff;color:#155eef}
+.team-conversation-overlay .transcript-message-list{display:grid;align-content:start;gap:10px;min-height:0;overflow:auto;padding:18px 22px;overscroll-behavior:contain}
+.team-conversation-overlay .transcript-message{max-width:min(88%,820px);padding:13px 15px;border-color:#dce7f3;border-radius:11px;background:#fff;scroll-margin:12px}
+.team-conversation-overlay .transcript-student-message{border-color:#c6d9f2;background:#eef5ff}
+.team-conversation-overlay .transcript-message-meta{margin-bottom:6px;color:#637c9a;font-size:11px}
+.team-conversation-overlay .transcript-message-meta strong{color:#315f99}
+.team-conversation-overlay .transcript-message-content{color:#263e5d;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.team-conversation-overlay .transcript-attachment{display:inline-flex;margin-top:8px;padding:6px 9px;border:1px solid #d3e1f2;border-radius:7px;background:#fff;color:#155eef;font-size:11px}
+.team-conversation-overlay .transcript-original-note{margin:0;padding:10px 20px;border-top:1px solid #e4ebf5;background:#f8faff;color:#70839d;font-size:11px}
+@keyframes teamTranscriptIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:700px){
+  .team-conversation-overlay{align-items:end;padding:8px}
+  .team-conversation-overlay .team-conversation-view{width:100%;height:min(90dvh,900px);max-height:calc(100dvh - 16px);border-radius:15px}
+  .team-conversation-overlay .team-conversation-header{align-items:flex-start;padding:14px}
+  .team-conversation-overlay .team-conversation-header h2{font-size:18px}
+  .team-conversation-overlay .team-conversation-header p{font-size:10px}
+  .team-conversation-overlay .transcript-stage-sticky{padding:10px}
+  .team-conversation-overlay .transcript-stage-button{min-width:112px}
+  .team-conversation-overlay .transcript-message-list{padding:12px}
+  .team-conversation-overlay .transcript-message{max-width:97%;padding:10px 11px}
+  .team-conversation-overlay .transcript-message-content{font-size:12px}
+  .team-conversation-overlay .transcript-original-note{padding:9px 12px}
+}
+@media(prefers-reduced-motion:reduce){.team-conversation-overlay .team-conversation-view{animation:none}}
+
+/* Balance course setup, team formation and team cards */
+#appShell .course-admin-page .page-heading h1{font-size:31px}
+#appShell .course-admin-page .page-heading p{font-size:14px}
+#appShell .course-admin-tabs{gap:8px;margin:16px 0 15px}
+#appShell .course-admin-tabs .student-admin-tab{min-height:46px;padding:0 16px;font-size:13px}
+#appShell .course-admin-page .course-tab-panel h2,#appShell .course-admin-page .course-create-card h2,#appShell .course-admin-page .course-settings-card h2{font-size:20px}
+#appShell .course-admin-page .course-workflow-note{padding:14px 16px}
+#appShell .course-admin-page .course-workflow-note>span{font-size:13px}
+#appShell .course-admin-page .course-workflow-note p{font-size:13px;line-height:1.6}
+#appShell .course-admin-page .stack-form{gap:14px}
+#appShell .course-admin-page .stack-form>label,#appShell .course-admin-page .form-two>label{gap:7px;color:#425a78;font-size:13px;font-weight:650}
+#appShell .course-admin-page .stack-form input:not([type=checkbox]),#appShell .course-admin-page .stack-form select,#appShell .course-admin-page .course-project-picker select,#appShell .course-admin-page .course-settings-form input:not([type=checkbox]),#appShell .course-admin-page .course-settings-form select{min-height:44px;padding:0 12px;font-size:14px}
+#appShell .course-admin-page .course-create-card .primary-button,#appShell .course-admin-page .course-settings-form .primary-button{min-height:46px;font-size:14px}
+#appShell .course-admin-page .setting-field strong{font-size:13px}
+#appShell .course-admin-page .setting-field small{font-size:11px}
+
+#appShell .student-admin-tabs{gap:8px}
+#appShell .student-admin-tabs .student-admin-tab{min-height:45px;padding:0 15px;font-size:13px}
+#appShell .team-create-panel{padding:18px}
+#appShell .team-create-panel h2{font-size:19px!important}
+#appShell .team-create-panel>.muted-copy{font-size:13px;line-height:1.6}
+#appShell .team-create-details>summary{min-height:44px;padding:12px 14px;font-size:14px;font-weight:750}
+#appShell .team-create-form{gap:11px}
+#appShell .team-create-form>input:not([type=checkbox]),#appShell .team-create-form>select,#appShell .team-create-form>input[type=number]{min-height:43px;padding:0 11px;font-size:13px}
+#appShell .team-create-form>.primary-button{min-height:45px;font-size:13px}
+#appShell .team-create-form>small{color:#667b96;font-size:11px;line-height:1.55}
+#appShell .team-student-picker{padding:12px;background:#f7faff}
+#appShell .team-student-picker legend{font-size:13px}
+#appShell .team-student-picker legend span{font-size:11px}
+#appShell .team-student-option{min-height:46px;padding:8px 10px}
+#appShell .team-student-option strong{font-size:12px}
+#appShell .team-student-option small{font-size:10px}
+#appShell .team-student-selection-count{font-size:12px}
+#appShell .project-class-tabs{gap:8px}
+#appShell .project-class-tabs .project-selector-tab,#appShell .project-class-tabs .class-selector-tab{min-height:40px;padding:7px 13px;font-size:12px}
+#appShell .class-detail-strip{gap:10px;padding:12px 14px}
+#appShell .class-detail-strip>span{font-size:12px}
+#appShell .team-selection-guidance,#appShell .team-management-workspace>.roster-workflow-note{padding:12px 14px;font-size:12px;line-height:1.6}
+
+/* Calm down the oversized team cards; keep team formation easy to read. */
+#appShell .team-room-toolbar{padding:13px 15px}
+#appShell .team-room-toolbar>div h2{font-size:18px}
+#appShell .team-room-toolbar>div p{font-size:11px}
+#appShell .team-room-search,#appShell .team-room-sort{font-size:10px}
+#appShell .team-room-search input,#appShell .team-room-sort select{min-height:38px;font-size:11px}
+#appShell .team-room-toolbar>.team-result-count{padding:6px 9px;font-size:11px}
+#appShell .managed-team-list{gap:11px}
+#appShell .managed-team-list>.team-room-card{gap:10px;padding:13px;border-radius:12px}
+#appShell .team-room-card-heading .field-tag{font-size:10px}
+#appShell .team-room-card-heading .state-badge{font-size:9px}
+#appShell .team-room-identity h3{font-size:18px;letter-spacing:-.035em}
+#appShell .team-room-identity p{margin:4px 0 5px;font-size:13px;line-height:1.45}
+#appShell .team-room-identity>small{font-size:10px}
+#appShell .team-demo-label{font-size:11px}
+#appShell .team-room-facts{grid-template-columns:minmax(0,1.2fr) minmax(115px,.8fr);gap:8px}
+#appShell .team-room-facts>div{padding:9px 10px}
+#appShell .team-room-facts span,#appShell .team-room-card .room-code-box>div:first-child>span{font-size:10px}
+#appShell .team-room-facts p{font-size:11px;line-height:1.45}
+#appShell .team-room-facts strong,#appShell .team-room-facts div>strong{margin-top:4px;font-size:12px}
+#appShell .team-room-card .room-code-box{gap:6px;padding:10px 12px}
+#appShell .team-room-card .room-code-value code{font-size:20px;letter-spacing:.1em}
+#appShell .room-code-copy{min-width:58px;min-height:36px;font-size:11px}
+#appShell .room-code-box>div:first-child small,#appShell .team-room-card .room-code-recent{font-size:9px}
+#appShell .team-room-card-actions{gap:7px}
+#appShell .team-room-card-actions>button{min-height:38px;font-size:11px}
+#appShell .member-manage-details>summary{font-size:11px}
+#appShell .member-manage-form>label{min-height:35px;font-size:10px}
+#appShell .team-topic-not-set{color:#795b12!important}
+#appShell .team-room-identity p.team-topic-not-set{font-size:12px;font-weight:550}
+
+/* Bright, legible research-review signals */
+#appShell .process-page .process-scope-sticky .scope-project-tab.selected,#appShell .process-page .process-scope-sticky .scope-class-tab.selected{border-color:#e5b900!important;background:#fff2b8!important;color:#102a66!important}
+#appShell .process-page .diagnostic-metrics .metric-support,#appShell .process-page .diagnostic-metrics .metric-ethics{border-color:#c9baf5!important;background:#f2edff!important;box-shadow:inset 0 3px #7451c8!important}
+#appShell .process-page .diagnostic-metrics .metric-support strong,#appShell .process-page .diagnostic-metrics .metric-ethics strong{color:#4f3199!important}
+#appShell .process-page .diagnostic-metrics .metric-safety{border-color:#e4bd1e!important;background:#fff5bd!important;box-shadow:inset 0 3px #e2b900!important}
+#appShell .process-page .diagnostic-metrics .metric-safety strong{color:#665000!important}
+#appShell .process-page .diagnostic-flag.safety{border-color:#e5bf20!important;border-left-color:#ffd52f!important;background:#fff5b8!important;color:#473a0a!important}
+#appShell .process-page .diagnostic-flag.safety .diagnostic-flag-type{border-color:#d6ad00!important;background:#ffe16a!important;color:#514000!important}
+#appShell .process-page .diagnostic-flag.ethics,#appShell .process-page .priority-row.ethics{border-color:#e8b2b8!important;border-left-color:#c94352!important;background:#fff0f1!important;color:#662a33!important}
+#appShell .process-page .diagnostic-flag.ethics .diagnostic-flag-type,#appShell .process-page .priority-row.ethics .priority-kind{border-color:#e4a4ac!important;background:#ffdfe3!important;color:#8b2d3b!important}
+#appShell .process-page .diagnostic-flag.difficulty:not(.review-priority),#appShell .process-page .priority-row.intervention{border-color:#cbbdf0!important;border-left-color:#7753c7!important;background:#f3efff!important;color:#40316a!important}
+#appShell .process-page .diagnostic-flag.difficulty:not(.review-priority) .diagnostic-flag-type,#appShell .process-page .priority-row.intervention .priority-kind{border-color:#c4b4ec!important;background:#e7ddff!important;color:#52389a!important}
+#appShell .process-page .diagnostic-flag.review-priority,#appShell .process-page .priority-row.urgent,#appShell .process-page .priority-row.safety{border-color:#e3bc15!important;border-left-color:#ffd52f!important;background:#fff4ad!important;color:#423600!important;box-shadow:inset 4px 0 #ffd52f!important}
+#appShell .process-page .diagnostic-flag.review-priority .diagnostic-flag-type,#appShell .process-page .priority-row.urgent .priority-kind,#appShell .process-page .priority-row.safety .priority-kind{border-color:#d6ad00!important;background:#ffe16a!important;color:#514000!important}
+#appShell .process-page .teacher-diagnostic-group.intervention{border-top-color:#7753c7!important;background:#f6f3ff!important}
+#appShell .process-page .teacher-diagnostic-group.intervention>header span{color:#55379d!important}
+#appShell .process-page .teacher-diagnostic-group.safety{border-top-color:#e2b900!important;background:#fff9dc!important}
+#appShell .process-page .teacher-diagnostic-group.ethics{border-top-color:#c94352!important;background:#fff4f5!important}
+
+/* Clean white and blue research comparison chart */
+#appShell .process-page .graph-comparison-card{border-color:#d8e5f5!important;background:#fff!important;box-shadow:none!important}
+#appShell .process-page .graph-comparison-card>header{border-bottom-color:#e6edf6!important}
+#appShell .process-page .graph-comparison-card>header strong{color:#183967!important}
+#appShell .process-page .quality-graph-row{border-top-color:#e8eef6!important}
+#appShell .process-page .quality-graph-row>button{border:1px solid #d9e5f3!important;background:#fff!important;color:#294d78!important}
+#appShell .process-page .quality-graph-row>button:hover{background:#eff5fd!important}
+#appShell .process-page .quality-graph-type{border:1px solid #d9e5f3!important;background:#f6f9fd!important;color:#4d6687!important}
+#appShell .process-page .quality-graph-track{background:linear-gradient(to right,transparent calc(25% - .5px),#d5dfeb 25%,transparent calc(25% + .5px)),linear-gradient(to right,transparent calc(50% - .5px),#d5dfeb 50%,transparent calc(50% + .5px)),linear-gradient(to right,transparent calc(75% - .5px),#d5dfeb 75%,transparent calc(75% + .5px)),#f1f5fa!important;box-shadow:inset 0 0 0 1px #dbe5f0!important}
+#appShell .process-page .quality-graph-track i{background:#155eef!important;box-shadow:0 0 0 2px #155eef!important}
+#appShell .process-page .quality-graph-row>strong{color:#183967!important}
+#appShell .process-page .quality-graph-ticks{color:#71839a!important}
+#appShell .process-page .quality-graph-legend{border:1px solid #e1e9f3!important;background:#f7faff!important;color:#5c718d!important}
+
+/* Navy transcript styling */
+.team-conversation-overlay .transcript-stage-button>i{background:#edf3fb!important;color:#355d8b!important}
+.team-conversation-overlay .transcript-stage-button.active>i{background:#102a66!important;color:#fff!important}
+.team-conversation-overlay .transcript-message-meta,.team-conversation-overlay .transcript-message-meta strong{color:#344f73!important}
+.team-conversation-overlay .transcript-student-message{border-color:#c8d8ee!important;background:#edf3fc!important}
+.team-conversation-overlay .transcript-ai-message{border-color:#d9e2ee!important;background:#fff!important}
+.team-conversation-overlay .transcript-message-content{color:#263b59!important}
+.team-conversation-overlay .transcript-original-note{color:#526987!important}
+
+/* Selected student detail can return to the full list in one step. */
+#appShell .growth-detail-header-actions{display:flex;align-items:center;gap:8px}
+#appShell .growth-return-list{min-height:39px;padding:0 12px;font-size:11px}
+.team-topic-representative-note{display:grid;gap:4px;margin:0 0 10px;padding:11px 13px;border:1px solid #d9e5f3;border-left:4px solid #155eef;border-radius:8px;background:#f1f6fd;color:#496381;font-size:12px;line-height:1.5}
+.team-topic-representative-note strong{color:#183967;font-size:13px}
+.team-topic-representative-note span{color:#5a718c}
+
+@media(max-width:760px){
+  #appShell .team-room-card-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #appShell .team-room-card-actions>button{padding:0 5px;font-size:10px}
+  #appShell .team-create-form{grid-template-columns:1fr 1fr}
+}
+@media(max-width:520px){
+  #appShell .team-room-card-actions{grid-template-columns:1fr}
+  #appShell .growth-student-detail>header{align-items:flex-start;flex-direction:column}
+  #appShell .growth-detail-header-actions{width:100%;justify-content:space-between;flex-wrap:wrap}
+}
+
+/* Research management: calm cards with clear risk hierarchy. */
+#appShell .process-page .page-heading h1{font-size:clamp(28px,2.4vw,32px)}
+#appShell .process-page .page-heading h1:after{display:none}
+#appShell .process-page .page-heading p{font-size:14px}
+#appShell .process-page .process-search{min-height:42px;border-color:#dce6f2;border-radius:9px;background:#fff}
+#appShell .process-page .process-search input{font-size:13px}
+#appShell .process-page .unified-analytics-filter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end;gap:12px;margin:0 0 13px;padding:14px 15px;border:1px solid #dce6f2;border-radius:12px;background:#fff;box-shadow:none}
+#appShell .process-page .unified-analytics-filter>label{display:grid;gap:6px;min-width:0;color:#536b88;font-size:12px;font-weight:650}
+#appShell .process-page .unified-analytics-filter select{width:100%;min-height:42px;font-size:13px}
+#appShell .process-page .unified-analytics-filter .filter-result-count{align-self:center;color:#315f99;font-size:12px}
+#appShell .process-page .diagnostic-trust-note{margin:0 0 14px;padding:11px 14px;border:1px solid #dbe7f4;border-left:3px solid #155eef;border-radius:9px;background:#f1f6fc;color:#4f6887;font-size:12px;line-height:1.6}
+#appShell .process-page .analytics-tabs{gap:3px;margin:0 0 16px;border-bottom:1px solid #dce5f0;background:#fff}
+#appShell .process-page .analytics-tabs .student-admin-tab{min-height:47px;padding:0 18px;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#677a91;font-size:13px;font-weight:650}
+#appShell .process-page .analytics-tabs .student-admin-tab.active{border-bottom-color:#155eef;background:transparent;color:#155eef}
+#appShell .process-page .review-section-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:8px 0 11px}
+#appShell .process-page .review-section-heading h2{margin:0;color:#102a66;font-size:21px;font-weight:750;letter-spacing:-.035em}
+#appShell .process-page .review-section-heading p{margin:5px 0 0;color:#70829a;font-size:12px;line-height:1.5}
+#appShell .process-page .review-section-heading>span{flex:none;color:#315f99;font-size:12px;font-weight:700}
+#appShell .process-page .diagnostic-metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 23px}
+#appShell .process-page .diagnostic-metrics>article{position:relative;min-height:108px;align-content:center;gap:10px;padding:15px 14px 14px 17px;border:1px solid #dfe7f0;border-radius:11px;background:#fff;box-shadow:none}
+#appShell .process-page .diagnostic-metrics>article:before{position:absolute;inset:12px auto 12px 0;width:3px;border-radius:0 3px 3px 0;background:#8da2bb;content:''}
+#appShell .process-page .diagnostic-metrics>article:nth-child(1):before{background:#155eef}
+#appShell .process-page .diagnostic-metrics>article:nth-child(2):before{background:#4f83c6}
+#appShell .process-page .diagnostic-metrics>article.metric-support:before{background:#8396ae}
+#appShell .process-page .diagnostic-metrics>article.metric-ethics:before{background:#c45768}
+#appShell .process-page .diagnostic-metrics>article.metric-safety:before{background:#e3873e}
+#appShell .process-page .diagnostic-metrics>article.metric-stalled:before{background:#a381c7}
+#appShell .process-page .diagnostic-metrics article span{color:#536b88;font-size:12px;font-weight:650}
+#appShell .process-page .diagnostic-metrics article strong{color:#102a66;font-size:32px;font-weight:800;line-height:1;letter-spacing:-.045em}
+#appShell .process-page .diagnostic-metrics .metric-support,#appShell .process-page .diagnostic-metrics .metric-ethics,#appShell .process-page .diagnostic-metrics .metric-safety{border:1px solid #dfe7f0;background:#fff;box-shadow:none}
+#appShell .process-page .diagnostic-metrics .metric-support strong{color:#415c7d!important}
+#appShell .process-page .diagnostic-metrics .metric-ethics strong{color:#a63f51!important}
+#appShell .process-page .diagnostic-metrics .metric-safety strong{color:#b35d25!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:0 0 18px}
+#appShell .process-page .priority-row{position:relative;display:grid;gap:8px;min-width:0;padding:14px 15px 13px 17px;border:1px solid #dce5ef;border-left:3px solid #91a2b7;border-radius:10px;background:#fff;color:#304965;box-shadow:none}
+#appShell .process-page .priority-row:before{display:none}
+#appShell .process-page .priority-row.urgent{border-color:#ead49b;border-left-color:#df922e;background:#fff}
+#appShell .process-page .priority-row.safety{border-left-color:#e3873e;background:#fff}
+#appShell .process-page .priority-row.ethics{border-left-color:#c45768;background:#fff}
+#appShell .process-page .priority-row.intervention{border-left-color:#527fb3;background:#fff}
+#appShell .process-page .priority-row-head{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#appShell .process-page .priority-kind{min-height:24px;padding:3px 8px;border:1px solid #dce5ef;border-radius:15px;background:#f5f8fb;color:#506a89;font-size:10px;font-weight:700}
+#appShell .process-page .priority-row.urgent .priority-kind{border-color:#efdbb4;background:#fff5e6;color:#9c5d19}
+#appShell .process-page .priority-row.safety .priority-kind{border-color:#f0d3bd;background:#fff2e9;color:#a94e20}
+#appShell .process-page .priority-row.ethics .priority-kind{border-color:#ecc9cf;background:#fff1f3;color:#9b3d4d}
+#appShell .process-page .priority-row.intervention .priority-kind{border-color:#d4e1f0;background:#f0f5fb;color:#355f91}
+#appShell .process-page .priority-row-head>button{flex:1;min-width:150px;color:#294768;font-size:12px;font-weight:700;text-align:left}
+#appShell .process-page .priority-row>strong{color:#183967;font-size:14px;font-weight:750;line-height:1.4}
+#appShell .process-page .priority-row>p{margin:0;color:#526984;font-size:13px;line-height:1.65}
+#appShell .process-page .review-open-record{justify-self:start;min-height:35px;padding:0 11px;border:1px solid #d3e0ef;border-radius:8px;background:#fff;color:#315f99;font-size:11px;font-weight:650}
+#appShell .process-page .review-evidence{padding-top:8px;border-top:1px solid #e9eef4}
+#appShell .process-page .review-evidence>summary{color:#506a89;font-size:11px;font-weight:650;cursor:pointer}
+#appShell .process-page .review-evidence .diagnostic-evidence-links{display:grid;max-height:245px;margin-top:8px;overflow:auto}
+#appShell .process-page .diagnostic-evidence-message,#appShell .process-page .diagnostic-evidence-file{border-color:#e1e8f0;background:#fbfcfe}
+#appShell .process-page .diagnostic-evidence-message span,#appShell .process-page .diagnostic-evidence-file span{color:#6a7f98;font-size:10px}
+#appShell .process-page .diagnostic-evidence-message strong,#appShell .process-page .diagnostic-evidence-file strong{color:#314b6b;font-size:12px;line-height:1.55}
+#appShell .process-page .review-queue-list .evidence-not-available{color:#77889e;font-size:11px}
+#appShell .process-page .review-queue-empty{grid-column:1/-1;padding:22px;border:1px solid #dce5ef;border-radius:10px;background:#fff;color:#70839a;font-size:13px}
+#appShell .process-page .process-overview-card{display:flex;min-width:0;flex-direction:column;gap:12px;padding:16px;border:1px solid #dce5ef;border-radius:12px;background:#fff;box-shadow:none}
+#appShell .process-page .diagnostic-team-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#appShell .process-page .diagnostic-team-title{align-items:flex-start;margin:0}
+#appShell .process-page .diagnostic-team-title h2{margin:0;color:#102a66;font-size:19px;font-weight:750}
+#appShell .process-page .diagnostic-team-title .process-topic{margin:5px 0 0;color:#345271;font-size:14px;line-height:1.5}
+#appShell .process-page .review-stage-tag{flex:none;border-color:#dce5f0;background:#f5f8fc;color:#526c8a;font-size:10px}
+#appShell .process-page .process-stage-block{padding:10px 11px;border:1px solid #e5ebf2;border-radius:9px;background:#fafbfd}
+#appShell .process-page .process-stage-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#appShell .process-page .process-stage-title>span{color:#6d8098;font-size:11px}
+#appShell .process-page .process-stage-title>strong{color:#294c76;font-size:12px}
+#appShell .process-page .process-stage-block .process-progress{margin:8px 0 0}
+#appShell .process-page .process-stage-block .process-progress i{height:4px;border-radius:4px;background:#e7edf4}
+#appShell .process-page .process-stage-block .process-progress i.filled{background:#4e83c6}
+#appShell .process-page .review-team-progress-summary{margin:0;padding:10px 11px;border:1px solid #e7edf4;border-radius:8px;background:#fff}
+#appShell .process-page .review-team-progress-summary>strong{color:#46658a;font-size:11px}
+#appShell .process-page .review-team-progress-summary>p{margin:4px 0 0;color:#536b85;font-size:12px;line-height:1.55}
+#appShell .process-page .process-team-actions{display:flex;gap:8px;margin-top:auto;padding-top:2px}
+#appShell .process-page .process-team-actions button{min-height:39px;font-size:11px}
+#appShell .process-page .process-overview-card .diagnostic-team-meta{display:flex;gap:8px;flex-wrap:wrap;margin:0}
+#appShell .process-page .process-overview-card .diagnostic-team-meta>span{padding:5px 8px;border:1px solid #e4eaf1;border-radius:20px;background:#fbfcfd;color:#687d96;font-size:10px}
+#appShell .process-page{background:#fff!important}
+#appShell .process-page .diagnostic-metrics .metric-support,#appShell .process-page .diagnostic-metrics .metric-ethics,#appShell .process-page .diagnostic-metrics .metric-safety{background:#fff!important;border-color:#dfe7f0!important;box-shadow:none!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row{background:#fff!important;border-color:#dce5ef!important;box-shadow:none!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row.urgent{border-left-color:#df922e!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row.safety{border-left-color:#e3873e!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row.ethics{border-left-color:#c45768!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row.intervention{border-left-color:#527fb3!important}
+
+/* Student AI research mentor */
+body.student-mode .main-area{min-height:100dvh}
+body.student-mode .app-footer{display:none}
+#appShell .student-mentor-page{display:flex;width:min(1120px,calc(100% - 48px));height:calc(100dvh - 62px);min-height:560px;max-height:calc(100dvh - 62px);flex-direction:column;gap:10px;margin:0 auto;padding:15px 0 12px;overflow:hidden}
+#appShell .student-mentor-heading{display:flex;flex:none;align-items:center;justify-content:space-between;gap:16px;min-height:70px;margin:0;padding:12px 16px;border:1px solid #dce6f2;border-radius:12px;background:#fff}
+#appShell .mentor-brand-lockup{display:flex;align-items:center;gap:12px;min-width:0}
+#appShell .mentor-brand-lockup>img{width:48px;height:48px;object-fit:contain}
+#appShell .mentor-brand-lockup>div{display:grid;gap:3px;min-width:0}
+#appShell .mentor-brand-lockup span{color:#315f99;font-size:13px;font-weight:750}
+#appShell .mentor-brand-lockup strong{overflow:hidden;color:#102a66;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+#appShell .mentor-brand-lockup small{overflow:hidden;color:#71839a;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+#appShell .mentor-session-status{display:grid;justify-items:end;gap:6px;flex:none}
+#appShell .mentor-autosave{display:flex;align-items:center;gap:6px;color:#526e8d;font-size:11px;font-weight:650}
+#appShell .mentor-autosave i,.student-mentor-page .save-indicator i{width:7px;height:7px;border-radius:50%;background:#3981cf}
+#appShell .mentor-current-member{color:#72849b;font-size:10px}
+#appShell .student-mentor-page .student-mentor-purpose{order:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:0;padding:10px 13px;border:1px solid #dce8f6;border-left:3px solid #74a5df;border-radius:9px;background:#f5f9fe;color:#607690;font-size:11px;line-height:1.5}
+#appShell .student-mentor-page .student-mentor-purpose strong{grid-row:1/3;color:#315f99;font-size:11px}
+#appShell .student-mentor-page .student-mentor-purpose span{color:#607690;font-size:11px}
+#appShell .student-mentor-page .student-stage-card{flex:none;margin:0;padding:9px 13px;border:1px solid #e0e8f1;border-radius:10px;background:#fff}
+#appShell .student-mentor-page .student-stage-heading{color:#73849a;font-size:10px}
+#appShell .student-mentor-page .student-stage-heading strong{color:#244d7d;font-size:11px}
+#appShell .student-mentor-page .student-stage-card .stage-track{margin-top:6px}
+#appShell .student-mentor-page .student-stage-card .stage-node{min-width:0;flex:1;gap:3px;color:#8a9ab0}
+#appShell .student-mentor-page .student-stage-card .stage-node>span{width:19px;height:19px;border-color:#dbe4ef;background:#fff;color:#6d8098;font-size:9px}
+#appShell .student-mentor-page .student-stage-card .stage-node small{font-size:9px;color:#667c98}
+#appShell .student-mentor-page .student-stage-card .stage-node.done>span{border-color:#b9cce5;background:#edf4fc;color:#315f99}
+#appShell .student-mentor-page .student-stage-card .stage-node.active{color:#155eef}
+#appShell .student-mentor-page .student-stage-card .stage-node.active>span{border-color:#155eef;background:#155eef;color:#fff;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .student-mentor-page .student-stage-card .stage-link{height:2px;background:#e3eaf2}
+#appShell .student-mentor-page .student-stage-card .stage-link.filled{background:#6b9bd5}
+#appShell .student-mentor-page .chat-history-tools{display:flex!important;flex:none;align-items:center;gap:8px;margin:0}
+#appShell .student-mentor-page .chat-history-tools>details{position:relative}
+#appShell .student-mentor-page .chat-history-tools summary{min-height:34px;padding:8px 11px;border:1px solid #dce6f2;border-radius:8px;background:#fff;color:#436183;font-size:11px;font-weight:650;cursor:pointer;list-style:none}
+#appShell .student-mentor-page .chat-history-tools summary::-webkit-details-marker{display:none}
+#appShell .student-mentor-page .chat-history-tools .history-list{position:absolute;top:calc(100% + 6px);left:0;z-index:20;width:min(360px,80vw);max-height:300px;overflow:auto;padding:7px;border:1px solid #dce6f2;border-radius:10px;background:#fff;box-shadow:0 12px 34px #102a6618}
+#appShell .student-mentor-page .chat-history-tools .history-item{display:grid;gap:4px;width:100%;min-height:48px;padding:9px;border:0;border-radius:7px;background:#fff;color:#294766;text-align:left}
+#appShell .student-mentor-page .chat-history-tools .history-item:hover{background:#f2f7fd}
+#appShell .student-mentor-page .chat-history-tools .history-item span{font-size:11px;line-height:1.4}
+#appShell .student-mentor-page .chat-history-tools .history-item small{color:#7689a1;font-size:10px}
+#appShell .student-mentor-page .mentor-chat-panel{display:flex;flex:1;min-height:0;max-height:none;flex-direction:column;overflow:hidden;border:1px solid #dbe5f0;border-radius:13px;background:#fff;box-shadow:0 3px 14px #1d3b6108}
+#appShell .student-mentor-page .chat-welcome-line{display:flex;flex:none;align-items:center;gap:10px;min-height:58px;padding:9px 15px;border-bottom:1px solid #e7edf5;background:#fff;color:#526c89;font-size:11px}
+#appShell .chat-mentor-avatar{display:grid;flex:none;place-items:center;width:38px;height:38px;overflow:hidden;border:1px solid #d7e4f2;border-radius:50%;background:#f5f9fe}
+#appShell .chat-mentor-avatar img{width:100%;height:100%;object-fit:contain}
+#appShell .student-mentor-page .chat-context-copy{display:grid;gap:3px}
+#appShell .student-mentor-page .chat-context-copy>small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 13px}
+#appShell .student-mentor-page .chat-context-copy strong{color:#183967;font-size:12px}
+#appShell .student-mentor-page .chat-context-copy small{color:#71839a;font-size:10px}
+#appShell .student-mentor-page .chat-context-copy .chat-privacy-warning{display:inline-flex;align-items:center;gap:4px;margin:0;color:#876626;font-size:10px;white-space:nowrap}
+#appShell .student-mentor-page .chat-context-copy .chat-privacy-warning:before{content:'!';display:grid;place-items:center;width:14px;height:14px;border:1px solid #e7d7a7;border-radius:50%;background:#fff9e8;color:#8a681e;font-size:9px;font-weight:800}
+#appShell .student-mentor-page .save-indicator{display:flex;align-items:center;gap:6px;margin-left:auto;color:#607792;font-size:10px}
+#appShell .student-mentor-page .conversation{display:flex;flex:1;min-height:0;max-height:none;flex-direction:column;gap:18px;overflow:auto;overscroll-behavior:contain;padding:22px clamp(14px,4vw,42px);background:#fff!important}
+#appShell .student-mentor-page .conversation .message{display:flex;align-items:flex-end;gap:9px;width:min(92%,860px);max-width:860px;margin:0}
+#appShell .student-mentor-page .conversation .assistant-message{align-self:flex-start;margin-right:auto}
+#appShell .student-mentor-page .conversation .user-message{align-self:flex-end;flex-direction:row-reverse;margin-left:auto}
+#appShell .student-mentor-page .conversation .user-message{justify-content:flex-start;width:100%;max-width:100%;margin-left:auto}
+#appShell .student-mentor-page .conversation .user-message .message-body{display:flex;flex:0 1 min(78%,760px);align-items:flex-end;width:auto;min-width:0}
+#appShell .student-mentor-page .conversation .user-message .message-bubble{width:fit-content;max-width:100%;margin-left:auto}
+#appShell .student-mentor-page .message-body{min-width:0;max-width:100%}
+#appShell .student-mentor-page .message-meta{display:flex;align-items:center;gap:9px;padding:0 3px 6px;color:#70839b;font-size:11px}
+#appShell .student-mentor-page .user-message .message-meta{flex-direction:row-reverse}
+#appShell .student-mentor-page .message-meta strong,#appShell .student-mentor-page .message-meta .student-to-mentor-label{color:#315f99;font-size:11px;font-weight:700}
+#appShell .student-mentor-page .message-meta time{color:#8a99ad;font-size:10px}
+#appShell .student-mentor-page .assistant-avatar,#appShell .student-mentor-page .student-message-avatar{display:grid;flex:none;place-items:center;width:34px;height:34px;overflow:hidden;border:1px solid #d7e4f2;border-radius:50%;background:#f4f8fd;color:#315f99;font-size:12px}
+#appShell .student-mentor-page .assistant-avatar img{width:100%;height:100%;object-fit:cover}
+#appShell .student-mentor-page .student-message-avatar{width:30px;height:30px;background:#eaf3ff}
+#appShell .student-mentor-page .message-bubble{width:auto;max-width:100%;padding:15px 18px;border:1px solid #dce5ef;border-radius:5px 14px 14px 14px;background:#fff;color:#263e5d;box-shadow:0 2px 7px #1d3b6108}
+#appShell .student-mentor-page .user-message .message-bubble{border-color:#c8d9ef;border-radius:14px 5px 14px 14px;background:#edf4ff}
+#appShell .student-mentor-page .message-bubble>p{margin:0;color:#24405f;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+#appShell .student-mentor-page .mentor-answer-content{display:grid;gap:10px;color:#263e5d;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+#appShell .student-mentor-page .mentor-answer-content>p{margin:0}
+#appShell .student-mentor-page .mentor-answer-content h3,#appShell .student-mentor-page .mentor-answer-content h4,#appShell .student-mentor-page .mentor-answer-content h5{margin:6px 0 0;color:#183967;font-size:15px;font-weight:750;line-height:1.5}
+#appShell .student-mentor-page .mentor-answer-content strong{color:#173c68;font-weight:750}
+#appShell .student-mentor-page .mentor-answer-content ul,#appShell .student-mentor-page .mentor-answer-content ol{display:grid;gap:5px;margin:0;padding-left:23px}
+#appShell .student-mentor-page .mentor-answer-content li{padding-left:2px}
+#appShell .student-mentor-page .mentor-answer-content blockquote{margin:0;padding:10px 13px;border-left:3px solid #e7b33d;border-radius:0 8px 8px 0;background:#fff9eb;color:#655126}
+#appShell .student-mentor-page .mentor-answer-content code{padding:2px 5px;border-radius:4px;background:#f1f4f8;color:#314b68;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.9em}
+#appShell .student-mentor-page .mentor-answer-content pre{overflow:auto;margin:0;padding:13px;border:1px solid #e0e7ef;border-radius:8px;background:#f6f8fb}
+#appShell .student-mentor-page .mentor-answer-content pre code{padding:0;background:transparent;white-space:pre}
+#appShell .student-mentor-page .mentor-table-wrap{max-width:100%;overflow:auto;border:1px solid #dce5ef;border-radius:8px}
+#appShell .student-mentor-page .mentor-answer-content table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
+#appShell .student-mentor-page .mentor-answer-content th,#appShell .student-mentor-page .mentor-answer-content td{padding:8px 10px;border-bottom:1px solid #e7edf4;text-align:left}
+#appShell .student-mentor-page .mentor-answer-content th{background:#f2f6fb;color:#284c76;font-weight:700}
+#appShell .student-mentor-page .mentor-answer-content td{color:#38516e}
+#appShell .student-mentor-page .answer-evidence{margin-top:10px;padding:9px 11px;border:1px solid #e0e8f1;border-radius:8px;background:#f9fbfd}
+#appShell .student-mentor-page .answer-evidence>summary{color:#315f99;font-size:11px;font-weight:700;cursor:pointer}
+#appShell .student-mentor-page .answer-evidence article{padding-top:8px}
+#appShell .student-mentor-page .answer-evidence article strong{color:#2d4f76;font-size:11px}
+#appShell .student-mentor-page .answer-evidence article p{margin:4px 0;color:#5b7089;font-size:12px;line-height:1.6}
+#appShell .student-mentor-page .coach-followup{display:block;margin-top:10px;padding:9px 11px;border-left:3px solid #74a5df;border-radius:0 7px 7px 0;background:#f1f6fc;color:#315f99;font-size:11px;line-height:1.55}
+#appShell .student-mentor-page .message-attachment{display:inline-flex;max-width:100%;margin-top:10px;padding:8px 10px;border:1px solid #d5e2f1;border-radius:7px;background:#f7faff;color:#315f99;font-size:11px;overflow-wrap:anywhere}
+#appShell .student-mentor-page .student-attempt-gate-label{background:#eef3fa;color:#3f5f84;font-size:10px}
+#appShell .student-mentor-page .chat-form{position:sticky;bottom:0;z-index:3;flex:none;margin:0;padding:12px 15px 13px;border:0;border-top:1px solid #e2eaf3;border-radius:0;background:#fffffffa;box-shadow:0 -5px 18px #1d3b6108}
+#appShell .student-mentor-page .chat-form textarea{display:block;width:100%;min-height:78px;max-height:180px;padding:12px 13px;border:1px solid #d4e0ed;border-radius:10px;background:#fff;color:#253f5f;font-size:14px;line-height:1.6;resize:none}
+#appShell .student-mentor-page .chat-form textarea::placeholder{color:#8798ad}
+#appShell .student-mentor-page .chat-form textarea:focus{border-color:#6d9dd6;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .student-mentor-page .composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+#appShell .student-mentor-page .composer-tools{display:flex;align-items:center;gap:9px}
+#appShell .student-mentor-page .attach-control{display:grid;place-items:center;width:42px;height:42px;border:1px solid #d7e2ee;border-radius:9px;background:#fff;color:#42658d}
+#appShell .student-mentor-page .attach-control:hover{background:#f2f7fd}
+#appShell .student-mentor-page .attach-control svg{width:19px;height:19px}
+#appShell .student-mentor-page .composer-note,#appShell .student-mentor-page .char-count{color:#7488a0;font-size:10px}
+#appShell .student-mentor-page .send-button{display:grid;place-items:center;width:44px;height:42px;border:1px solid #155eef;border-radius:9px;background:#155eef;color:#fff}
+#appShell .student-mentor-page .send-button:hover{background:#104dcc}
+#appShell .student-mentor-page .send-button:disabled{opacity:.5;cursor:wait}
+#appShell .student-mentor-page .attached-file-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+#appShell .student-mentor-page .pending-file{padding:6px 9px;border:1px solid #d5e2f1;border-radius:18px;background:#f4f8fd;color:#436386;font-size:11px}
+#appShell .student-mentor-page .pending-file button{color:#49698d}
+#appShell .student-mentor-page .student-thinking-first-hint{margin:0 0 9px;padding:10px 12px;border:1px solid #dce8f6;border-left:3px solid #74a5df;border-radius:8px;background:#f4f8fd;color:#536c89;font-size:11px;line-height:1.55}
+#appShell .student-mentor-page .topic-setup-inline{display:grid;flex:none;grid-template-columns:minmax(180px,.7fr) minmax(240px,1.3fr) auto;gap:10px;padding:14px;border:1px solid #dce6f2;border-radius:10px;background:#fff}
+#appShell .student-mentor-page .topic-setup-inline>strong{grid-column:1/-1;color:#183967;font-size:14px}
+#appShell .student-mentor-page .topic-setup-inline label{gap:6px;color:#425b79;font-size:12px}
+#appShell .student-mentor-page .topic-setup-inline select,#appShell .student-mentor-page .topic-setup-inline input{height:42px;border-color:#d5e0ed;border-radius:8px;color:#294766;font-size:13px}
+#appShell .student-mentor-page .topic-setup-inline button{min-height:42px}
+@media(max-width:900px){#appShell .process-page .diagnostic-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#appShell .process-page .diagnostic-team-grid{grid-template-columns:1fr}#appShell .student-mentor-page{width:calc(100% - 32px)}}
+@media(max-width:620px){
+  #appShell .process-page .unified-analytics-filter{grid-template-columns:1fr 1fr;gap:8px;padding:11px}
+  #appShell .process-page .unified-analytics-filter .filter-result-count{grid-column:1/-1}
+  #appShell .process-page .diagnostic-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #appShell .process-page .diagnostic-metrics>article{min-height:86px;padding:12px 10px 12px 14px}
+  #appShell .process-page .diagnostic-metrics article strong{font-size:27px}
+  #appShell .process-page .diagnostic-priority-list.review-queue-list{grid-template-columns:1fr}
+  #appShell .process-page .analytics-tabs .student-admin-tab{min-height:43px;padding:0 12px;font-size:11px}
+  #appShell .student-mentor-page{width:calc(100% - 20px);height:calc(100dvh - 54px);min-height:480px;max-height:calc(100dvh - 54px);gap:7px;padding:8px 0}
+  #appShell .student-mentor-heading{min-height:60px;padding:9px 10px}
+  #appShell .mentor-brand-lockup{gap:8px}
+  #appShell .mentor-brand-lockup>img{width:38px;height:38px}
+  #appShell .mentor-brand-lockup span{font-size:11px}
+  #appShell .mentor-brand-lockup strong,#appShell .mentor-brand-lockup small{max-width:55vw}
+  #appShell .mentor-brand-lockup strong{font-size:11px}
+  #appShell .mentor-brand-lockup small{font-size:9px}
+  #appShell .mentor-session-status{gap:4px}
+  #appShell .mentor-autosave{font-size:9px}
+  #appShell .mentor-current-member{font-size:8px}
+  #appShell .student-mentor-page .student-mentor-purpose{grid-template-columns:1fr;gap:3px;padding:8px 10px}
+  #appShell .student-mentor-page .student-mentor-purpose strong{grid-row:auto}
+  #appShell .student-mentor-page .student-mentor-purpose span{font-size:10px}
+  #appShell .student-mentor-page .student-stage-card{padding:7px 8px}
+  #appShell .student-mentor-page .student-stage-card .stage-node small{font-size:7px}
+  #appShell .student-mentor-page .chat-welcome-line{min-height:49px;padding:6px 9px}
+  #appShell .chat-mentor-avatar{width:32px;height:32px}
+  #appShell .student-mentor-page .chat-context-copy small{font-size:9px}
+  #appShell .student-mentor-page .conversation{gap:13px;padding:13px 9px}
+  #appShell .student-mentor-page .conversation .message{width:97%;gap:6px}
+  #appShell .student-mentor-page .message-bubble{padding:11px 12px}
+  #appShell .student-mentor-page .message-bubble>p,#appShell .student-mentor-page .mentor-answer-content{font-size:13px;line-height:1.75}
+  #appShell .student-mentor-page .assistant-avatar,#appShell .student-mentor-page .student-message-avatar{width:28px;height:28px}
+  #appShell .student-mentor-page .chat-form{padding:8px 9px calc(8px + env(safe-area-inset-bottom))}
+  #appShell .student-mentor-page .chat-form textarea{min-height:64px;padding:10px;font-size:13px}
+  #appShell .student-mentor-page .composer-note{max-width:160px;font-size:9px}
+}
+
+/* One review card per team; keep distinct checks inside the shared card. */
+#appShell .process-page .diagnostic-priority-list.review-queue-list{grid-template-columns:1fr;gap:10px}
+#appShell .process-page .diagnostic-priority-list.review-queue-list>.review-team-card{display:grid;gap:0;padding:0;overflow:hidden;border:1px solid #dce5ef!important;border-radius:11px;background:#fff!important;box-shadow:none!important}
+#appShell .process-page .review-team-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #e8edf3;background:#fff}
+#appShell .process-page .review-team-card-heading>div{display:grid;gap:4px;min-width:0}
+#appShell .process-page .review-team-card-heading>div>span{color:#75879c;font-size:10px}
+#appShell .process-page .review-team-card-heading h3{margin:0;color:#183967;font-size:16px;font-weight:750}
+#appShell .process-page .review-team-issue-count{flex:none;padding:5px 8px;border:1px solid #e1e7ef;border-radius:16px;background:#f7f9fc;color:#647790;font-size:10px}
+#appShell .process-page .review-team-issues{display:grid}
+#appShell .process-page .review-team-issue{display:grid;gap:7px;padding:13px 16px;border-bottom:1px solid #edf1f5;background:#fff}
+#appShell .process-page .review-team-issue:last-child{border-bottom:0}
+#appShell .process-page .review-team-issue>header{display:flex;align-items:center;gap:9px;min-width:0}
+#appShell .process-page .review-team-issue>header h4{margin:0;color:#253e5b;font-size:13px;font-weight:700;line-height:1.45}
+#appShell .process-page .review-team-issue>p{margin:0;color:#5d7189;font-size:12px;line-height:1.65}
+#appShell .process-page .review-team-issue .review-status-badge{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:23px;padding:3px 8px;border:1px solid #e0e7ef;border-radius:16px;background:#f7f9fb;color:#64758a;font-size:10px;font-weight:700;white-space:nowrap}
+#appShell .process-page .review-team-issue .review-status-badge>i{width:7px;height:7px;border-radius:50%;background:#98a6b6}
+#appShell .process-page .review-team-issue .review-status-badge.is-priority{border-color:#f0c6ca;background:#fff5f5;color:#a3313d}
+#appShell .process-page .review-team-issue .review-status-badge.is-priority>i{background:#d44450}
+#appShell .process-page .review-team-issue .review-status-badge.safety{border-color:#f0d3bd;background:#fff6ef;color:#a94e20}
+#appShell .process-page .review-team-issue .review-status-badge.safety>i{background:#e3873e}
+#appShell .process-page .review-team-issue .review-status-badge.ethics{border-color:#ecc9cf;background:#fff4f5;color:#9b3d4d}
+#appShell .process-page .review-team-issue .review-status-badge.ethics>i{background:#c45768}
+#appShell .process-page .review-team-issue .review-status-badge.intervention{border-color:#f0dfae;background:#fff9e9;color:#866015}
+#appShell .process-page .review-team-issue .review-status-badge.intervention>i{background:#e0b52f}
+#appShell .process-page .review-team-issue .review-status-badge.guidance{border-color:#d4e2f2;background:#f1f6fc;color:#315f99}
+#appShell .process-page .review-team-issue .review-status-badge.guidance>i{background:#4e83c6}
+#appShell .process-page .review-team-card>.review-open-record{justify-self:start;margin:12px 16px 14px}
+
+/* The team card only manages roster and entrance code now. */
+#appShell .team-room-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@media(max-width:520px){#appShell .team-room-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+/* Shared teacher action-button scale */
+body:not(.student-mode) #appShell .view-root :is(.primary-button,.small-outline,.outline-button,.detail-button,.filter-button,.room-code-copy,.team-topic-sort,.review-open-record,.team-room-secondary,.team-room-delete,.copy-growth-record,.save-growth-record,.save-growth-draft,.generate-growth,.student-growth-card-actions button,.process-team-actions button,.team-room-card-actions button,.roster-table-actions button,.team-create-form>.primary-button,.course-tab-panel button,.course-create-card button,.course-settings-form button,.process-heading-actions button,.run-research-diagnostics,.scope-project-tab,.scope-class-tab,.project-selector-tab,.class-selector-tab,.student-admin-tab,.analytics-tabs button,.student-team-detail button,.teacher-detail-card button,.material-row button,.material-upload-inline button,.class-detail-strip button,.growth-reanalysis-action button,.growth-record-actions button){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:8px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:14px;line-height:1.25;font-weight:650;text-align:center;white-space:normal;vertical-align:middle}
+body:not(.student-mode) #appShell .view-root :is(.icon-quiet,.roster-actions .icon-quiet,.material-row .icon-quiet){width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border-radius:8px;font-size:13px}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions,.roster-table-actions,.student-growth-card-actions,.process-heading-actions){align-items:center}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions,.student-growth-card-actions) button{width:100%;min-width:0;height:44px;min-height:44px;padding:0 10px;font-size:14px}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions){grid-auto-rows:44px}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions) .primary-button{background:#155eef;color:#fff}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions) .small-outline{border:1px solid #cbdcf2;background:#fff;color:#315f99}
+body:not(.student-mode) #appShell .view-root :is(.student-admin-tab,.scope-project-tab,.scope-class-tab,.project-selector-tab,.class-selector-tab){white-space:nowrap}
+body:not(.student-mode) #appShell .view-root .roster-card .roster-sort-button{min-height:44px;font-size:14px}
+body:not(.student-mode) #appShell .view-root :is(.dashboard-filter-bar select,.unified-analytics-filter select,.team-room-sort select){height:44px;min-height:44px;font-size:14px}
+body:not(.student-mode) #appShell .view-root .team-room-card .room-code-copy{min-height:44px}
+
+/* Keep formation data concise; research stage remains on the process page. */
+#appShell .team-room-facts{grid-template-columns:minmax(0,1fr)!important}
+#appShell .team-room-card-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+#appShell .team-room-card .member-manage-form button{min-height:44px}
+@media(max-width:760px){#appShell .team-room-card-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:520px){#appShell .team-room-card-actions{grid-template-columns:1fr!important}}
+
+/* Confirmation queue: white cards; the state badge carries the meaning. */
+#appShell .process-page .diagnostic-priority-list.review-queue-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row{display:flex;min-width:0;flex-direction:column;gap:9px;padding:15px;border:1px solid #dce5ef!important;border-radius:11px;background:#fff!important;color:#304965;box-shadow:none!important}
+#appShell .process-page .diagnostic-priority-list.review-queue-list .priority-row:before{display:none}
+#appShell .process-page .review-card-heading{display:flex;align-items:center;gap:9px;min-width:0}
+#appShell .process-page .review-status-badge{position:relative;display:inline-flex;flex:none;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border:1px solid #e0e7ef;border-radius:20px;background:#f6f8fa;color:#5d7087;font-size:11px;font-weight:700;white-space:nowrap}
+#appShell .process-page .review-status-badge:before{width:7px;height:7px;border-radius:50%;background:#91a2b7;content:''}
+#appShell .process-page .review-status-badge.is-priority{border-color:#f0c6ca;background:#fff5f5;color:#a3313d}
+#appShell .process-page .review-status-badge.is-priority:before{background:#d44450}
+#appShell .process-page .review-status-badge.is-intervention{border-color:#f0dfae;background:#fff9e9;color:#866015}
+#appShell .process-page .review-status-badge.is-intervention:before{background:#e0b52f}
+#appShell .process-page .review-status-badge.is-guidance{border-color:#d4e2f2;background:#f1f6fc;color:#315f99}
+#appShell .process-page .review-status-badge.is-guidance:before{background:#4e83c6}
+#appShell .process-page .review-status-badge.is-safety{border-color:#f0d3bd;background:#fff6ef;color:#a94e20}
+#appShell .process-page .review-status-badge.is-safety:before{background:#e3873e}
+#appShell .process-page .review-status-badge.is-ethics{border-color:#ecc9cf;background:#fff4f5;color:#9b3d4d}
+#appShell .process-page .review-status-badge.is-ethics:before{background:#c45768}
+#appShell .process-page .review-team-link{flex:1;min-width:0;min-height:38px!important;justify-content:flex-start!important;padding:0!important;border:0!important;background:transparent!important;color:#294768!important;font-size:13px!important;font-weight:700!important;text-align:left!important;overflow-wrap:anywhere}
+#appShell .process-page .review-card-title{margin:0;color:#183967;font-size:16px;font-weight:750;line-height:1.45}
+#appShell .process-page .review-card-reason{margin:0;color:#526984;font-size:14px;line-height:1.65}
+#appShell .process-page .review-open-record{width:max-content;min-width:150px;min-height:44px!important;margin-top:auto;padding:0 14px!important;border:1px solid #cbdcf2!important;background:#fff!important;color:#315f99!important;font-size:14px!important}
+#appShell .process-page .review-evidence{margin-top:2px;padding-top:9px;border-top:1px solid #e8edf3}
+#appShell .process-page .review-evidence>summary{min-height:34px;display:flex;align-items:center;color:#496587;font-size:12px}
+#appShell .process-page .review-queue-list .diagnostic-evidence-links{gap:7px}
+#appShell .process-page .review-queue-list .diagnostic-evidence-message,#appShell .process-page .review-queue-list .diagnostic-evidence-file{padding:10px 11px;border:1px solid #e2e9f1;border-radius:8px;background:#fafbfd}
+#appShell .process-page .review-queue-list .diagnostic-evidence-message strong,#appShell .process-page .review-queue-list .diagnostic-evidence-file strong{color:#314b6b;font-size:12px;line-height:1.55}
+
+/* One 44px action rhythm across every teacher workspace. */
+body:not(.student-mode) #appShell .view-root :is(.primary-button,.small-outline,.outline-button,.detail-button,.filter-button,.room-code-copy,.team-topic-sort,.review-open-record,.team-room-secondary,.team-room-delete,.copy-growth-record,.save-growth-record,.save-growth-draft,.generate-growth,.run-research-diagnostics,.scope-project-tab,.scope-class-tab,.project-selector-tab,.class-selector-tab,.student-admin-tab,.roster-table-actions button,.team-create-form button,.course-tab-panel button,.course-create-card button,.course-settings-form button,.process-team-actions button,.team-room-card-actions button,.student-growth-card-actions button){height:44px;min-height:44px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:14px}
+body:not(.student-mode) #appShell .view-root :is(.small-outline,.outline-button,.detail-button,.filter-button,.room-code-copy,.team-topic-sort,.team-room-secondary,.team-room-delete,.copy-growth-record,.save-growth-record,.save-growth-draft,.generate-growth,.review-open-record){padding-right:14px;padding-left:14px}
+body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions,.student-growth-card-actions) button{width:100%;height:44px;min-height:44px}
+body:not(.student-mode) #appShell .view-root .icon-quiet{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;font-size:13px}
+body:not(.student-mode) #appShell .view-root .tree-project-button,body:not(.student-mode) #appShell .view-root .tree-class-button,body:not(.student-mode) #appShell .view-root .tree-team-button,body:not(.student-mode) #appShell .view-root .dashboard-team-card,body:not(.student-mode) #appShell .view-root .recent-question{height:auto;min-height:0}
+body:not(.student-mode) #appShell .view-root button:not(.dashboard-team-card):not(.recent-question):not(.tree-project-button):not(.tree-class-button):not(.tree-team-button):not(.activity-trend-day button):not(.stage-legend button):not(.stage-node){box-sizing:border-box;min-height:44px;padding-right:14px;padding-left:14px;border-radius:8px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:14px;line-height:1.25}
+body:not(.student-mode) #appShell .view-root button.icon-quiet{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;font-size:13px}
+body:not(.student-mode) #appShell .team-conversation-overlay button:not(.transcript-stage-button){box-sizing:border-box;min-height:44px;padding:0 14px;border-radius:8px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:14px;line-height:1.25}
+body:not(.student-mode) #appShell .team-conversation-overlay .transcript-stage-button{min-height:50px;font-size:12px}
+body:not(.student-mode) #appShell .team-conversation-overlay #closeTeamConversation{min-width:82px}
+@media(max-width:760px){body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions) button{height:44px;min-height:44px}}
+@media(max-width:520px){body:not(.student-mode) #appShell .view-root :is(.team-room-card-actions,.process-team-actions) button{height:44px;min-height:44px}}
+
+/* Dashboard research-stage chronology */
+#appShell .dashboard-stage-chronology{display:grid;gap:17px;margin:16px 0 20px;padding:20px 22px;border:1px solid #dce6f2;border-radius:14px;background:#fff;box-shadow:0 3px 12px #1d3b6107}
+#appShell .dashboard-stage-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#appShell .dashboard-stage-heading h2{margin:0;color:#102a66;font-size:21px;font-weight:750;letter-spacing:-.035em}
+#appShell .dashboard-stage-heading p{margin:5px 0 0;color:#71839a;font-size:12px;line-height:1.5}
+#appShell .dashboard-stage-total{flex:none;padding:7px 10px;border:1px solid #dce7f5;border-radius:18px;background:#f5f8fc;color:#315f99;font-size:11px;font-weight:700}
+#appShell .dashboard-stage-timeline{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;isolation:isolate}
+#appShell .dashboard-stage-timeline:before{position:absolute;z-index:-1;top:20px;right:8%;left:8%;height:2px;background:#dce6f2;content:''}
+#appShell .dashboard-stage-step{display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;min-height:115px;padding:0 7px 11px;border:0;border-radius:9px;background:transparent;color:#516a86;text-align:center;cursor:pointer;transition:background .16s ease,color .16s ease}
+#appShell .dashboard-stage-step:hover{background:#f6f9fd;color:#155eef}
+#appShell .dashboard-stage-step-index{display:grid;place-items:center;width:40px;height:40px;border:2px solid #d5e2f0;border-radius:50%;background:#fff;color:#4d6d91;font-size:14px;font-weight:750;transition:border-color .16s ease,background .16s ease,color .16s ease}
+#appShell .dashboard-stage-step.selected .dashboard-stage-step-index{border-color:#155eef;background:#155eef;color:#fff;box-shadow:0 0 0 4px #eaf3ff}
+#appShell .dashboard-stage-step.unassigned .dashboard-stage-step-index{border-style:dashed;color:#8292a5}
+#appShell .dashboard-stage-step-name{min-height:34px;display:flex;align-items:center;justify-content:center;color:#4c6481;font-size:12px;font-weight:650;line-height:1.35}
+#appShell .dashboard-stage-step.selected .dashboard-stage-step-name{color:#155eef}
+#appShell .dashboard-stage-step-count{display:flex;align-items:baseline;gap:4px;color:#102a66;font-size:22px;font-weight:800;line-height:1}
+#appShell .dashboard-stage-step-count small{color:#7a8da5;font-size:10px;font-weight:600}
+#appShell .dashboard-stage-selection{display:grid;gap:12px;padding:15px;border:1px solid #dce6f2;border-radius:11px;background:#f8fafd;animation:stagePanelIn .18s ease-out}
+#appShell .dashboard-stage-selection-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#appShell .dashboard-stage-selection-heading h3{margin:0;color:#183967;font-size:16px;font-weight:750}
+#appShell .dashboard-stage-selection-heading p{margin:4px 0 0;color:#71839a;font-size:11px;line-height:1.45}
+#appShell .dashboard-stage-clear{min-height:36px!important;padding:0 10px!important;border:1px solid #d4dfec!important;border-radius:7px!important;background:#fff!important;color:#4b6788!important;font-size:11px!important}
+#appShell .dashboard-stage-team-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#appShell .dashboard-stage-team-button{display:grid!important;grid-template-columns:minmax(0,1fr) auto;justify-items:start;align-content:center;gap:4px 9px;width:100%;min-width:0;min-height:64px!important;padding:10px 12px!important;border:1px solid #dbe5f0!important;border-radius:9px!important;background:#fff!important;color:#294768!important;text-align:left!important}
+#appShell .dashboard-stage-team-button:hover,#appShell .dashboard-stage-team-button.selected{border-color:#98b8e0!important;background:#f2f7fd!important}
+#appShell .dashboard-stage-team-button>span{overflow:hidden;width:100%;color:#183967;font-size:13px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+#appShell .dashboard-stage-team-button>small{overflow:hidden;width:100%;color:#71849b;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+#appShell .dashboard-stage-team-button>i{grid-column:2;grid-row:1/3;align-self:center;color:#5180b4;font-size:10px;font-style:normal;font-weight:650}
+#appShell .dashboard-stage-empty{grid-column:1/-1;margin:0;padding:14px;border:1px dashed #d6e1ed;border-radius:8px;background:#fff;color:#7a8da4;font-size:12px;text-align:center}
+#appShell .dashboard-stage-team-detail{display:grid;gap:11px;padding:15px;border:1px solid #cfdced;border-radius:10px;background:#fff;box-shadow:0 2px 8px #1d3b6106}
+#appShell .dashboard-stage-detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#appShell .dashboard-stage-detail-top>div>span{color:#7387a0;font-size:10px}
+#appShell .dashboard-stage-detail-top h4{margin:4px 0;color:#102a66;font-size:19px;font-weight:800;letter-spacing:-.03em}
+#appShell .dashboard-stage-detail-top p{margin:0;color:#375576;font-size:14px;font-weight:650;line-height:1.5}
+#appShell .dashboard-stage-close{flex:none;min-width:64px;min-height:36px!important;padding:0 10px!important;border:1px solid #d5e1ef!important;border-radius:7px!important;background:#fff!important;color:#58718e!important;font-size:11px!important}
+#appShell .dashboard-stage-detail-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#appShell .dashboard-stage-detail-facts>span{display:grid;gap:4px;min-width:0;padding:10px 11px;border:1px solid #e5ebf2;border-radius:8px;background:#fbfcfe;color:#74869c;font-size:10px}
+#appShell .dashboard-stage-detail-facts strong{overflow:hidden;color:#294a70;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+#appShell .dashboard-stage-detail-reason{margin:0;padding:10px 12px;border-left:3px solid #83a9d8;border-radius:0 7px 7px 0;background:#f2f7fd;color:#526d8b;font-size:12px;line-height:1.6}
+#appShell .dashboard-stage-team-detail>.primary-button{justify-self:end;min-width:150px;min-height:40px!important;font-size:12px!important}
+@keyframes stagePanelIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:800px){#appShell .dashboard-stage-team-list{grid-template-columns:repeat(2,minmax(0,1fr))}#appShell .dashboard-stage-timeline{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}#appShell .dashboard-stage-timeline:before{display:none}}
+@media(max-width:520px){#appShell .dashboard-stage-chronology{gap:13px;padding:14px 12px}#appShell .dashboard-stage-heading h2{font-size:18px}#appShell .dashboard-stage-heading p{font-size:10px}#appShell .dashboard-stage-timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#appShell .dashboard-stage-timeline:before{display:none}#appShell .dashboard-stage-step{min-height:96px;padding:5px 4px}#appShell .dashboard-stage-step-index{width:34px;height:34px;font-size:12px}#appShell .dashboard-stage-step-name{min-height:30px;font-size:10px}#appShell .dashboard-stage-step-count{font-size:19px}#appShell .dashboard-stage-team-list{grid-template-columns:1fr}#appShell .dashboard-stage-detail-facts{grid-template-columns:repeat(2,minmax(0,1fr))}#appShell .dashboard-stage-selection-heading{align-items:flex-start}}
+
+/* AI mentor evaluation by research stage */
+#appShell .process-page .stage-mentor-evaluation{display:grid;gap:0;margin-top:14px;overflow:hidden;border:1px solid #dce5ef;border-radius:12px;background:#fff}
+#appShell .process-page .stage-mentor-evaluation>header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border-bottom:1px solid #e5ebf2;background:#fff}
+#appShell .process-page .stage-mentor-evaluation>header h3{margin:0;color:#102a66;font-size:18px;font-weight:750}
+#appShell .process-page .stage-mentor-evaluation>header p{margin:5px 0 0;color:#6f8198;font-size:12px;line-height:1.5}
+#appShell .process-page .stage-mentor-evaluation>header>span{flex:none;padding:6px 10px;border:1px solid #d8e4f2;border-radius:18px;background:#f5f8fc;color:#526d8b;font-size:10px;font-weight:700}
+#appShell .process-page .stage-mentor-table{display:grid}
+#appShell .process-page .stage-mentor-row{display:grid;grid-template-columns:minmax(155px,.32fr) minmax(0,1fr);gap:0;border-bottom:1px solid #e8edf3;background:#fff}
+#appShell .process-page .stage-mentor-row:last-child{border-bottom:0}
+#appShell .process-page .stage-mentor-row>h4{display:flex;align-items:flex-start;margin:0;padding:17px 16px;border-right:1px solid #e6ecf3;background:#fafbfd;color:#294b73;font-size:14px;font-weight:750;line-height:1.5}
+#appShell .process-page .stage-mentor-assessment{display:grid;align-content:start;gap:8px;min-width:0;padding:14px 17px}
+#appShell .process-page .stage-mentor-status{width:max-content;padding:4px 8px;border:1px solid #d8e4f2;border-radius:15px;background:#f4f8fc;color:#4c6e96;font-size:10px;font-weight:700}
+#appShell .process-page .stage-mentor-summary{margin:0;color:#465f7c;font-size:12px;line-height:1.6}
+#appShell .process-page .stage-mentor-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#appShell .process-page .stage-mentor-columns section{min-width:0;padding:10px 12px;border:1px solid #e3eaf2;border-radius:8px;background:#fff}
+#appShell .process-page .stage-mentor-columns section>strong{display:block;margin-bottom:5px;color:#315f99;font-size:12px;font-weight:750}
+#appShell .process-page .stage-mentor-columns section:nth-child(2)>strong{color:#61748b}
+#appShell .process-page .stage-mentor-columns ul{display:grid;gap:5px;margin:0;padding-left:17px;color:#465e79;font-size:12px;line-height:1.55}
+#appShell .process-page .stage-mentor-columns li::marker{color:#78a1d2}
+#appShell .process-page .stage-mentor-insufficient{margin:0;color:#8291a3;font-size:12px;line-height:1.6}
+#appShell .process-page .stage-mentor-row.is-insufficient .stage-mentor-status{border-color:#e2e8ef;background:#f7f9fb;color:#77869a}
+#appShell .process-page .diagnostic-team-card .process-team-actions{display:flex;flex-wrap:wrap}
+#appShell .process-page .diagnostic-team-card .process-team-actions button{flex:1 1 150px}
+#appShell .process-page .diagnostic-team-card .process-team-actions [data-team-diagnose]{background:#155eef;color:#fff}
+#appShell .process-page .diagnostic-team-card .process-team-actions [data-team-diagnose]:disabled{opacity:.65;cursor:wait}
+@media(max-width:700px){#appShell .process-page .stage-mentor-row{grid-template-columns:1fr}#appShell .process-page .stage-mentor-row>h4{padding:11px 14px;border-right:0;border-bottom:1px solid #e6ecf3;background:#fafbfd}#appShell .process-page .stage-mentor-assessment{padding:12px 14px}}
+@media(max-width:500px){#appShell .process-page .stage-mentor-evaluation>header{align-items:flex-start;flex-direction:column;padding:13px}#appShell .process-page .stage-mentor-columns{grid-template-columns:1fr}#appShell .process-page .diagnostic-team-card .process-team-actions button{flex-basis:100%}}
+
+/* Growth detail opens as a focused dialog; omit the selected list card behind it. */
+#appShell .growth-detail-modal{position:fixed;inset:0;z-index:220;display:grid;place-items:center;padding:24px}
+#appShell .growth-detail-backdrop{position:absolute;inset:0;width:100%;height:100%;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#102a6675!important;backdrop-filter:blur(4px);cursor:default}
+#appShell .growth-detail-modal .growth-student-detail{position:relative;z-index:1;display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;width:min(1100px,100%);height:min(88dvh,980px);min-height:0;max-height:calc(100dvh - 48px);margin:0;padding:0;overflow:hidden;border:1px solid #d8e3f0;border-radius:15px;background:#fff;box-shadow:0 22px 70px #102a6638;animation:growthDialogIn .2s ease-out}
+#appShell .growth-detail-modal .growth-student-detail>header{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0;padding:19px 22px;border-bottom:1px solid #e5ebf2;background:#fff}
+#appShell .growth-detail-modal .growth-student-detail>header h3{margin:4px 0;color:#102a66;font-size:22px;font-weight:800;letter-spacing:-.04em}
+#appShell .growth-detail-modal .growth-student-detail>header p{margin:0;color:#6b7f98;font-size:12px;line-height:1.55}
+#appShell .growth-detail-modal .growth-detail-context{color:#7587a0;font-size:11px}
+#appShell .growth-detail-header-actions{display:flex;align-items:center;gap:10px;flex:none}
+#appShell .growth-detail-header-actions .growth-review-badge{white-space:nowrap}
+#appShell .growth-detail-close{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:40px!important;padding:0!important;border:1px solid #d8e2ee!important;border-radius:9px!important;background:#fff!important;color:#526984!important;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:25px!important;font-weight:400!important;line-height:1}
+#appShell .growth-detail-close:hover{border-color:#9eb8d8!important;background:#f2f7fd!important;color:#155eef!important}
+#appShell .growth-student-detail-content{display:block;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:17px 22px 22px;overscroll-behavior:contain;scrollbar-gutter:stable}
+#appShell .growth-student-detail-content .growth-analysis-structured{display:grid;gap:13px}
+#appShell .growth-detail-modal .growth-reanalysis-action{display:flex;justify-content:flex-end}
+#appShell .growth-detail-empty{display:grid;justify-items:start;gap:12px;padding:20px;border:1px solid #dce7f5;border-radius:10px;background:#f7faff}
+#appShell .growth-detail-empty p{margin:0;color:#526a86;font-size:13px;line-height:1.6}
+@keyframes growthDialogIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+#appShell .dashboard-stage-detail-facts>.dashboard-stage-member-fact{gap:5px}
+#appShell .dashboard-stage-member-fact>small{color:#526b88;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+#appShell .dashboard-stage-member-fact>em{color:#74869c;font-size:10px;font-style:normal}
+@media(max-width:700px){#appShell .growth-detail-modal{align-items:end;padding:8px}#appShell .growth-detail-modal .growth-student-detail{width:100%;height:94dvh;max-height:94dvh;border-radius:14px}#appShell .growth-detail-modal .growth-student-detail>header{padding:14px}#appShell .growth-detail-modal .growth-student-detail>header h3{font-size:19px}#appShell .growth-detail-header-actions{gap:7px}#appShell .growth-detail-close{width:38px;height:38px;min-height:38px!important}#appShell .growth-student-detail-content{padding:12px 13px 18px}}
+@media(prefers-reduced-motion:reduce){#appShell .growth-detail-modal .growth-student-detail{animation:none}}
+
+/* Full-screen stage mentor diagnosis dialog */
+#appShell .stage-mentor-modal{position:fixed;inset:0;z-index:240;display:grid;place-items:center;padding:22px}
+#appShell .stage-mentor-backdrop{position:absolute;inset:0;width:100%;height:100%;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#102a6678!important;backdrop-filter:blur(5px);cursor:default}
+#appShell .stage-mentor-dialog{position:relative;z-index:1;display:grid;width:min(1120px,100%);max-height:min(90dvh,980px);grid-template-rows:auto minmax(0,1fr);overflow:hidden;border:1px solid #d8e3f0;border-radius:16px;background:#f7f9fc;box-shadow:0 24px 78px #102a6640;animation:stageDiagnosisIn .2s ease-out}
+#appShell .stage-mentor-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid #e2eaf3;background:#fff}
+#appShell .stage-mentor-dialog>header>div>span{color:#71839a;font-size:11px}
+#appShell .stage-mentor-dialog>header h2{margin:5px 0;color:#102a66;font-size:23px;font-weight:800;letter-spacing:-.04em}
+#appShell .stage-mentor-dialog>header p{margin:0;color:#667d97;font-size:13px;line-height:1.5}
+#appShell .stage-mentor-close{display:grid;place-items:center;flex:none;width:42px;height:42px;min-height:42px!important;padding:0!important;border:1px solid #d8e2ee!important;border-radius:9px!important;background:#fff!important;color:#526984!important;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:26px!important;font-weight:400!important;line-height:1}
+#appShell .stage-mentor-close:hover{border-color:#9eb8d8!important;background:#f2f7fd!important;color:#155eef!important}
+#appShell .stage-mentor-dialog-content{min-height:0;overflow:auto;padding:18px 22px 22px;overscroll-behavior:contain}
+#appShell .stage-mentor-dialog-content .stage-mentor-evaluation{max-width:100%;margin:0}
+#appShell .stage-mentor-dialog-content .stage-mentor-evaluation>header{padding:14px 17px}
+#appShell .stage-mentor-dialog-content .stage-mentor-row{grid-template-columns:minmax(185px,.28fr) minmax(0,1fr)}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections section{min-width:0;padding:11px 13px;border:1px solid #e1e8f0;border-radius:9px;background:#fff}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections .stage-mentor-strength{border-left:3px solid #83a6d1}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections .stage-mentor-weakness{border-left:3px solid #d4ad8d}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections section>strong{display:block;margin:0 0 6px;color:#315f99;font-size:13px;font-weight:750}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections .stage-mentor-weakness>strong{color:#8b5d35}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections ul{gap:6px;font-size:13px;line-height:1.65}
+#appShell .stage-mentor-dialog-content .stage-mentor-sections .stage-mentor-weakness li::marker{color:#c58d60}
+#appShell .stage-mentor-dialog-content .stage-mentor-loading{display:grid;justify-items:center;gap:10px;padding:60px 20px;border:1px solid #dce5ef;border-radius:12px;background:#fff;text-align:center}
+#appShell .stage-mentor-loading>i{width:32px;height:32px;border:3px solid #dce8f6;border-top-color:#155eef;border-radius:50%;animation:stageDiagnosisSpin .8s linear infinite}
+#appShell .stage-mentor-loading>strong{color:#183967;font-size:15px}
+#appShell .stage-mentor-loading>span{color:#70839a;font-size:12px}
+#appShell .stage-mentor-error{margin-bottom:12px;padding:11px 14px;border:1px solid #efc9c9;border-radius:9px;background:#fff5f5;color:#984149;font-size:13px}
+@keyframes stageDiagnosisIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes stageDiagnosisSpin{to{transform:rotate(360deg)}}
+@media(max-width:700px){#appShell .stage-mentor-modal{align-items:end;padding:8px}#appShell .stage-mentor-dialog{width:100%;max-height:94dvh;border-radius:14px}#appShell .stage-mentor-dialog>header{padding:14px}#appShell .stage-mentor-dialog>header h2{font-size:19px}#appShell .stage-mentor-close{width:38px;height:38px;min-height:38px!important}#appShell .stage-mentor-dialog-content{padding:12px}#appShell .stage-mentor-dialog-content .stage-mentor-row{grid-template-columns:1fr}#appShell .stage-mentor-dialog-content .stage-mentor-row>h4{padding:11px 13px;border-right:0;border-bottom:1px solid #e6ecf3}}
+@media(prefers-reduced-motion:reduce){#appShell .stage-mentor-dialog,#appShell .stage-mentor-loading>i{animation:none}}
+
+/* Dashboard member links, transcript action, and connection status */
+#appShell .dashboard-stage-member-list{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;overflow:hidden}
+#appShell .dashboard-stage-member-link{display:inline-flex!important;align-items:center;justify-content:center;min-width:0;min-height:25px!important;padding:2px 5px!important;border:0!important;border-radius:5px!important;background:transparent!important;color:#345b87!important;font-size:10px!important;font-weight:650!important;line-height:1.2!important;white-space:nowrap}
+body:not(.student-mode) #appShell .view-root button.dashboard-stage-member-link{position:relative;z-index:2;width:auto!important;height:25px!important;min-width:0!important;min-height:25px!important;margin:0!important;padding:2px 5px!important;font-size:10px!important;line-height:1.2!important}
+#appShell .dashboard-stage-member-link:hover{background:#eaf3ff!important;color:#155eef!important;text-decoration:underline}
+#appShell .dashboard-stage-member-fact{min-width:0}
+#appShell .dashboard-stage-member-fact>em{white-space:nowrap;font-size:9px}
+#appShell .dashboard-stage-no-members{color:#78899e;font-size:10px}
+#appShell .connection-card .connection-light,#appShell .connection-card .connection-light.online{background:#24a06b!important;box-shadow:0 0 0 3px #e7f6ee!important}
+@media(max-width:560px){#appShell .dashboard-stage-member-list{flex-wrap:wrap;overflow:visible}#appShell .dashboard-stage-member-fact>em{white-space:normal}}
+
+/* Make the existing logout control visible on teacher workspace pages. */
+body:not(.student-mode) #appShell .topbar .top-profile{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-width:92px;min-height:36px;padding:0 11px;border:1px solid #d8e3f0;border-radius:8px;background:#fff;color:#435d7b;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:12px;font-weight:650;box-shadow:none}
+body:not(.student-mode) #appShell .topbar .top-profile:hover{border-color:#a9c1df;background:#f4f8fd;color:#155eef}
+body:not(.student-mode) #appShell .topbar .top-profile #topProfileAvatar{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#eaf3ff;color:#315f99;font-size:10px;font-weight:750}
+@media(max-width:540px){body:not(.student-mode) #appShell .topbar .top-profile{min-width:36px;width:36px;padding:0}body:not(.student-mode) #appShell .topbar .top-profile>span:last-child{display:none}}
+
+/* Final student mentor workspace layout */
+#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto auto minmax(0,1fr)}
+#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5}
+#appShell .student-mentor-page .mentor-workspace{grid-template-rows:minmax(0,1fr);}
+#appShell .student-mentor-page .mentor-sidebar{min-height:0}
+#appShell .student-mentor-page .student-stage-card{display:block;overflow-y:auto;overscroll-behavior:contain}
+#appShell .student-mentor-page .stage-track-vertical{position:relative}
+#appShell .student-mentor-page .student-stage-step-row .stage-node>small{white-space:normal}
+#appShell .student-mentor-page .mentor-chat-panel{grid-row:1}
+#appShell .student-mentor-page .topic-setup-inline[hidden]{display:none!important}
+@media(max-width:620px){#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto auto minmax(0,1fr)}#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5}}
+
+/* Student mentor: left reference rail and a wider conversation canvas. */
+#appShell .student-mentor-page{display:grid!important;width:min(1500px,calc(100% - 40px));height:calc(100dvh - 62px);min-height:0;max-height:calc(100dvh - 62px);grid-template-columns:225px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);align-content:stretch;align-items:stretch;gap:10px 14px;padding:11px 0 10px;overflow:hidden}
+#appShell .student-mentor-heading{grid-column:1/-1;grid-row:1;min-height:62px;padding:8px 15px}
+#appShell .mentor-brand-lockup{gap:10px}
+#appShell .mentor-brand-lockup>img{width:42px;height:42px}
+#appShell .mentor-brand-lockup>div{grid-template-columns:auto auto;align-items:baseline;gap:2px 10px}
+#appShell .mentor-brand-lockup span{grid-column:1/-1;font-size:12px}
+#appShell .mentor-brand-lockup strong{font-size:13px}
+#appShell .mentor-brand-lockup small{font-size:11px}
+#appShell .mentor-topic-bar{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid #dce6f2;border-radius:10px;background:#fff}
+#appShell .mentor-topic-field{display:grid;gap:3px;flex:none;padding-right:12px;border-right:1px solid #e5ebf2}
+#appShell .mentor-topic-field>span{color:#7689a0;font-size:9px;font-weight:650}
+#appShell .mentor-topic-field>strong{color:#315781;font-size:12px;font-weight:750}
+#appShell .mentor-topic-subject{flex:1;min-width:0;border:0}
+#appShell .mentor-topic-subject>strong{overflow:hidden;color:#183967;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+#appShell .mentor-topic-subject>strong.is-unset{color:#77889c;font-size:11px;font-weight:550}
+#appShell .mentor-topic-edit{display:grid!important;place-items:center;flex:none;width:35px;height:35px;min-width:35px!important;min-height:35px!important;padding:0!important;border:1px solid #d9e4f1!important;border-radius:8px!important;background:#fff!important;font-size:15px!important}
+#appShell .mentor-topic-edit:hover{border-color:#a8c1df!important;background:#f3f7fc!important}
+#appShell .mentor-topic-type{flex:none;padding:6px 9px;border:1px solid #dce7f4;border-radius:16px;background:#f4f8fd;color:#526f91;font-size:10px;font-weight:650}
+#appShell .student-mentor-purpose{grid-column:1/-1;grid-row:3;display:grid!important;grid-template-columns:1fr;gap:3px;margin:0!important;padding:8px 12px!important;border:1px solid #e1e9f2!important;border-left:3px solid #7aa5d5!important;border-radius:8px!important;background:#f7f9fc!important;line-height:1.4!important}
+#appShell .student-mentor-purpose>strong{grid-row:auto!important;color:#315f99!important;font-size:11px!important}
+#appShell .student-mentor-purpose>span{color:#61758e!important;font-size:10px!important}
+#appShell .topic-setup-inline{grid-column:1/-1;grid-row:4;display:grid;grid-template-columns:minmax(170px,.75fr) minmax(240px,1.25fr) auto;align-items:end;gap:8px 11px;margin:0;padding:11px 13px;border:1px solid #cfdeef;border-radius:10px;background:#fff;box-shadow:0 6px 18px #102a6612}
+#appShell .topic-setup-inline[hidden]{display:none!important}
+#appShell .topic-editor-heading{display:grid;gap:3px}
+#appShell .topic-editor-heading>strong{color:#183967;font-size:13px}
+#appShell .topic-editor-heading>small{color:#72849a;font-size:10px}
+#appShell .topic-setup-inline>label{display:grid;gap:4px;color:#536a86;font-size:10px;font-weight:700}
+#appShell .topic-setup-inline select,#appShell .topic-setup-inline input{width:100%;height:38px;min-height:38px;padding:0 10px;border:1px solid #d5e0ed;border-radius:7px;background:#fff;color:#294766;font-size:12px}
+#appShell .topic-editor-actions{display:flex;align-items:center;gap:6px}
+#appShell .topic-editor-actions button{height:38px;min-height:38px;padding:0 11px;border-radius:7px;font-size:11px}
+#appShell .topic-editor-cancel{border:1px solid #d5e0ed;background:#fff;color:#586f8a}
+#appShell .student-mentor-page .mentor-workspace{display:grid;grid-column:1/-1;grid-row:4;grid-template-columns:225px minmax(0,1fr);gap:14px;min-height:0;overflow:hidden}
+#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5}
+#appShell .mentor-sidebar{display:flex;min-width:0;min-height:0;flex-direction:column;gap:10px;overflow-y:auto;padding-right:2px;overscroll-behavior:contain}
+#appShell .mentor-material-panel{flex:none;padding:12px;border:1px solid #dce6f2;border-radius:10px;background:#fff}
+#appShell .mentor-material-panel h2{margin:0 0 9px;color:#183967;font-size:13px;font-weight:750}
+#appShell .mentor-material-list{display:grid;gap:6px}
+#appShell .mentor-material-link{display:grid;grid-template-columns:30px minmax(0,1fr) 14px;align-items:center;gap:7px;min-height:45px;padding:6px 7px;border:1px solid #e7edf4;border-radius:7px;background:#fff;color:#294766;text-decoration:none}
+#appShell .mentor-material-link:hover{border-color:#bdd0e8;background:#f6f9fd}
+#appShell .mentor-material-type{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;background:#eef4fb;color:#426c9d;font-size:8px;font-weight:750}
+#appShell .mentor-material-link>span:nth-child(2){display:grid;gap:3px;min-width:0}
+#appShell .mentor-material-link strong{overflow:hidden;color:#294766;font-size:10px;line-height:1.35;text-overflow:ellipsis}
+#appShell .mentor-material-link small{color:#788aa0;font-size:9px}
+#appShell .mentor-material-link>span:last-child{color:#6285af;font-size:11px}
+#appShell .mentor-material-empty{margin:0;padding:7px 2px;color:#8391a3;font-size:10px;line-height:1.5}
+#appShell .student-mentor-page .student-stage-card{flex:1;min-height:0;margin:0;padding:12px 10px;border:1px solid #dce6f2;border-radius:10px;background:#fff}
+#appShell .student-mentor-page .student-stage-heading{display:grid;gap:4px;padding:0 4px 9px;border-bottom:1px solid #e8edf3;color:#71839a;font-size:10px}
+#appShell .student-mentor-page .student-stage-heading strong{color:#244d7d;font-size:12px}
+#appShell .student-mentor-page .stage-track-vertical{display:grid;gap:0;margin-top:9px}
+#appShell .student-mentor-page .student-stage-step-row{position:relative;display:grid;grid-template-columns:25px minmax(0,1fr);grid-template-rows:auto 18px;align-items:start;min-height:58px;gap:0 6px}
+#appShell .student-mentor-page .student-stage-step-row:last-child{grid-template-rows:auto}
+#appShell .student-mentor-page .student-stage-step-row .stage-node{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:25px minmax(0,1fr);align-items:center;justify-items:start;width:100%;min-width:0;min-height:24px;gap:0 6px;padding:0;border:0;background:transparent;text-align:left;white-space:normal}
+#appShell .student-mentor-page .student-stage-step-row .stage-node>span{grid-column:1;grid-row:1;display:grid;place-items:center;width:22px;height:22px;border:1px solid #d8e3ef;border-radius:50%;background:#fff;color:#6b7e95;font-size:10px}
+#appShell .student-mentor-page .student-stage-step-row .stage-node>small{grid-column:2;grid-row:1;display:block;width:100%;min-width:0;padding:3px 0 0;color:#627791;font-size:10px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+#appShell .student-mentor-page .student-stage-step-row .stage-node.done>span{border-color:#b7cde7;background:#edf4fc;color:#315f99}
+#appShell .student-mentor-page .student-stage-step-row .stage-node.active>span{border-color:#155eef;background:#155eef;color:#fff;box-shadow:0 0 0 3px #eaf3ff}
+#appShell .student-mentor-page .student-stage-step-row .stage-node.active>small{color:#155eef;font-weight:750}
+#appShell .student-mentor-page .student-stage-step-row .stage-link{grid-column:1;grid-row:2;justify-self:center;width:2px;height:16px;margin:1px 0 0;background:#e0e8f1}
+#appShell .student-mentor-page .student-stage-step-row .stage-link.filled{background:#6b9bd5}
+#appShell .student-mentor-page .stage-jump-panel{grid-column:1/-1;margin:5px 0 0;padding:7px;border:1px solid #e2eaf2;border-radius:7px;background:#f7f9fc}
+#appShell .student-mentor-page .stage-jump-panel button{width:100%;padding:6px;border:0;border-radius:5px;background:transparent;color:#315f99;font-size:10px;text-align:left}
+#appShell .student-mentor-page .mentor-chat-panel{grid-column:2;grid-row:1;min-width:0;min-height:0}
+#appShell .student-mentor-page .chat-welcome-line{min-height:54px}
+#appShell .student-mentor-page .conversation{padding:20px clamp(20px,4vw,64px)}
+#appShell .student-mentor-page .conversation .message{width:min(96%,1100px);max-width:1100px}
+#appShell .student-mentor-page .message-bubble{padding:17px 20px}
+@media(max-width:900px){
+  #appShell .student-mentor-page{width:calc(100% - 28px);height:calc(100dvh - 58px);max-height:calc(100dvh - 58px);grid-template-columns:190px minmax(0,1fr);gap:8px 10px}
+  #appShell .student-mentor-page .mentor-workspace{grid-template-columns:190px minmax(0,1fr);gap:10px}
+}
+@media(max-width:620px){
+  #appShell .student-mentor-page{width:calc(100% - 16px);height:calc(100dvh - 54px);max-height:calc(100dvh - 54px);grid-template-columns:1fr;grid-template-rows:auto auto auto minmax(0,1fr);gap:7px;padding:7px 0}
+  #appShell .student-mentor-heading{grid-column:1;grid-row:1;min-height:56px}
+  #appShell .mentor-brand-lockup>img{width:35px;height:35px}
+  #appShell .mentor-brand-lockup strong{font-size:12px}
+  #appShell .mentor-brand-lockup small{font-size:9px}
+  #appShell .mentor-topic-bar{grid-column:1;grid-row:2;gap:6px;padding:7px 8px}
+  #appShell .mentor-topic-field{padding-right:7px}
+  #appShell .mentor-topic-field>strong{font-size:10px}
+  #appShell .mentor-topic-subject>strong{font-size:11px}
+  #appShell .mentor-topic-type{padding:5px 6px;font-size:9px}
+  #appShell .mentor-topic-edit{width:31px;height:31px;min-width:31px!important;min-height:31px!important}
+  #appShell .student-mentor-purpose{grid-column:1;grid-row:3;padding:7px 9px!important}
+  #appShell .topic-setup-inline{grid-column:1;grid-row:4;grid-template-columns:1fr 1fr;gap:8px;padding:9px}
+  #appShell .topic-editor-heading{grid-column:1/-1}
+  #appShell .topic-setup-inline>label:nth-of-type(2){grid-column:1/-1}
+  #appShell .topic-editor-actions{grid-column:1/-1;justify-content:flex-end}
+  #appShell .student-mentor-page .mentor-workspace,#appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-column:1;grid-row:4;grid-template-columns:minmax(105px,30%) minmax(0,1fr);gap:7px}
+  #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5}
+  #appShell .mentor-sidebar{gap:7px}
+  #appShell .mentor-material-panel{padding:8px}
+  #appShell .mentor-material-panel h2{font-size:11px}
+  #appShell .mentor-material-link{grid-template-columns:1fr;gap:3px;min-height:0;padding:6px}
+  #appShell .mentor-material-type{width:auto;height:auto;justify-self:start;padding:2px 5px;font-size:7px}
+  #appShell .mentor-material-link>span:last-child{display:none}
+  #appShell .mentor-material-link strong{font-size:9px}
+  #appShell .student-mentor-page .student-stage-card{padding:8px 6px}
+  #appShell .student-mentor-page .student-stage-heading{padding:0 2px 6px;font-size:9px}
+  #appShell .student-mentor-page .student-stage-heading strong{font-size:10px}
+  #appShell .student-mentor-page .student-stage-step-row{grid-template-columns:20px minmax(0,1fr);min-height:52px;gap:0 3px}
+  #appShell .student-mentor-page .student-stage-step-row .stage-node{grid-template-columns:20px minmax(0,1fr);gap:0 3px}
+  #appShell .student-mentor-page .student-stage-step-row .stage-node>span{width:19px;height:19px;font-size:9px}
+  #appShell .student-mentor-page .student-stage-step-row .stage-node>small{font-size:8px;line-height:1.35}
+  #appShell .student-mentor-page .conversation{gap:12px;padding:11px 7px}
+  #appShell .student-mentor-page .conversation .message{width:100%;gap:5px}
+  #appShell .student-mentor-page .message-bubble{padding:10px 11px}
+  #appShell .student-mentor-page .message-bubble>p,#appShell .student-mentor-page .mentor-answer-content{font-size:12px;line-height:1.65}
+  #appShell .student-mentor-page .chat-form{padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+}
+@media(max-width:620px){
+  #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto auto minmax(0,1fr)}
+  #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5}
+}
+#appShell .student-mentor-page .stage-track-vertical{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%}
+#appShell .student-mentor-page .student-stage-step-row{position:relative;display:block;width:100%;min-height:49px;padding:0 0 17px}
+#appShell .student-mentor-page .student-stage-step-row:last-child{min-height:28px;padding-bottom:0}
+#appShell .student-mentor-page .student-stage-step-row .stage-node{display:flex!important;align-items:center;justify-content:flex-start;width:100%;min-width:0;min-height:25px;gap:8px;padding:0!important;border:0!important;background:transparent!important;text-align:left;white-space:normal}
+#appShell .student-mentor-page .student-stage-step-row .stage-node>span{flex:none;width:22px;height:22px}
+#appShell .student-mentor-page .student-stage-step-row .stage-node>small{display:block;flex:1;width:auto;min-width:0;padding:0;white-space:normal!important;word-break:keep-all;overflow-wrap:normal;line-height:1.4}
+#appShell .student-mentor-page .student-stage-step-row .stage-link{position:absolute;top:27px;left:10px;width:2px;height:18px;margin:0}
+@media(max-width:620px){#appShell .student-mentor-page .student-stage-step-row{min-height:45px;padding-bottom:14px}#appShell .student-mentor-page .student-stage-step-row:last-child{min-height:25px;padding-bottom:0}#appShell .student-mentor-page .student-stage-step-row .stage-node{gap:5px}#appShell .student-mentor-page .student-stage-step-row .stage-node>span{width:19px;height:19px}#appShell .student-mentor-page .student-stage-step-row .stage-link{top:23px;left:8px;height:16px}}
+#appShell .student-mentor-page .student-stage-track-vertical{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%}
+
+/* Student workspace fills the viewport; remove the reserved teacher sidebar column. */
+body.student-mode #appShell .sidebar{display:none!important}
+body.student-mode #appShell .main-area{width:100%!important;margin-left:0!important;min-width:0;padding:0!important}
+body.student-mode #appShell .topbar{display:none!important}
+body.student-mode #appShell .view-root{width:100%;max-width:none;margin:0;padding:0}
+body.student-mode #appShell .app-footer{display:none!important}
+body.student-mode #appShell .student-mentor-page{display:grid!important;width:100%!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;grid-template-columns:minmax(205px,240px) minmax(0,1fr)!important;grid-template-rows:auto auto auto minmax(0,1fr)!important;gap:7px 14px!important;margin:0!important;padding:9px 13px 11px!important;overflow:hidden}
+body.student-mode #appShell .student-mentor-heading{grid-column:1/-1!important;grid-row:1!important;min-height:49px!important;padding:3px 2px 7px!important;border:0!important;border-bottom:1px solid #e5ebf2!important;border-radius:0!important;background:transparent!important}
+body.student-mode #appShell .mentor-brand-lockup{gap:8px}
+body.student-mode #appShell .mentor-brand-lockup>img{width:34px;height:34px}
+body.student-mode #appShell .mentor-brand-lockup>div{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:1px 8px}
+body.student-mode #appShell .mentor-brand-lockup span{grid-column:1/-1;font-size:10px}
+body.student-mode #appShell .mentor-brand-lockup strong{font-size:12px}
+body.student-mode #appShell .mentor-brand-lockup small{font-size:10px}
+body.student-mode #appShell .mentor-session-status{display:flex;align-items:center;gap:10px}
+body.student-mode #appShell .top-profile{position:static;display:inline-flex!important;align-items:center;gap:6px;min-height:30px;padding:0 8px;border:1px solid #d9e4f1;border-radius:7px;background:#fff;color:#526984;font-size:10px}
+body.student-mode #appShell .top-profile>span:first-child{display:none}
+body.student-mode #appShell .mentor-topic-line{grid-column:1/-1!important;grid-row:2!important;display:flex;align-items:center;gap:11px;min-height:34px;padding:0 3px;border:0!important;border-bottom:1px solid #e8edf3!important;border-radius:0!important;background:transparent!important}
+body.student-mode #appShell .mentor-topic-category{display:grid;flex:none;gap:1px;padding-right:11px;border-right:1px solid #e1e8f0}
+body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{color:#75879d;font-size:8px;font-weight:650}
+body.student-mode #appShell .mentor-topic-category>strong{color:#536f90;font-size:10px}
+body.student-mode #appShell .mentor-topic-current{display:grid;flex:1;min-width:0;gap:1px}
+body.student-mode #appShell .mentor-topic-value{overflow:hidden;color:#183967;font-size:11px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+body.student-mode #appShell .mentor-topic-value.is-unset{color:#8291a3;font-weight:500}
+body.student-mode #appShell .mentor-topic-edit{flex:none;width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important;padding:0!important;border:1px solid #dbe5f0!important;border-radius:6px!important;background:#fff!important;font-size:13px!important}
+body.student-mode #appShell .mentor-topic-type{flex:none;padding:4px 7px;border:1px solid #dce7f4;border-radius:14px;background:#f5f8fc;color:#5e7694;font-size:8px}
+body.student-mode #appShell .student-mentor-purpose{grid-column:1/-1!important;grid-row:3!important;display:flex!important;align-items:baseline;gap:5px 10px;min-width:0;margin:0!important;padding:4px 8px!important;border:0!important;border-left:2px solid #8aaed7!important;border-radius:0!important;background:#f7f9fc!important;line-height:1.25!important}
+body.student-mode #appShell .student-mentor-purpose>strong{flex:none;color:#315f99!important;font-size:9px!important}
+body.student-mode #appShell .student-mentor-purpose>span{color:#677d97!important;font-size:9px!important}
+body.student-mode #appShell .student-mentor-purpose>span:last-child{display:none}
+body.student-mode #appShell .topic-setup-inline{grid-column:1/-1!important;grid-row:4!important;display:grid;grid-template-columns:minmax(0,1fr) 190px auto;align-items:end;gap:6px 9px;margin:0;padding:8px 10px;border:1px solid #d7e3f1;border-radius:8px;background:#fff}
+body.student-mode #appShell .topic-setup-inline[hidden]{display:none!important}
+body.student-mode #appShell .topic-editor-heading{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+body.student-mode #appShell .topic-editor-heading>strong{color:#183967;font-size:11px}
+body.student-mode #appShell .topic-editor-heading>small{color:#75879d;font-size:9px}
+body.student-mode #appShell .topic-setup-inline>label{display:grid;gap:3px;color:#526b88;font-size:9px;font-weight:650}
+body.student-mode #appShell .topic-setup-inline input,body.student-mode #appShell .topic-setup-inline select{width:100%;height:34px;min-height:34px;padding:0 9px;border:1px solid #d7e2ef;border-radius:6px;background:#fff;color:#294766;font-size:11px}
+body.student-mode #appShell .topic-editor-actions{display:flex;gap:5px}
+body.student-mode #appShell .topic-editor-actions button{height:34px;min-height:34px;padding:0 9px;font-size:10px}
+body.student-mode #appShell .mentor-workspace{grid-column:1/-1!important;grid-row:4!important;display:grid;grid-template-columns:minmax(205px,240px) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:12px;min-width:0;min-height:0;overflow:hidden}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5!important}
+body.student-mode #appShell .mentor-sidebar{display:flex;min-width:0;min-height:0;flex-direction:column;gap:8px;overflow-y:auto;padding-right:2px;overscroll-behavior:contain}
+body.student-mode #appShell .mentor-material-panel{flex:none;padding:9px;border:1px solid #e0e7ef;border-radius:8px;background:#fff}
+body.student-mode #appShell .mentor-material-panel h2{margin:0 0 6px;color:#183967;font-size:11px}
+body.student-mode #appShell .mentor-material-link{min-height:37px}
+body.student-mode #appShell .student-mentor-page .student-stage-card{flex:1;min-height:0;overflow-y:auto;padding:8px 7px;border:1px solid #e0e7ef;border-radius:8px;background:#fff}
+body.student-mode #appShell .student-mentor-page .mentor-chat-panel{grid-column:2!important;grid-row:1!important;width:100%;min-width:0;min-height:0;max-height:none!important}
+body.student-mode #appShell .student-mentor-page .conversation{width:100%;padding:18px clamp(14px,3vw,48px)}
+body.student-mode #appShell .student-mentor-page .conversation .message{width:min(98%,1440px);max-width:1440px}
+body.student-mode #appShell .student-mentor-page .message-bubble{padding:17px 21px}
+@media(max-width:760px){
+ body.student-mode #appShell .student-mentor-page{grid-template-columns:minmax(165px,205px) minmax(0,1fr)!important;padding:7px 9px 9px!important;gap:6px 9px!important}
+ body.student-mode #appShell .mentor-workspace{grid-template-columns:minmax(165px,205px) minmax(0,1fr)!important;gap:8px}
+}
+@media(max-width:520px){
+ body.student-mode #appShell .student-mentor-page{grid-template-columns:minmax(108px,29vw) minmax(0,1fr)!important;padding:5px!important;gap:4px 6px!important}
+ body.student-mode #appShell .student-mentor-heading{min-height:43px!important}
+ body.student-mode #appShell .mentor-brand-lockup>img{width:29px;height:29px}
+ body.student-mode #appShell .mentor-brand-lockup strong{font-size:10px}
+ body.student-mode #appShell .mentor-brand-lockup small{font-size:8px}
+ body.student-mode #appShell .mentor-session-status{gap:4px}
+ body.student-mode #appShell .mentor-autosave{font-size:8px}
+ body.student-mode #appShell .top-profile{min-height:26px;padding:0 5px;font-size:8px}
+ body.student-mode #appShell .mentor-topic-line{min-height:30px;gap:5px;padding:0 1px}
+ body.student-mode #appShell .mentor-topic-category{padding-right:5px}
+ body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{font-size:7px}
+ body.student-mode #appShell .mentor-topic-category>strong{font-size:8px}
+ body.student-mode #appShell .mentor-topic-value{font-size:9px}
+ body.student-mode #appShell .mentor-topic-type{padding:3px 4px;font-size:7px}
+ body.student-mode #appShell .mentor-topic-edit{width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;font-size:11px!important}
+ body.student-mode #appShell .student-mentor-purpose{padding:3px 5px!important;flex-wrap:wrap;gap:1px 4px}
+ body.student-mode #appShell .student-mentor-purpose>strong{font-size:8px!important}
+ body.student-mode #appShell .student-mentor-purpose>span{font-size:7px!important}
+ body.student-mode #appShell .mentor-workspace{grid-template-columns:minmax(108px,29vw) minmax(0,1fr)!important;gap:5px}
+ body.student-mode #appShell .mentor-material-panel{padding:5px}
+ body.student-mode #appShell .mentor-material-panel h2{font-size:9px}
+ body.student-mode #appShell .mentor-material-link{grid-template-columns:1fr;gap:2px;padding:4px}
+ body.student-mode #appShell .mentor-material-type{width:auto;height:auto;justify-self:start;padding:2px 4px;font-size:6px}
+ body.student-mode #appShell .mentor-material-link>span:last-child{display:none}
+ body.student-mode #appShell .mentor-material-link strong{font-size:7px}
+ body.student-mode #appShell .student-mentor-page .student-stage-card{padding:6px 4px}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading{font-size:7px}
+ body.student-mode #appShell .student-mentor-page .student-stage-heading strong{font-size:8px}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{gap:3px}
+ body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node>small{font-size:7px}
+ body.student-mode #appShell .student-mentor-page .conversation{gap:9px;padding:8px 5px}
+ body.student-mode #appShell .student-mentor-page .conversation .message{width:100%;gap:3px}
+ body.student-mode #appShell .student-mentor-page .message-bubble{padding:8px}
+ body.student-mode #appShell .student-mentor-page .message-bubble>p,body.student-mode #appShell .student-mentor-page .mentor-answer-content{font-size:10px;line-height:1.55}
+ body.student-mode #appShell .student-mentor-page .chat-form{padding:5px}
+ body.student-mode #appShell .student-mentor-page .chat-form textarea{min-height:52px;font-size:11px}
+}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto auto minmax(0,1fr)!important}
+body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5!important}
+body.student-mode #appShell .topic-setup-inline{grid-template-columns:minmax(0,1fr) 190px auto!important}
+body.student-mode #appShell .topic-setup-inline .topic-editor-topic{grid-column:1!important;grid-row:2!important}
+body.student-mode #appShell .topic-setup-inline .topic-editor-type{grid-column:2!important;grid-row:2!important}
+body.student-mode #appShell .topic-setup-inline .topic-editor-actions{grid-column:3!important;grid-row:2!important}
+@media(max-width:520px){
+ body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])){grid-template-rows:auto auto auto auto minmax(0,1fr)!important}
+ body.student-mode #appShell .student-mentor-page:has(.topic-setup-inline:not([hidden])) .mentor-workspace{grid-row:5!important}
+ body.student-mode #appShell .topic-setup-inline{grid-template-columns:minmax(0,1fr) 105px!important}
+ body.student-mode #appShell .topic-setup-inline .topic-editor-topic{grid-column:1/-1!important;grid-row:2!important}
+ body.student-mode #appShell .topic-setup-inline .topic-editor-type{grid-column:1!important;grid-row:3!important}
+ body.student-mode #appShell .topic-setup-inline .topic-editor-actions{grid-column:2!important;grid-row:3!important;justify-content:flex-end}
+}
+/* Keep both topic labels and values on one line; balance message font sizes. */
+body.student-mode #appShell .mentor-topic-line{align-items:center!important;gap:16px!important}
+body.student-mode #appShell .mentor-topic-category,body.student-mode #appShell .mentor-topic-current{display:flex!important;align-items:baseline!important;gap:8px!important}
+body.student-mode #appShell .mentor-topic-category{flex:none;padding-right:14px!important}
+body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{flex:none;font-size:12px!important}
+body.student-mode #appShell .mentor-topic-category>strong{font-size:15px!important}
+body.student-mode #appShell .mentor-topic-current{flex:1;min-width:0}
+body.student-mode #appShell .mentor-topic-value{font-size:17px!important;font-weight:750}
+body.student-mode #appShell .mentor-topic-value.is-unset{font-size:13px!important}
+body.student-mode #appShell .mentor-topic-members{display:flex;align-items:center;gap:7px;min-width:0;padding-left:12px;border-left:1px solid #e1e8f0}
+body.student-mode #appShell .mentor-topic-members>span{flex:none;color:#71839a;font-size:10px;font-weight:650}
+body.student-mode #appShell .mentor-topic-members>div{display:flex;align-items:center;gap:4px;min-width:0}
+body.student-mode #appShell .mentor-team-member-name{display:inline-flex;align-items:center;min-width:0;padding:4px 6px;border:1px solid #e3eaf2;border-radius:12px;background:#f8fafd;color:#405b7b;font-size:9px;font-weight:600;white-space:nowrap}
+body.student-mode #appShell .mentor-topic-edit{width:33px!important;height:33px!important;min-width:33px!important;min-height:33px!important;font-size:16px!important}
+body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p,body.student-mode #appShell .student-mentor-page .assistant-message .mentor-answer-content{font-size:14px!important;line-height:1.75!important}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{cursor:pointer}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node:hover>small{color:#155eef;text-decoration:underline;text-underline-offset:3px}
+body.student-mode #appShell .student-mentor-page .message.stage-jump-highlight{outline:2px solid #8db3df;outline-offset:5px;border-radius:10px;background:#f4f8fd}
+@media(max-width:760px){body.student-mode #appShell .mentor-topic-line{gap:10px!important}body.student-mode #appShell .mentor-topic-category{padding-right:9px!important}body.student-mode #appShell .mentor-topic-category>strong{font-size:13px!important}body.student-mode #appShell .mentor-topic-current>span{font-size:10px!important}body.student-mode #appShell .mentor-topic-value{font-size:14px!important}}
+@media(max-width:520px){body.student-mode #appShell .mentor-topic-line{gap:6px!important}body.student-mode #appShell .mentor-topic-category{gap:4px!important;padding-right:5px!important}body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{font-size:8px!important}body.student-mode #appShell .mentor-topic-category>strong{font-size:10px!important}body.student-mode #appShell .mentor-topic-current{gap:4px!important}body.student-mode #appShell .mentor-topic-value{font-size:11px!important}body.student-mode #appShell .mentor-topic-value.is-unset{font-size:9px!important}body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p,body.student-mode #appShell .student-mentor-page .assistant-message .mentor-answer-content{font-size:12px!important;line-height:1.65!important}}
+body.student-mode #appShell .chat-privacy-warning{display:inline-flex;align-items:center;gap:5px;margin-left:auto;color:#876626;font-size:10px;white-space:nowrap}
+body.student-mode #appShell .chat-privacy-warning:before{content:'!';display:grid;place-items:center;width:15px;height:15px;border:1px solid #e7d7a7;border-radius:50%;background:#fff9e8;color:#8a681e;font-size:10px;font-weight:800}
+@media(max-width:760px){body.student-mode #appShell .mentor-topic-members{gap:4px;padding-left:7px}body.student-mode #appShell .mentor-topic-members>div{flex-wrap:wrap}body.student-mode #appShell .mentor-team-member-name{font-size:8px;padding:3px 4px}body.student-mode #appShell .chat-privacy-warning{font-size:9px}}
+@media(max-width:520px){body.student-mode #appShell .mentor-topic-line{flex-wrap:wrap;min-height:auto;padding:4px 1px!important}body.student-mode #appShell .mentor-topic-members{flex:1 0 100%;padding:3px 0 0;border-left:0;border-top:1px solid #edf0f4}body.student-mode #appShell .mentor-topic-members>div{flex-wrap:nowrap;overflow-x:auto}body.student-mode #appShell .chat-privacy-warning{white-space:normal;font-size:8px}}
+
+/* Stage quotas stay visible beside each vertical step. */
+body.student-mode #appShell .student-mentor-page .student-stage-step-row{min-height:78px;padding-bottom:24px}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{min-height:62px;padding-bottom:4px}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:27px;height:22px}
+body.student-mode #appShell .student-mentor-page .student-stage-quota{display:grid;gap:2px;margin:3px 0 0 30px;color:#71849b;font-size:9px;font-weight:550;line-height:1.3}
+body.student-mode #appShell .student-mentor-page .student-stage-quota span:first-child{color:#4f6885}
+body.student-mode #appShell .student-mentor-page .student-stage-quota span:last-child{color:#74869b}
+body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-node{min-height:25px}
+body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p{font-size:12px!important;line-height:1.7!important}
+body.student-mode #appShell .student-mentor-page .conversation{scroll-behavior:smooth}
+body.student-mode #appShell .student-mentor-page .conversation .user-message{justify-content:flex-end!important;width:100%!important;max-width:100%!important;margin-left:auto!important;flex-direction:row!important;gap:7px!important}
+body.student-mode #appShell .student-mentor-page .conversation .user-message .message-body{display:flex!important;flex:0 1 auto!important;align-items:flex-end!important;width:max-content!important;max-width:min(78%,760px)!important;min-width:0;margin-left:auto!important}
+body.student-mode #appShell .student-mentor-page .conversation .user-message .message-bubble{width:fit-content!important;max-width:100%!important;margin-left:auto!important}
+body.student-mode #appShell .student-mentor-page .user-message .message-author-inline{display:block;margin:0 0 5px;color:#315f99;font-size:11px;font-weight:750;line-height:1.2;text-align:right}
+body.student-mode #appShell .student-mentor-page .user-message .student-message-avatar{order:2;align-self:flex-end;margin:0 0 2px;border-color:#bfd5ed;background:#e5effc;color:#315f99}
+
+/* Student demo entry in the landing student card */
+.landing-screen .student-demo-entry{display:grid;gap:8px;margin-top:13px;padding-top:11px;border-top:1px solid #ffffff35}
+.landing-screen .student-demo-entry[hidden]{display:none!important}
+.landing-screen .student-demo-divider{display:flex;align-items:center;gap:8px;color:#ffffffbd;font-size:11px}
+.landing-screen .student-demo-divider:before,.landing-screen .student-demo-divider:after{height:1px;flex:1;background:#ffffff45;content:''}
+.landing-screen .student-demo-start{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid #ffffffbd;border-radius:9px;background:#fff;color:#155eef;font-size:13px;font-weight:750}
+.landing-screen .student-demo-start:hover{background:#edf4ff}
+.landing-screen .student-demo-start:disabled{opacity:.65;cursor:wait}
+.landing-screen .student-demo-picker{display:grid;gap:7px;padding:11px;border:1px solid #ffffff75;border-radius:10px;background:#ffffff16}
+.landing-screen .student-demo-picker[hidden]{display:none!important}
+.landing-screen .student-demo-select-label{color:#fff;font-size:11px;font-weight:700}
+.landing-screen .student-demo-picker select{width:100%;min-height:40px;padding:0 10px;border:1px solid #dce5f1;border-radius:7px;background:#fff;color:#183967;font:inherit;font-size:12px}
+.landing-screen .student-demo-topic{margin:0;color:#ffffffdf;font-size:11px;line-height:1.5}
+.landing-screen .student-demo-picker .landing-student-submit{min-height:42px;height:42px;font-size:13px}
+.landing-screen .student-demo-note{color:#ffffffb8;font-size:10px;line-height:1.45}
+.demo-student-badge{display:inline-flex!important;align-items:center;margin-left:6px;padding:3px 7px;border:1px solid #d9e5f3;border-radius:12px;background:#f0f5fb;color:#526e8d!important;font-size:9px!important;font-weight:700!important}
+body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p{margin-top:0}
+body.student-mode #appShell .student-mentor-page .chat-context-copy>small{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px}
+body.student-mode #appShell .student-mentor-page .chat-context-copy .chat-privacy-warning{display:inline-flex;align-items:center;gap:4px;margin:0;color:#876626;font-size:9px;white-space:nowrap}
+body.student-mode #appShell .student-mentor-page .chat-context-copy .chat-privacy-warning:before{content:'!';display:grid;place-items:center;width:13px;height:13px;border:1px solid #e7d7a7;border-radius:50%;background:#fff9e8;color:#8a681e;font-size:8px;font-weight:800}
+@media(max-width:520px){body.student-mode #appShell .student-mentor-page .student-stage-step-row{min-height:71px;padding-bottom:20px}body.student-mode #appShell .student-mentor-page .student-stage-step-row:last-child{min-height:56px;padding-bottom:3px}body.student-mode #appShell .student-mentor-page .student-stage-step-row .stage-link{top:24px;height:18px}body.student-mode #appShell .student-mentor-page .student-stage-quota{margin:2px 0 0 24px;font-size:7px;gap:1px}body.student-mode #appShell .student-mentor-page .user-message .message-bubble>p{font-size:11px!important;line-height:1.6!important}}
+
+/* Tighten the material rail; use its lower area for quota guidance. */
+body.student-mode #appShell .mentor-workspace{grid-template-columns:minmax(130px,155px) minmax(0,1fr)!important;gap:9px!important}
+body.student-mode #appShell .mentor-sidebar{gap:6px!important}
+body.student-mode #appShell .mentor-material-panel{padding:7px!important}
+body.student-mode #appShell .mentor-material-panel h2{font-size:10px!important}
+body.student-mode #appShell .mentor-material-link{grid-template-columns:23px minmax(0,1fr) 10px;gap:5px;min-height:33px;padding:4px}
+body.student-mode #appShell .mentor-material-type{width:22px;height:22px;font-size:7px}
+body.student-mode #appShell .mentor-material-link strong{font-size:9px}
+body.student-mode #appShell .mentor-material-link small{font-size:8px}
+body.student-mode #appShell .student-usage-guide{flex:none;display:grid;gap:5px;margin-top:auto;padding:8px;border:1px solid #e0e7ef;border-radius:8px;background:#f8fafc;color:#647991}
+body.student-mode #appShell .student-usage-guide>strong{color:#315f99;font-size:10px}
+body.student-mode #appShell .student-usage-guide>p{margin:0;font-size:9px;line-height:1.45}
+body.student-mode #appShell .mentor-chat-panel{min-width:0}
+body.student-mode #appShell .mentor-followup-prompts{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:9px}
+body.student-mode #appShell .mentor-followup-prompts>span{flex-basis:100%;color:#71849a;font-size:10px;font-weight:650}
+body.student-mode #appShell .mentor-followup-prompts>button{min-height:30px;padding:4px 9px;border:1px solid #d6e2f0;border-radius:16px;background:#fff;color:#42658d;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:10px;line-height:1.35;text-align:left}
+body.student-mode #appShell .mentor-followup-prompts>button:hover{border-color:#9cb8dc;background:#f3f7fd;color:#155eef}
+@media(max-width:760px){body.student-mode #appShell .mentor-workspace{grid-template-columns:minmax(125px,150px) minmax(0,1fr)!important;gap:7px!important}}
+@media(max-width:520px){body.student-mode #appShell .mentor-workspace{grid-template-columns:minmax(92px,23vw) minmax(0,1fr)!important;gap:4px!important}body.student-mode #appShell .student-usage-guide{padding:5px;gap:3px}body.student-mode #appShell .student-usage-guide>strong{font-size:8px}body.student-mode #appShell .student-usage-guide>p{font-size:7px}body.student-mode #appShell .mentor-material-link{grid-template-columns:1fr;min-height:0}body.student-mode #appShell .mentor-material-type{width:auto;height:auto;padding:1px 3px}body.student-mode #appShell .mentor-material-link>span:last-child{display:none}body.student-mode #appShell .mentor-followup-prompts>button{min-height:26px;padding:3px 7px;font-size:9px}}
+
+/* Conversation save and readable font controls in the chat header. */
+body.student-mode #appShell .student-mentor-page .chat-display-tools{display:flex;align-items:center;gap:4px;margin-left:auto}
+body.student-mode #appShell .student-mentor-page .chat-display-tools>button{display:grid;place-items:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:1px solid #d8e3ef;border-radius:7px;background:#fff;color:#436183;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:12px;font-weight:750;line-height:1;cursor:pointer}
+body.student-mode #appShell .student-mentor-page .chat-display-tools>button:hover{border-color:#a4bedf;background:#f2f7fd;color:#155eef}
+body.student-mode #appShell .student-mentor-page .chat-save-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.student-mode #appShell .student-mentor-page .conversation{font-size:var(--mentor-conversation-font-size,14px)}
+body.student-mode #appShell .student-mentor-page .message-bubble>p,body.student-mode #appShell .student-mentor-page .mentor-answer-content{font-size:var(--mentor-conversation-font-size,14px)!important}
+body.student-mode #appShell .student-mentor-page .mentor-answer-content h3,body.student-mode #appShell .student-mentor-page .mentor-answer-content h4,body.student-mode #appShell .student-mentor-page .mentor-answer-content h5{font-size:calc(var(--mentor-conversation-font-size,14px) + 1px)}
+@media(max-width:520px){body.student-mode #appShell .student-mentor-page .chat-display-tools{gap:2px}body.student-mode #appShell .student-mentor-page .chat-display-tools>button{width:27px;height:27px;min-width:27px;min-height:27px;font-size:10px}body.student-mode #appShell .student-mentor-page .chat-save-button svg{width:14px;height:14px}}
+
+/* Compact one-row composer with attachment and send controls on its right. */
+body.student-mode #appShell .student-mentor-page .chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:4px 9px;padding:7px 10px!important;border-top:1px solid #e2eaf3!important;box-shadow:0 -2px 8px #1d3b6105!important}
+body.student-mode #appShell .student-mentor-page .chat-form[hidden]{display:none!important}
+body.student-mode #appShell .student-mentor-page .chat-input-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:stretch;gap:7px;min-width:0}
+body.student-mode #appShell .student-mentor-page .chat-input-row textarea{width:100%;height:52px!important;min-height:52px!important;max-height:120px!important;padding:9px 11px!important;border-radius:8px!important;font-size:13px!important;line-height:1.5!important;resize:vertical}
+body.student-mode #appShell .student-mentor-page .chat-input-actions{display:grid;grid-template-rows:1fr 1fr;gap:5px}
+body.student-mode #appShell .student-mentor-page .chat-input-actions .attach-control,body.student-mode #appShell .student-mentor-page .chat-input-actions .send-button{display:grid;place-items:center;width:36px!important;height:23px!important;min-width:36px!important;min-height:23px!important;padding:0!important;border-radius:7px!important}
+body.student-mode #appShell .student-mentor-page .chat-input-actions .attach-control{border:1px solid #d7e2ee!important;background:#fff!important;color:#42658d!important}
+body.student-mode #appShell .student-mentor-page .chat-input-actions .attach-control svg{width:16px;height:16px}
+body.student-mode #appShell .student-mentor-page .chat-input-actions .send-button svg{width:16px;height:16px}
+body.student-mode #appShell .student-mentor-page .chat-form .attached-file-list{grid-column:1/-1;margin:0}
+body.student-mode #appShell .student-mentor-page .chat-form .composer-bottom{grid-column:1/-1;min-height:14px;justify-content:space-between;gap:8px;margin:0}
+body.student-mode #appShell .student-mentor-page .chat-form .composer-tools{display:flex;min-width:0}
+body.student-mode #appShell .student-mentor-page .chat-form .composer-note{font-size:9px}
+body.student-mode #appShell .student-mentor-page .chat-form .char-count{font-size:9px}
+@media(max-width:520px){body.student-mode #appShell .student-mentor-page .chat-form{padding:5px 6px calc(5px + env(safe-area-inset-bottom))!important;gap:3px 6px}body.student-mode #appShell .student-mentor-page .chat-input-row{grid-template-columns:minmax(0,1fr) 34px;gap:5px}body.student-mode #appShell .student-mentor-page .chat-input-row textarea{height:47px!important;min-height:47px!important;padding:7px 8px!important;font-size:11px!important}body.student-mode #appShell .student-mentor-page .chat-input-actions .attach-control,body.student-mode #appShell .student-mentor-page .chat-input-actions .send-button{width:32px!important;min-width:32px!important}body.student-mode #appShell .student-mentor-page .chat-form .composer-note{font-size:8px}}

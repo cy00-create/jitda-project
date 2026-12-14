@@ -1,0 +1,66 @@
+html{scroll-behavior:smooth;scroll-padding-top:104px}
+body{scroll-padding-top:104px}
+.landing-screen{overflow:clip!important}
+.landing-header{position:sticky!important;top:0;z-index:50;min-height:86px;padding:10px clamp(14px,2vw,30px);margin-left:-3vw;margin-right:-3vw;padding-left:3vw;padding-right:3vw;background:#ffffffed;border-bottom:1px solid #e2eafa;box-shadow:0 4px 16px #1a3b6809;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:box-shadow .25s ease,background-color .25s ease}
+.landing-screen.is-scrolled .landing-header{background:#fffffff5;box-shadow:0 7px 24px #173a6812}
+.landing-screen .landing-nav .landing-student-login{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:2px solid #155eef;border-radius:26px;background:#155eef;color:#fff;font-size:15px;font-weight:700;text-decoration:none;box-shadow:0 5px 14px #155eef20;transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.landing-screen .landing-nav .landing-student-login:hover{transform:translateY(-1px);border-color:#0c4fdc;background:#0c4fdc;box-shadow:0 7px 18px #155eef2b}
+.landing-screen .landing-nav .landing-student-login:active{transform:translateY(1px)}
+.landing-screen .landing-nav .landing-teacher-login,.landing-screen .landing-nav .landing-student-login{min-width:112px}
+.landing-screen .landing-student-panel,.landing-screen .landing-feature-card,.landing-screen .landing-guide-panel{scroll-margin-top:108px}
+.landing-screen .landing-section-heading{scroll-margin-top:108px}
+.landing-screen .teacher-login-details,.landing-screen .teacher-signup-panel{scroll-margin-top:112px;transition:opacity .38s ease,transform .38s ease}
+.landing-screen .teacher-login-details.auth-panel-enter,.landing-screen .teacher-signup-panel.auth-panel-enter{animation:landingPanelEnter .42s cubic-bezier(.2,.7,.25,1) both}
+@keyframes landingPanelEnter{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.landing-screen .admin-login-inline{display:block;width:max-content;max-width:100%;margin:5px auto 0;padding:7px 10px;border-radius:6px;color:#526b8b;text-align:center;text-decoration:none;font-size:12px;font-weight:550;transition:color .18s ease,background-color .18s ease}
+.landing-screen .admin-login-inline:hover{background:#edf4ff;color:#155eef}
+.landing-screen .login-submit,.landing-screen .teacher-signup-panel .login-submit{min-height:48px;font-size:16px;font-weight:700}
+.landing-screen .login-form input,.landing-screen .teacher-signup-panel input{min-height:44px;font-family:'Pretendard Variable','Pretendard','SUIT',sans-serif;font-size:15px}
+.landing-screen .login-form label,.landing-screen .teacher-signup-panel label{font-size:13px;font-weight:600}
+.landing-screen .landing-feature-card,.landing-screen .landing-guide-panel{opacity:1;transform:translateY(0);transition:opacity .45s ease,transform .45s ease,border-color .2s ease,box-shadow .2s ease}
+.landing-screen.reveal-ready .landing-feature-card:not(.is-visible),.landing-screen.reveal-ready .landing-guide-panel:not(.is-visible){opacity:0;transform:translateY(14px)}
+.landing-screen .landing-feature-card.is-visible,.landing-screen .landing-guide-panel.is-visible{opacity:1;transform:translateY(0)}
+.landing-screen.reveal-ready .landing-feature-card:not(.is-visible),.landing-screen.reveal-ready .landing-guide-panel:not(.is-visible){opacity:1;transform:translateY(8px)}
+.landing-screen .landing-feature-card:hover,.landing-screen .landing-guide-panel:hover{border-color:#cbdcf3;box-shadow:0 8px 22px #18385e0d}
+.landing-screen a:focus-visible,.landing-screen button:focus-visible,.landing-screen input:focus-visible,.landing-screen select:focus-visible{outline:3px solid #80aaf1;outline-offset:3px}
+.landing-screen #roomCodeInput:focus-visible{outline:3px solid #80aaf1;outline-offset:1px;border-radius:5px}
+@media(max-width:1050px){.landing-header{min-height:78px}.landing-screen .landing-nav{gap:clamp(8px,1.35vw,15px)}.landing-screen .landing-nav .landing-student-login,.landing-screen .landing-nav .landing-teacher-login{min-width:98px;min-height:43px;padding-inline:15px;font-size:13px}}
+.landing-info-open{overflow:hidden}
+.landing-info-dialog[hidden]{display:none!important}
+.landing-info-dialog{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:calc(clamp(86px,9vh,108px) + 10px) 22px 20px}
+.landing-info-dialog-backdrop{position:absolute;inset:0;background:#102a665c;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:landingBackdropIn .24s ease both}
+.landing-info-dialog-panel{position:relative;z-index:1;width:min(1120px,100%);max-height:calc(100dvh - 132px);overflow:auto;overscroll-behavior:contain;padding:24px 30px 26px;border:1px solid #d6e2f1;border-radius:18px;background:#fff;box-shadow:0 24px 80px #102a6633;animation:landingDialogIn .36s cubic-bezier(.2,.7,.25,1) both}
+.landing-info-dialog-panel>header{position:sticky;top:-24px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:-24px -30px 3px;padding:20px 30px 14px;border-bottom:1px solid #e7edf5;background:#ffffffed;backdrop-filter:blur(12px)}
+.landing-info-dialog-panel>header h2{margin:3px 0 0;color:#102a66;font-size:24px;font-weight:750;letter-spacing:-.035em}
+.landing-info-dialog-close{display:grid;place-items:center;width:42px;height:42px;border:1px solid #d9e4f2;border-radius:50%;background:#fff;color:#385675;font-size:25px;line-height:1;cursor:pointer;transition:background-color .16s,transform .16s}
+.landing-info-dialog-close:hover{transform:rotate(4deg);background:#eaf3ff}
+.landing-info-dialog .landing-platform-section,.landing-info-dialog .landing-guide-section{max-width:none;padding:22px 0 0}
+.landing-info-dialog .landing-section-heading{margin-bottom:18px}
+.landing-info-dialog .landing-section-heading h2{font-size:clamp(25px,3vw,35px)}
+.landing-info-dialog .landing-section-heading>p{font-size:14px}
+.landing-info-dialog .landing-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.landing-info-dialog .landing-feature-card{min-height:165px;padding:16px}
+.landing-info-dialog .landing-feature-card h3{margin:11px 0 6px;font-size:14px}
+.landing-info-dialog .landing-feature-card p{font-size:11px;line-height:1.65}
+.landing-info-dialog .landing-guide-section{border-top:0}
+.landing-info-dialog .landing-guide-columns{gap:11px}
+.landing-info-dialog .landing-guide-panel{padding:15px}
+.landing-info-dialog .landing-guide-panel li{padding:7px 3px}
+.landing-info-dialog .landing-guide-panel li>span{width:24px;height:24px}
+.landing-info-dialog .landing-guide-panel li strong{font-size:12px}
+.landing-info-dialog .landing-guide-panel li small{font-size:10px}
+.landing-info-dialog .landing-guide-callout{margin-top:7px;padding:9px 11px;font-size:10px}
+.landing-info-dialog .landing-guide-callout strong{font-size:11px}
+.landing-info-dialog{padding-top:90px;padding-bottom:10px}
+.landing-info-dialog-panel{max-height:calc(100dvh - 104px)}
+.landing-info-dialog .landing-guide-section .landing-section-heading{margin-bottom:11px}
+.landing-info-dialog .landing-guide-section .landing-section-heading h2{margin:4px 0;font-size:clamp(25px,2.5vw,31px);line-height:1.18}
+.landing-info-dialog .landing-guide-section .landing-guide-panel{padding:12px 14px}
+.landing-info-dialog .landing-guide-section .landing-guide-panel-head{margin-bottom:5px}
+.landing-info-dialog .landing-guide-section .landing-guide-panel li{padding:5px 3px}
+.landing-info-dialog .landing-guide-section .landing-guide-callout{margin-top:5px;padding:8px 10px;font-size:10px;line-height:1.48}
+.landing-info-dialog .landing-guide-section .landing-guide-callout strong{margin-bottom:2px;font-size:11px}
+@keyframes landingBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes landingDialogIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){html,body{scroll-padding-top:117px}.landing-header{position:sticky!important;top:0;align-items:flex-start;gap:8px;min-height:0;margin-left:-17px;margin-right:-17px;padding:8px 17px 9px;background:#fffffff5}.landing-brand{width:min(100%,285px)}.landing-nav{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:5px!important}.landing-screen .landing-nav a,.landing-screen .landing-nav button{min-width:0;min-height:36px;padding:0 5px;font-size:11px;line-height:1.2}.landing-screen .landing-nav .landing-teacher-login,.landing-screen .landing-nav .landing-student-login,.landing-screen .landing-nav .landing-admin-login{min-width:0;min-height:39px;padding:0 5px;border-radius:20px;font-size:11px}.landing-screen .landing-nav .landing-admin-login{grid-column:auto}.landing-screen .landing-nav .landing-student-login{grid-column:auto}.landing-screen .landing-student-panel,.landing-screen .landing-feature-card,.landing-screen .landing-guide-panel{scroll-margin-top:120px}.landing-screen .landing-main{padding-top:18px}.landing-screen .landing-subtitle{font-size:17px}.landing-screen .landing-student-panel{padding:15px 13px 12px}.landing-screen #roomPreviewForm.landing-room-form>.landing-code-row{min-height:58px}.landing-screen #roomPreviewForm.landing-room-form>.landing-code-row .landing-student-submit{height:48px;min-height:48px;font-size:17px}.landing-screen .teacher-login-details,.landing-screen .teacher-signup-panel{scroll-margin-top:120px}.landing-screen .admin-login-inline{font-size:12px;min-height:40px;display:grid;place-items:center}.landing-info-dialog{align-items:end;padding:0 8px 8px}.landing-info-dialog-panel{width:100%;max-height:calc(100dvh - 104px);padding:17px 14px 19px;border-radius:16px}.landing-info-dialog-panel>header{top:-17px;margin:-17px -14px 0;padding:13px 14px 11px}.landing-info-dialog-panel>header h2{font-size:20px}.landing-info-dialog-close{width:38px;height:38px}.landing-info-dialog .landing-platform-section,.landing-info-dialog .landing-guide-section{padding-top:14px}.landing-info-dialog .landing-section-heading{text-align:left;margin-bottom:12px}.landing-info-dialog .landing-section-heading h2{font-size:23px}.landing-info-dialog .landing-section-heading>p{font-size:12px}.landing-info-dialog .landing-feature-grid{grid-template-columns:1fr 1fr;gap:7px}.landing-info-dialog .landing-feature-card{min-height:0;padding:10px}.landing-info-dialog .landing-feature-icon{width:31px;height:31px}.landing-info-dialog .landing-feature-icon svg{width:18px;height:18px}.landing-info-dialog .landing-feature-card h3{margin:7px 0 4px;font-size:11px}.landing-info-dialog .landing-feature-card p{font-size:9px;line-height:1.5}.landing-info-dialog .landing-guide-columns{grid-template-columns:1fr;gap:8px}.landing-info-dialog .landing-guide-panel{padding:11px}.landing-info-dialog .landing-guide-panel-head{margin-bottom:6px}.landing-info-dialog .landing-guide-panel-head h3{font-size:14px}.landing-info-dialog .landing-guide-panel li{gap:7px;padding:5px 2px}.landing-info-dialog .landing-guide-panel li>span{width:21px;height:21px;font-size:8px}.landing-info-dialog .landing-guide-panel li strong{font-size:10px}.landing-info-dialog .landing-guide-panel li small{font-size:9px}.landing-info-dialog .landing-guide-callout{margin-top:5px;padding:7px 8px;font-size:9px;line-height:1.45}.landing-info-dialog .landing-guide-callout strong{font-size:10px}.landing-info-dialog{padding-top:0}.landing-info-dialog .landing-guide-panel{padding:8px}.landing-info-dialog .landing-guide-panel li{padding:3px 2px}.landing-info-dialog .landing-guide-panel li>span{width:18px;height:18px}.landing-info-dialog .landing-guide-panel li strong{font-size:9px}.landing-info-dialog .landing-guide-panel li small{font-size:8px}.landing-info-dialog .landing-guide-callout{padding:6px;font-size:8px}.landing-info-dialog .landing-guide-callout strong{font-size:9px}}
+@media(prefers-reduced-motion:reduce){html,body{scroll-behavior:auto!important}.landing-screen *{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}.landing-screen.reveal-ready .landing-feature-card:not(.is-visible),.landing-screen.reveal-ready .landing-guide-panel:not(.is-visible){opacity:1;transform:none}}

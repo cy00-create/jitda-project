@@ -1,0 +1,87 @@
+/* Final brand pass: explicit component selectors beat legacy per-component green rules. */
+:root{--brand-blue:#155eef;--brand-blue-soft:#eaf3ff;--brand-navy:#102a66;--brand-yellow:#ffd83d}
+#appShell .roster-card .roster-sort-button.active{color:#155eef!important;background:#eaf3ff!important}
+#appShell .roster-card .roster-sort-button.active span{color:#155eef!important}
+#appShell .roster-card .student-status-connected td{background:#edf4ff!important;color:#294d78}
+#appShell .roster-card .student-status-unassigned td{background:#f3f7fc!important;color:#506985}
+#appShell .roster-card .student-status-disabled td{background:#f3f5f8!important;color:#758196}
+#appShell .roster-card .state-badge.state-good,#appShell .roster-card .state-badge.approved,#appShell .roster-card .student-status-connected .state-badge{border-color:#d2e2f6!important;background:#eaf3ff!important;color:#315f99!important}
+#appShell .roster-card .roster-sort-hint{border-color:#d8e5f4;background:#f2f7fd;color:#617895}
+#appShell .growth-page .growth-warning{border-color:#d8e5f4!important;background:#f1f6fc!important;color:#506a88!important}
+#appShell .growth-page .growth-selection-summary strong{color:#294f7d!important}
+#appShell .growth-page .growth-insight-grid .dashboard-insight-card{border-color:#dce7f4!important;background:#fff!important}
+#appShell .growth-page .growth-participation-row:hover,#appShell .growth-page .growth-timeline-item:hover{background:#f1f6fc!important}
+#appShell .growth-page .growth-participation-row>i{background:#e9f0f8!important}
+#appShell .growth-page .growth-participation-row>i b{background:#5b86b4!important}
+#appShell .growth-page .growth-participation-row>strong{color:#315f99!important}
+#appShell .growth-page .stage-legend button:hover{background:#edf4fc!important}
+#appShell .growth-page .stage-legend i{background:var(--stage-color)!important}
+#appShell .growth-page .growth-status.confirmed{border-color:#cbdcf1!important;background:#eaf3ff!important;color:#315f99!important}
+#appShell .growth-page .growth-status.review{border-color:#ead89b!important;background:#fff7dc!important;color:#745b1f!important}
+#appShell .growth-page .growth-status.limited{border-color:#e1e7ee!important;background:#f1f4f7!important;color:#67778b!important}
+#appShell .growth-page .growth-summary-block{border-color:#dce7f4!important;background:linear-gradient(135deg,#f4f8fd,#fff)!important}
+#appShell .growth-page .growth-section-title>span,#appShell .growth-page .growth-analysis-section>summary>span:first-child,#appShell .growth-page .growth-simple-section-title>span{background:#eaf3ff!important;color:#155eef!important}
+#appShell .growth-page .growth-section-title h4,#appShell .growth-page .growth-simple-section-title h4,#appShell .growth-page .growth-analysis-section>summary strong{color:#213f68!important}
+#appShell .growth-page .growth-analysis-section{border-color:#dfe7f0!important;background:#fff!important}
+#appShell .growth-page .growth-activity-card,#appShell .growth-page .growth-competency-card,#appShell .growth-page .growth-feedback-card{border-color:#e3eaf2!important;background:#fbfdff!important}
+#appShell .growth-page .growth-activity-title>span:first-child{background:#eaf3ff!important;color:#155eef!important}
+#appShell .growth-page .growth-activity-title strong,#appShell .growth-page .growth-competency-card>div strong{color:#294563!important}
+#appShell .growth-page .growth-activity-meaning{background:#eff6fd!important}
+#appShell .growth-page .growth-activity-meaning>strong{color:#315f99!important}
+#appShell .growth-page .growth-evidence{background:#f0f5fb!important}
+#appShell .growth-page .growth-evidence summary{color:#315f99!important}
+#appShell .growth-page .growth-evidence li{border-left-color:#77a3d7!important}
+#appShell .growth-page .growth-evidence-label,#appShell .growth-page .question-level-score{color:#315f99!important}
+#appShell .growth-page .growth-record-section{border-color:#d1e0f1!important}
+#appShell .growth-page .growth-record-highlight{border-color:#d5e4f5!important;background:linear-gradient(145deg,#eef5fd,#fbfdff)!important}
+#appShell .growth-page .growth-record-highlight>p{color:#243e62!important}
+#appShell .growth-page .growth-team-context-notice{background:#f1f5f9!important;color:#687a91!important}
+#appShell .student-mentor-page .conversation{background:#f1f6fc!important}
+#appShell .student-mentor-page .message-meta{color:#73849a!important}
+#appShell .student-mentor-page .message-meta strong{color:#315f99!important}
+#appShell .student-mentor-page .message-meta span{color:#8c9aab!important}
+#appShell .student-mentor-page .message-bubble{border-color:#dfe7f0!important;background:#fff!important;box-shadow:0 2px 5px #213b5b0a!important}
+#appShell .student-mentor-page .message-bubble p{color:#263b56!important}
+#appShell .student-mentor-page .user-message .message-bubble{border-color:#bfd5f1!important;background:#e5f0ff!important}
+#appShell .student-mentor-page .user-message .message-bubble p{color:#203b61!important}
+#appShell .student-mentor-page .assistant-avatar,#appShell .student-mentor-page .student-message-avatar{border-color:#d4e2f2!important;background:#edf4fb!important;color:#315f99!important}
+#appShell .student-mentor-page .student-message-avatar{border-color:#bfd5f1!important;background:#dceaff!important;color:#234f83!important}
+#appShell .student-mentor-page .student-stage-heading{color:#75869c!important}
+#appShell .student-mentor-page .student-stage-heading strong{color:#315f99!important}
+#appShell .student-mentor-page .student-stage-card .stage-node.active{color:#155eef!important}
+#appShell .student-mentor-page .student-stage-card .stage-node.active>span{border-color:#155eef!important;background:#155eef!important;box-shadow:0 0 0 3px #eaf3ff!important}
+#appShell .student-mentor-page .student-stage-card .stage-node.done>span{border-color:#cbdcf0!important;background:#eaf3ff!important;color:#315f99!important}
+#appShell .student-mentor-page .student-stage-card .stage-link.filled{background:#7da4d8!important}
+#appShell .student-mentor-page .student-mentor-purpose,#appShell .student-mentor-page .student-thinking-first-hint{border-left-color:#155eef!important;background:#edf4fc!important;color:#4d6685!important}
+#appShell .student-mentor-page .student-mentor-purpose strong,#appShell .student-mentor-page .student-thinking-first-hint strong{color:#244d7d!important}
+#appShell .student-mentor-page .student-to-mentor-label{color:#315f99!important}
+#appShell .student-mentor-page .student-team-shared-note{background:#eef4fb!important;color:#657a94!important}
+#appShell .student-mentor-page .chat-form button,#appShell .student-mentor-page .chat-send-button{border-color:#155eef!important;background:#155eef!important;color:#fff!important}
+#appShell .student-mentor-page .chat-form button:hover,#appShell .student-mentor-page .chat-send-button:hover{background:#104dcc!important}
+#appShell .student-mentor-page input[type=checkbox],#appShell .student-mentor-page input[type=radio]{accent-color:#155eef!important}
+/* Research review: elevated warnings use calm navy/amber, not red; danger/error semantics stay red. */
+#appShell .process-page .process-scope-sticky{border-color:#d7e4f3!important;background:#ffffffef!important;box-shadow:0 4px 14px #203b5b0b!important}
+#appShell .process-page .process-scope-caption span{color:#315f99!important}
+#appShell .process-page .process-scope-sticky .scope-project-tab.selected,#appShell .process-page .process-scope-sticky .scope-class-tab.selected{border-color:#8bb1e7!important;background:#eaf3ff!important;color:#155eef!important}
+#appShell .process-page .diagnostic-trust-note{border-left-color:#155eef!important;background:#edf4fc!important;color:#405b79!important}
+#appShell .process-page .diagnostic-trust-note strong{color:#102a66!important}
+#appShell .process-page .diagnostic-metrics article{border-color:#e0e7ef!important;background:#fff!important}
+#appShell .process-page .diagnostic-metrics article strong{color:#102a66!important}
+#appShell .process-page .diagnostic-metrics .metric-support,#appShell .process-page .diagnostic-metrics .metric-ethics,#appShell .process-page .diagnostic-metrics .metric-safety{border-color:#e8d89c!important;background:#fff7dc!important}
+#appShell .process-page .diagnostic-metrics .metric-support strong,#appShell .process-page .diagnostic-metrics .metric-ethics strong,#appShell .process-page .diagnostic-metrics .metric-safety strong{color:#71581c!important}
+#appShell .process-page .diagnostic-priority-list .priority-row.urgent,#appShell .process-page .diagnostic-priority-list .priority-row.safety{border-color:#e4d394!important;background:#fff9e7!important}
+#appShell .process-page .diagnostic-priority-list .priority-row.urgent .priority-kind,#appShell .process-page .diagnostic-priority-list .priority-row.safety .priority-kind{border-color:#e2cc7a!important;background:#fff0b8!important;color:#665019!important}
+#appShell .process-page .diagnostic-flag.safety,#appShell .process-page .diagnostic-flag.ethics,#appShell .process-page .teacher-diagnostic-group.intervention{border-color:#e7d89f!important;background:#fff9e8!important}
+#appShell .process-page .diagnostic-flag.safety .diagnostic-flag-type,#appShell .process-page .diagnostic-flag.ethics .diagnostic-flag-type,#appShell .process-page .teacher-diagnostic-group.intervention>header{color:#6b571e!important}
+#appShell .process-page .teacher-diagnostic-group.intervention{border-top-color:#d5bd61!important}
+#appShell .process-page .research-review-summary .ease-summary{border-left-color:#155eef!important}
+#appShell .process-page .research-review-summary .ease-summary>strong{color:#315f99!important}
+#appShell .process-page .diagnostic-narrative-item.strength{border-left-color:#6e9bd3!important}
+#appShell .process-page .teacher-quality-section>summary{color:#315f99!important}
+#appShell .process-page .teacher-quality-section>summary::-webkit-details-marker{color:#155eef!important}
+#appShell .process-page .quality-graph-track i{background:#155eef!important;box-shadow:0 0 0 2px #155eef,0 2px 5px #203b2860!important}
+#appShell .process-page .quality-graph-row>strong{color:#244f81!important}
+#appShell .process-page .diagnostic-inline-evidence a,#appShell .process-page .diagnostic-evidence-message a{color:#155eef!important}
+#appShell .transcript-stage-button.active,#appShell .transcript-stage-button.has-transcript:hover{border-color:#86aee5!important;background:#eaf3ff!important;color:#155eef!important}
+#appShell .transcript-stage-button.active>i{background:#155eef!important;color:#fff!important}
+#appShell .transcript-stage-button:focus-visible,#appShell .diagnostic-evidence-message:focus-visible,#appShell .run-research-diagnostics:focus-visible{outline-color:#155eef!important}
