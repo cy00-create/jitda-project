@@ -2321,13 +2321,13 @@ async function handler(req, res) {
   if (teamPatch && req.method === 'DELETE') {
     const user = requireRole(req, res, 'teacher'); if (!user) return;
     const team = state.teams.find((item) => item.id === teamPatch[1] && ownProject(user, item.projectId)); if (!team) return sendJson(res, 404, { error: '담당 연구팀을 찾을 수 없습니다.' });
-    const hasRecords = teamMessages(team.id).length || state.attachments.some((item) => item.teamId === team.id);
-    if (hasRecords && !(demoAuthEnabled && team.demo)) return sendJson(res, 409, { error: '대화나 첨부 기록이 있는 팀은 삭제할 수 없습니다. 기록 보존을 위해 교사 대시보드에서 팀 상태를 관리해 주세요.' });
+    const hasResearchRecords = teamMessages(team.id).length
+      || state.attachments.some((item) => item.teamId === team.id)
+      || state.growthDrafts.some((item) => item.teamId === team.id);
+    if (hasResearchRecords) return sendJson(res, 409, { error: '대화·첨부·성장 분석 기록이 있는 팀은 삭제할 수 없습니다. 연구 기록을 보존해 주세요.' });
+    if (state.materials.some((item) => item.scope === 'team' && item.teamId === team.id)) return sendJson(res, 409, { error: '팀 전용 자료가 등록된 팀은 삭제할 수 없습니다. 먼저 팀 전용 자료를 정리해 주세요.' });
     for (const account of state.users.filter((item) => item.teamId === team.id)) { account.teamId = null; account.registrationComplete = false; }
     state.teams = state.teams.filter((item) => item.id !== team.id);
-    if (team.demo && demoAuthEnabled) {
-      state.messages = state.messages.filter((item) => item.teamId !== team.id); state.attachments = state.attachments.filter((item) => item.teamId !== team.id); state.growthDrafts = state.growthDrafts.filter((item) => item.teamId !== team.id);
-    }
     state.activities.push({ id: randomUUID(), projectId: team.projectId, classId: team.classId, teamId: team.id, type: 'team-removed', message: `${team.name} 연구팀 방 삭제`, createdAt: new Date().toISOString() });
     await persist(); return sendJson(res, 200, { ok: true });
   }

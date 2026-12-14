@@ -2201,6 +2201,20 @@ function bindStudents() {
 }
 
 function bindTeamAdmin() {
+  $$('.team-room-card').forEach((card) => {
+    if ($('[data-delete-team]', card)) return;
+    const teamId = card.dataset.teamId;
+    const team = data.teams.find((item) => item.id === teamId);
+    const actions = $('.team-room-card-actions', card);
+    if (!team || !actions) return;
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'team-room-delete';
+    deleteButton.dataset.deleteTeam = team.id;
+    deleteButton.setAttribute('aria-label', `${team.name} 연구팀 삭제`);
+    deleteButton.textContent = '팀 삭제';
+    actions.append(deleteButton);
+  });
   $('#teamRoomSearch')?.addEventListener('input', (event) => {
     teamRoomSearchValue = event.target.value;
     const query = teamRoomSearchValue.trim().toLocaleLowerCase();
@@ -2269,10 +2283,33 @@ function bindTeamAdmin() {
     try { await api(`/api/teacher/teams/${button.dataset.roomToggle}/room`, { method: 'PATCH', body: JSON.stringify({ active }) }); await refreshData(); renderView('students'); toast(active ? '팀 코드와 현재 코드 세션을 새로 열었습니다.' : '팀 코드를 중지하고 현재 코드 세션을 종료했습니다.'); }
     catch (error) { toast(error.message); }
   }));
-  $$('[data-delete-team]').forEach((button) => button.addEventListener('click', async () => {
-    if (!window.confirm('해당 팀에 저장된 대화·첨부가 있으면 삭제할 수 없습니다. 팀 방을 삭제할까요?')) return;
-    try { await api(`/api/teacher/teams/${button.dataset.deleteTeam}`, { method: 'DELETE' }); await refreshData(); studentsData = await api('/api/teacher/students'); renderView('students'); toast('비어 있는 연구팀 방을 삭제했습니다.'); }
-    catch (error) { toast(error.message); }
+  $$('[data-delete-team]').forEach((button) => button.addEventListener('click', () => {
+    const team = data.teams.find((item) => item.id === button.dataset.deleteTeam);
+    if (!team) return;
+    $('#teamDeleteDialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'teamDeleteDialog';
+    overlay.className = 'student-roster-action-overlay';
+    overlay.innerHTML = `<div class="student-roster-action-backdrop" data-team-delete-cancel></div><section class="student-roster-action-dialog" role="dialog" aria-modal="true" aria-labelledby="teamDeleteTitle"><header><div><span>연구팀 편성 관리</span><h2 id="teamDeleteTitle">연구팀 삭제</h2></div><button type="button" class="student-roster-action-close" data-team-delete-cancel aria-label="닫기">×</button></header><p>‘${esc(team.name)}’ 팀을 삭제할까요? 연구 대화·첨부 자료·성장 분석 기록 또는 팀 전용 자료가 있는 팀은 삭제할 수 없습니다.</p><div class="student-roster-action-student"><strong>${esc(team.projectName || '')} · ${esc(team.className || '')}</strong><span>삭제해도 학생 명단은 남고, 팀원은 미배정 상태가 됩니다.</span></div><footer><button type="button" class="student-roster-action-cancel" data-team-delete-cancel>취소</button><button type="button" class="student-roster-action-confirm is-danger" data-team-delete-confirm>연구팀 삭제</button></footer></section>`;
+    document.body.append(overlay);
+    const close = () => overlay.remove();
+    $$('[data-team-delete-cancel]', overlay).forEach((control) => control.addEventListener('click', close));
+    overlay.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+    $('[data-team-delete-confirm]', overlay)?.addEventListener('click', async (event) => {
+      const confirmButton = event.currentTarget;
+      confirmButton.disabled = true;
+      try {
+        await api(`/api/teacher/teams/${encodeURIComponent(team.id)}`, { method: 'DELETE' });
+        close();
+        await refreshData();
+        studentsData = await api('/api/teacher/students');
+        renderView('students');
+        toast('연구팀을 삭제하고 팀원을 미배정 상태로 변경했습니다.');
+      } catch (error) {
+        confirmButton.disabled = false;
+        toast(error.message || '연구팀을 삭제하지 못했습니다.');
+      }
+    });
   }));
   $$('[data-student-rename]').forEach((button) => button.addEventListener('click', async () => {
     const student = studentsData?.students.find((item) => item.id === button.dataset.studentRename); if (!student) return;
