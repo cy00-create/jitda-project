@@ -3757,7 +3757,13 @@ async function start() {
   } catch {}
   try {
     const { user: existingUser } = await api('/api/auth/me');
-    if (existingUser?.role === 'admin') { window.location.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin.html'; }
+    if (existingUser?.role === 'admin') {
+      // Keep the public landing page as the default route, even for an authenticated admin.
+      // The platform-admin screen is opened only from its explicit link/menu.
+      user = null;
+      $('#loginScreen').hidden = false;
+      $('#appShell').hidden = true;
+    }
     else if (existingUser?.role === 'teacher' && existingUser.mustChangePassword) { user = existingUser; $('#loginScreen').hidden = true; $('#forcePasswordScreen').hidden = false; }
     else if (existingUser) { user = existingUser; await refreshData(); openApp(); }
     else signOutLocal();
