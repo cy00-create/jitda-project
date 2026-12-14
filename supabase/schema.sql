@@ -113,6 +113,15 @@ create table if not exists public.student_room_sessions (
 alter table public.student_room_sessions enable row level security;
 revoke all on public.student_room_sessions from anon, authenticated;
 
+create table if not exists public.team_chat_locks (
+  team_id uuid primary key references public.teams(id) on delete cascade,
+  auth_user_id uuid not null references auth.users(id) on delete cascade,
+  acquired_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+alter table public.team_chat_locks enable row level security;
+revoke all on public.team_chat_locks from anon, authenticated;
+
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   legacy_id text unique,
@@ -313,6 +322,44 @@ as $$
       and s.expires_at > now()
   )
 $$;
+
+create or replace function public.acquire_team_chat_slot(target_team_id uuid, target_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  acquired boolean := false;
+begin
+  if not exists (
+    select 1 from public.student_room_sessions s
+    where s.auth_user_id = target_user_id and s.team_id = target_team_id and s.expires_at > now()
+  ) then
+    return false;
+  end if;
+  insert into public.team_chat_locks(team_id, auth_user_id, acquired_at, expires_at)
+  values (target_team_id, target_user_id, now(), now() + interval '90 seconds')
+  on conflict (team_id) do update
+    set auth_user_id = excluded.auth_user_id, acquired_at = excluded.acquired_at, expires_at = excluded.expires_at
+    where public.team_chat_locks.expires_at < now()
+  returning true into acquired;
+  return coalesce(acquired, false);
+end;
+$$;
+
+create or replace function public.release_team_chat_slot(target_team_id uuid, target_user_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.team_chat_locks where team_id = target_team_id and auth_user_id = target_user_id
+$$;
+revoke all on function public.acquire_team_chat_slot(uuid, uuid) from public;
+revoke all on function public.release_team_chat_slot(uuid, uuid) from public;
+grant execute on function public.acquire_team_chat_slot(uuid, uuid) to service_role;
+grant execute on function public.release_team_chat_slot(uuid, uuid) to service_role;
 
 create or replace function public.can_access_team(target_team_id uuid)
 returns boolean
