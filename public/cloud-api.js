@@ -27,7 +27,7 @@ async function currentProfile() {
     email: authUser.email || '',
     name: profile.display_name || authUser.email || '교사',
     schoolName: profile.school_name || '',
-    role: profile.is_admin ? 'teacher' : profile.role,
+    role: profile.is_admin || profile.role === 'admin' ? 'admin' : profile.role,
     isAdmin: Boolean(profile.is_admin),
     approvalStatus: profile.approval_status || 'approved'
   };
@@ -207,7 +207,7 @@ export async function supabaseApi(path, options = {}) {
     if (error) throw fail('이메일 또는 비밀번호를 확인해 주세요.', 401);
     try {
       const user = await currentProfile();
-      if (body.portal === 'teacher' && user.role !== 'teacher') throw fail('교사 계정으로 등록되지 않은 계정입니다.', 403);
+      if (body.portal === 'teacher' && !['teacher', 'admin'].includes(user.role)) throw fail('교사 계정으로 등록되지 않은 계정입니다.', 403);
       if (body.portal === 'student' && user.role !== 'student') throw fail('학생 계정은 학생 입장에서 로그인해 주세요.', 403);
       return { handled: true, data: { user } };
     } catch (error) {
@@ -222,6 +222,26 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/dashboard' && method === 'GET') return { handled: true, data: await loadTeacherDashboard(await currentProfile()) };
+  if (route === '/api/admin/teachers' && method === 'GET') {
+    const user = await currentProfile();
+    if (user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
+    const { data, error } = await supabase.from('profiles').select('id, email, display_name, school_name, approval_status, disabled, created_at, updated_at').eq('role', 'teacher').order('created_at', { ascending: false });
+    if (error) throw fail('교사 가입 목록을 불러오지 못했습니다.', 503);
+    return { handled: true, data: { teachers: data || [] } };
+  }
+  const adminTeacherRoute = route.match(/^\/api\/admin\/teachers\/([\w-]+)\/approval$/);
+  if (adminTeacherRoute && method === 'PATCH') {
+    const user = await currentProfile();
+    if (user.role !== 'admin') throw fail('플랫폼 관리자 권한이 필요합니다.', 403);
+    const status = String(body.status || '');
+    if (!['approved', 'rejected', 'pending'].includes(status)) throw fail('올바른 가입 승인 상태를 선택해 주세요.');
+    const { data: teacher, error: teacherError } = await supabase.from('profiles').select('id, role, email').eq('id', adminTeacherRoute[1]).maybeSingle();
+    if (teacherError || !teacher || teacher.role !== 'teacher') throw fail('교사 가입 계정을 찾지 못했습니다.', 404);
+    const { error } = await supabase.from('profiles').update({ approval_status: status, updated_at: new Date().toISOString() }).eq('id', teacher.id);
+    if (error) throw fail(error.message, 400);
+    await supabase.from('audit_events').insert({ actor_id: user.id, action: `teacher-${status}`, target_type: 'profile', target_legacy_id: teacher.id, detail: { email: teacher.email } });
+    return { handled: true, data: { ok: true, status } };
+  }
   if (route === '/api/auth/student/room-preview' && method === 'POST') {
     return { handled: true, data: await studentRoomFunction({ action: 'preview', code: body.code }) };
   }

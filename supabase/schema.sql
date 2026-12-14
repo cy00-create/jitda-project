@@ -9,6 +9,7 @@ create table if not exists public.profiles (
   legacy_id text unique,
   role text not null check (role in ('teacher', 'student', 'admin')),
   is_admin boolean not null default false,
+  email text not null default '',
   approval_status text not null default 'approved' check (approval_status in ('pending', 'approved', 'rejected')),
   display_name text not null default '',
   school_name text not null default '',
@@ -18,6 +19,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 alter table public.profiles add column if not exists is_admin boolean not null default false;
+alter table public.profiles add column if not exists email text not null default '';
 alter table public.profiles add column if not exists approval_status text not null default 'approved';
 
 create table if not exists public.projects (
@@ -219,10 +221,11 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, role, approval_status, display_name, school_name, metadata)
+  insert into public.profiles (id, role, email, approval_status, display_name, school_name, metadata)
   values (
     new.id,
     case when new.raw_user_meta_data ->> 'signup_role' = 'teacher' then 'teacher' else 'student' end,
+    coalesce(new.email, ''),
     case when new.raw_user_meta_data ->> 'signup_role' = 'teacher' then 'pending' else 'approved' end,
     coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1), '학생'),
     coalesce(new.raw_user_meta_data ->> 'school_name', ''),
@@ -583,6 +586,8 @@ with check (actor_id = (select auth.uid()) and public.has_admin_access());
 
 grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
+revoke update on public.profiles from authenticated;
+grant update (approval_status, updated_at) on public.profiles to authenticated;
 grant select, insert, update, delete on public.projects, public.classes, public.student_roster, public.teams, public.team_members to authenticated;
 grant select, insert, update, delete on public.team_access to authenticated;
 grant select, insert, update, delete on public.messages, public.attachments, public.materials, public.activities, public.growth_drafts, public.audit_events to authenticated;

@@ -1,7 +1,8 @@
 -- Run only after signing up with this email through the Supabase-backed app.
 -- This is a fresh account setup; it does not import any previous data.
 update public.profiles as profile
-set role = 'teacher',
+set role = 'admin',
+    email = lower(auth_user.email),
     is_admin = true,
     approval_status = 'approved',
     updated_at = now()
@@ -24,11 +25,11 @@ select
   exists(select 1 from auth_account) as supabase_auth_account_exists,
   coalesce((select email_confirmed_at is not null from auth_account), false) as email_confirmed,
   exists(select 1 from profile_status) as profile_exists,
-  coalesce((select is_admin and role = 'teacher' and approval_status = 'approved' from profile_status), false) as ready_admin_account,
+  coalesce((select is_admin and role = 'admin' and approval_status = 'approved' from profile_status), false) as ready_admin_account,
   case
     when not exists(select 1 from auth_account) then 'Supabase Authentication > Users에서 이메일 계정을 먼저 만들어 주세요.'
     when not coalesce((select email_confirmed_at is not null from auth_account), false) then 'Supabase Authentication에서 이메일을 확인(Confirm)해 주세요.'
     when not exists(select 1 from profile_status) then 'schema.sql을 다시 실행해 프로필 자동 생성 트리거를 적용해 주세요.'
-    when coalesce((select is_admin and role = 'teacher' and approval_status = 'approved' from profile_status), false) then '관리자 설정이 완료됐습니다.'
+    when coalesce((select is_admin and role = 'admin' and approval_status = 'approved' from profile_status), false) then '플랫폼 관리자 설정이 완료됐습니다.'
     else 'bootstrap-admin.sql을 다시 실행해 주세요.'
   end as next_step;

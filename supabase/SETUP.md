@@ -16,8 +16,8 @@
 1. 최신 `schema.sql`을 Supabase SQL Editor에서 실행합니다.
 2. 미리보기 주소에 `?cloud=1`을 붙여 열고, 교사 가입 메뉴에서 관리자 계정으로 사용할 이메일을 가입합니다.
 3. Supabase가 확인 이메일을 보내면 먼저 이메일을 확인합니다.
-4. `bootstrap-admin.sql`을 SQL Editor에서 실행해 확인된 `cy0459@ewhain.net` 계정을 첫 관리자 겸 교사로 승인합니다.
-5. 미리보기 `?cloud=1` 화면에서 로그인합니다.
+4. `bootstrap-admin.sql`을 SQL Editor에서 실행해 확인된 `cy0459@ewhain.net` 계정을 플랫폼 관리자로 설정합니다. 이 계정은 교사 작업공간에 들어가지 않고 별도 관리자 화면에서 가입 신청을 승인합니다.
+5. 미리보기 `?cloud=1` 화면에서 이 계정으로 로그인하면 `/admin.html?cloud=1`의 플랫폼 관리자 승인 화면이 열립니다.
 
 ## 현재 전환 범위
 
@@ -25,7 +25,7 @@
 
 1. Supabase `Authentication → Sign In / Providers`에서 `Anonymous Sign-Ins`를 켭니다. 학생은 이메일 없이 입장 코드와 이름으로 접속합니다.
 2. 저장소 루트에서 `npm run deploy:supabase`를 실행하면 학생 입장·채팅 함수를 배포하고 `UPSTAGE_API_KEY`를 CLI가 임시 권한 제한 파일로 Supabase Edge Function secret에 등록합니다. Supabase CLI용 `sbp_` Personal Access Token과 Project Ref가 환경변수로 필요합니다. 토큰이 없으면 로컬에서 Supabase CLI로 로그인한 뒤 직접 배포할 수 있습니다. `verify_jwt = false`는 코드 확인 화면에 필요하며, 함수 내부에서는 학생 토큰과 팀 연결을 직접 검증합니다.
-3. 미리보기 `?cloud=1`에서 교사 로그인 후 학급·명단·팀을 만듭니다. 학생은 팀 입장 코드로 연결할 수 있습니다.
+3. 플랫폼 관리자는 `/admin.html?cloud=1`에서 교사 가입을 승인합니다. 승인된 교사는 자신의 Supabase Auth 계정으로 교사 로그인 후 학급·명단·팀을 만들 수 있습니다. 관리자는 별도 플랫폼 운영 역할입니다.
 4. 학생 질문/AI 응답은 `mentor-chat` 함수가 담당하며 Upstage 키는 비밀로 유지됩니다. 배포 스크립트는 키를 출력하거나 명령 인자로 넘기지 않고, 권한 제한한 임시 파일을 사용한 뒤 지웁니다.
 
-학생 질문·AI 응답, 첨부, Realtime 채팅은 `mentor-chat` Edge Function으로 처리합니다. 함수에는 `UPSTAGE_API_KEY`를 Secret으로 등록해야 합니다. 성장 분석 및 기존 관리 콘솔은 아직 이전 중이고, XLSX 출석부 미리보기는 클라우드 모드에서 지원하지 않습니다. 이 남은 기능의 이전과 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.
+학생 질문·AI 응답, 첨부, Realtime 채팅은 `mentor-chat` Edge Function으로 처리합니다. 함수에는 `UPSTAGE_API_KEY`를 Secret으로 등록해야 합니다. 성장 분석은 아직 이전 중이고, XLSX 출석부 미리보기는 클라우드 모드에서 지원하지 않습니다. 이 남은 기능의 이전과 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.

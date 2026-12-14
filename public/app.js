@@ -122,7 +122,7 @@ async function login(email, password, portal = 'teacher') {
   try {
     const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password, portal }) });
     user = result.user;
-    if (user.role === 'admin') { window.location.href = '/admin.html'; return; }
+    if (user.role === 'admin') { window.location.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin.html'; return; }
     if (user.mustChangePassword) { $('#loginScreen').hidden = true; $('#forcePasswordScreen').hidden = false; return; }
     await refreshData(); openApp();
   } catch (error) { $('#loginError').textContent = error.message; }
@@ -130,7 +130,7 @@ async function login(email, password, portal = 'teacher') {
 }
 
 function openApp() {
-  if (user?.role === 'admin') { window.location.href = '/admin.html'; return; }
+  if (user?.role === 'admin') { window.location.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin.html'; return; }
   if (user?.role === 'student' && data?.demoNoSave) user.noSaveDemo = true;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   $('#forcePasswordScreen').hidden = true;
@@ -3217,7 +3217,7 @@ if (legacyAdminLink && supabaseAppMode) {
     const note = document.createElement('p');
     note.id = 'supabaseLoginHelp';
     note.className = 'signup-approval-note';
-    note.textContent = 'Supabase 연결 모드입니다. 기존 관리자 화면에서 발급한 임시 비밀번호가 아니라, Supabase Auth 계정의 비밀번호로 로그인해 주세요. 관리자 계정도 교사 로그인 후 수업 및 프로젝트 메뉴를 사용합니다.';
+    note.textContent = 'Supabase 연결 모드입니다. 기존 관리자 화면의 임시 비밀번호는 사용할 수 없어요. 교사 계정은 Supabase Auth 비밀번호로 로그인하고, 플랫폼 관리자 계정은 별도 교사 가입 승인 화면으로 이동합니다.';
     loginForm.insertBefore(note, $('#loginError'));
   }
 } else {
@@ -3325,7 +3325,9 @@ window.addEventListener('hashchange', () => {
 const loginFormButton = $('#loginSubmit');
 if (loginFormButton && !$('.admin-login-inline', loginFormButton.parentElement)) {
   const adminLink = document.createElement('a');
-  adminLink.className = 'admin-login-inline'; adminLink.href = '/admin'; adminLink.textContent = '관리자이신가요? 관리자 로그인';
+  adminLink.className = 'admin-login-inline';
+  adminLink.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin';
+  adminLink.textContent = supabaseAppMode ? '플랫폼 관리자 로그인' : '관리자이신가요? 관리자 로그인';
   loginFormButton.after(adminLink);
 }
 const legacyForgotPasswordLink = $('.forgot-password-link');
@@ -3487,7 +3489,7 @@ async function start() {
   } catch {}
   try {
     const { user: existingUser } = await api('/api/auth/me');
-    if (existingUser?.role === 'admin') { window.location.href = '/admin.html'; }
+    if (existingUser?.role === 'admin') { window.location.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin.html'; }
     else if (existingUser?.role === 'teacher' && existingUser.mustChangePassword) { user = existingUser; $('#loginScreen').hidden = true; $('#forcePasswordScreen').hidden = false; }
     else if (existingUser) { user = existingUser; await refreshData(); openApp(); }
     else signOutLocal();
