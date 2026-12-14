@@ -175,6 +175,17 @@ async function teacherOwnedTeam(teamId, teacherId) {
   return data;
 }
 
+async function studentRoomFunction(body) {
+  const { data, error } = await supabase.functions.invoke('student-room', { body });
+  if (!error) return data;
+  let message = error.message || '학생 입장 요청을 처리하지 못했습니다.';
+  try {
+    const detail = await error.context?.json();
+    if (detail?.error) message = detail.error;
+  } catch {}
+  throw fail(message, error.context?.status || 400);
+}
+
 export async function supabaseApi(path, options = {}) {
   const method = String(options.method || 'GET').toUpperCase();
   const body = bodyOf(options);
@@ -211,6 +222,23 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/dashboard' && method === 'GET') return { handled: true, data: await loadTeacherDashboard(await currentProfile()) };
+  if (route === '/api/auth/student/room-preview' && method === 'POST') {
+    return { handled: true, data: await studentRoomFunction({ action: 'preview', code: body.code }) };
+  }
+  if (route === '/api/auth/student/room-login' && method === 'POST') {
+    const { data: anonymousSession, error: signInError } = await supabase.auth.signInAnonymously();
+    if (signInError || !anonymousSession.user) throw fail('익명 학생 로그인이 꺼져 있거나 사용할 수 없습니다. Supabase Authentication 설정을 확인해 주세요.', 503);
+    try {
+      const result = await studentRoomFunction({ action: 'bind', code: body.code, memberId: body.memberId });
+      return { handled: true, data: result };
+    } catch (error) {
+      await supabase.auth.signOut();
+      throw error;
+    }
+  }
+  if (route === '/api/student/workspace' && method === 'GET') {
+    return { handled: true, data: await studentRoomFunction({ action: 'workspace' }) };
+  }
   if (route === '/api/teacher/projects' && method === 'POST') {
     const user = await currentProfile();
     if (user.role !== 'teacher') throw fail('교사 권한이 필요합니다.', 403);

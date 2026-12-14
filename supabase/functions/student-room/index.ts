@@ -1,0 +1,171 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+
+const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const service = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+const headers = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json; charset=utf-8'
+};
+
+const response = (status: number, payload: Record<string, unknown>) => new Response(JSON.stringify(payload), { status, headers });
+const fail = (status: number, message: string) => response(status, { error: message });
+const safeCode = (input: unknown) => String(input || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const recentPreviewAttempts = new Map<string, number[]>();
+
+function previewRateLimited(request: Request) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const now = Date.now();
+  const recent = (recentPreviewAttempts.get(ip) || []).filter((time) => now - time < 60_000);
+  recent.push(now);
+  recentPreviewAttempts.set(ip, recent);
+  return recent.length > 30;
+}
+
+async function activeRoom(code: string) {
+  if (code.length < 4) throw new Error('입장 코드를 확인해 주세요.');
+  const { data: access, error: accessError } = await service.from('team_access')
+    .select('team_id, active, code_version, join_count, room_entries')
+    .eq('room_code', code).maybeSingle();
+  if (accessError || !access || !access.active) throw new Error('입장 코드가 일치하지 않거나 사용 중지 상태입니다.');
+  const { data: team, error: teamError } = await service.from('teams')
+    .select('id, project_id, class_id, name, status, topic, research_type, metadata')
+    .eq('id', access.team_id).maybeSingle();
+  if (teamError || !team || team.status !== 'approved') throw new Error('현재 입장할 수 있는 연구팀을 찾지 못했습니다.');
+  const [{ data: project }, { data: classItem }, { data: members, error: membersError }] = await Promise.all([
+    service.from('projects').select('id, name, owner_id, metadata').eq('id', team.project_id).maybeSingle(),
+    service.from('classes').select('id, name').eq('id', team.class_id).maybeSingle(),
+    service.from('team_members').select('id, display_name, student_number, roster_id, student_roster(disabled, display_name, student_number)').eq('team_id', team.id)
+  ]);
+  if (membersError) throw new Error('연구팀 명단을 불러오지 못했습니다.');
+  const choices = (members || []).filter((member: any) => member.student_roster?.disabled !== true).map((member: any) => ({
+    id: member.id,
+    name: member.student_roster?.display_name || member.display_name,
+    studentNumber: member.student_roster?.student_number || member.student_number || ''
+  }));
+  return { access, team, project, classItem, members: choices };
+}
+
+async function requireBoundStudent(request: Request) {
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) throw new Error('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.');
+  const { data: { user }, error } = await service.auth.getUser(token);
+  if (error || !user || user.is_anonymous !== true) throw new Error('학생 입장 세션을 확인할 수 없습니다. 입장 코드를 다시 입력해 주세요.');
+  const { data: binding, error: bindingError } = await service.from('student_room_sessions')
+    .select('team_id, member_id, expires_at').eq('auth_user_id', user.id).maybeSingle();
+  if (bindingError || !binding || new Date(binding.expires_at).getTime() <= Date.now()) throw new Error('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.');
+  return { user, binding };
+}
+
+async function studentWorkspace(request: Request) {
+  const { user, binding } = await requireBoundStudent(request);
+  const [{ data: team, error: teamError }, { data: member }, { data: messages, error: messageError }] = await Promise.all([
+    service.from('teams').select('id, project_id, class_id, name, field, research_type, topic, metadata, status').eq('id', binding.team_id).maybeSingle(),
+    service.from('team_members').select('id, team_id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('id', binding.member_id).maybeSingle(),
+    service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', binding.team_id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500)
+  ]);
+  if (teamError || !team || messageError || !member || member.student_roster?.disabled) throw new Error('연구팀 정보를 불러오지 못했습니다. 입장 코드를 다시 확인해 주세요.');
+  const [{ data: project }, { data: classItem }, { data: allMembers }, { data: materials }, { data: attachments }] = await Promise.all([
+    service.from('projects').select('id, name, metadata').eq('id', team.project_id).maybeSingle(),
+    service.from('classes').select('id, name').eq('id', team.class_id).maybeSingle(),
+    service.from('team_members').select('id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('team_id', team.id),
+    service.from('materials').select('id, name, scope, access, project_id, team_id, storage_path, metadata, updated_at').eq('owner_id', project?.owner_id || '').eq('access', 'student'),
+    service.from('attachments').select('id, filename, storage_path, mime_type, created_at').eq('team_id', team.id)
+  ]);
+  const visibleMaterials = await Promise.all((materials || []).filter((item: any) =>
+    (item.scope === 'global') || (item.scope === 'project' && item.project_id === team.project_id) || (item.scope === 'team' && item.team_id === team.id)
+  ).map(async (item: any) => {
+    const signed = item.storage_path ? await service.storage.from('research-files').createSignedUrl(item.storage_path, 300) : null;
+    return { id: item.id, name: item.name, type: item.metadata?.type || '', size: item.metadata?.size || '', scope: item.scope, updatedAt: item.updated_at, href: signed?.data?.signedUrl || '' };
+  }));
+  const fileAttachments = await Promise.all((attachments || []).map(async (item: any) => {
+    const signed = item.storage_path ? await service.storage.from('research-files').createSignedUrl(item.storage_path, 300) : null;
+    return { id: item.id, filename: item.filename, mimeType: item.mime_type, href: signed?.data?.signedUrl || '' };
+  }));
+  const metadata = team.metadata || {};
+  const rosterMember = member.student_roster || {};
+  const memberList = (allMembers || []).filter((item: any) => item.student_roster?.disabled !== true).map((item: any) => ({
+    id: item.id, name: item.student_roster?.display_name || item.display_name,
+    studentNumber: item.student_roster?.student_number || item.student_number || '', representative: Boolean(item.representative)
+  }));
+  const projectSettings = project?.metadata?.settings || { questionLimit: 30, followupLimit: 5, saveHistory: true };
+  const chatMessages = (messages || []).map((message: any) => ({
+    id: message.id, role: message.role, content: message.content, authorId: message.author_id,
+    authorName: message.metadata?.authorName || (message.role === 'user' ? rosterMember.display_name : '탐구결'),
+    studentNumber: message.metadata?.studentNumber || '', createdAt: message.created_at,
+    conversationId: message.metadata?.conversationId || 'default', replyToMessageId: message.metadata?.replyToMessageId || null,
+    attachments: message.metadata?.attachments || [], sources: message.metadata?.sources || [],
+    understandingLevel: message.metadata?.understandingLevel || '', coachingStep: message.metadata?.coachingStep || '',
+    coachingGate: Boolean(message.metadata?.coachingGate), contextGate: Boolean(message.metadata?.contextGate),
+    stage: message.metadata?.stage || null, quotaStage: message.metadata?.quotaStage || null, stageKeys: message.metadata?.stageKeys || []
+  }));
+  return {
+    registrationRequired: false,
+    project: { id: team.project_id, name: project?.name || '', year: project?.metadata?.year || '', settings: projectSettings },
+    class: classItem ? { id: classItem.id, name: classItem.name } : null,
+    team: {
+      id: team.id, name: team.name, field: team.field || metadata.field || '', researchType: team.research_type,
+      topic: team.topic, profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status,
+      members: memberList, currentMemberId: binding.member_id,
+      currentMemberName: rosterMember.display_name || member.display_name,
+      currentMemberIsRepresentative: Boolean(member.representative), stage: metadata.stage || { current: '단계 확인 중' },
+      stageHistory: metadata.stageHistory || []
+    },
+    materials: visibleMaterials,
+    messages: chatMessages,
+    activities: [],
+    attachments: fileAttachments,
+    questionCount: chatMessages.filter((item: any) => item.role === 'user').length,
+    questionLimit: projectSettings.questionLimit || 0,
+    pending: team.status !== 'approved',
+    user: { id: user.id, name: rosterMember.display_name || member.display_name, role: 'student' }
+  };
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers });
+  if (request.method !== 'POST') return fail(405, 'POST 요청만 허용됩니다.');
+  try {
+    const body = await request.json();
+    const action = String(body.action || '');
+    const code = safeCode(body.code);
+    if (action === 'preview') {
+      if (previewRateLimited(request)) return fail(429, '입장 코드 확인 요청이 많습니다. 잠시 후 다시 시도해 주세요.');
+      const room = await activeRoom(code);
+      if (!room.members.length) return fail(403, '아직 이 팀에 입장할 학생이 배정되지 않았습니다. 교사에게 문의해 주세요.');
+      return response(200, {
+        team: { id: room.team.id, name: room.team.name, field: room.team.metadata?.field || '', projectName: room.project?.name || '', className: room.classItem?.name || '' },
+        members: room.members
+      });
+    }
+    if (action === 'bind') {
+      const room = await activeRoom(code);
+      const memberId = String(body.memberId || '');
+      const member = room.members.find((item: any) => item.id === memberId);
+      if (!member) return fail(403, '선택한 학생은 현재 이 연구팀에 입장할 수 없습니다.');
+      const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+      if (!token) return fail(401, '학생 인증 세션이 없습니다. 다시 입장해 주세요.');
+      const { data: { user }, error: authError } = await service.auth.getUser(token);
+      if (authError || !user || user.is_anonymous !== true) return fail(401, '학생 인증 세션을 확인할 수 없습니다. 다시 입장해 주세요.');
+      const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+      const { error: bindingError } = await service.from('student_room_sessions').upsert({ auth_user_id: user.id, team_id: room.team.id, member_id: memberId, expires_at: expiresAt }, { onConflict: 'auth_user_id' });
+      if (bindingError) return fail(500, '학생 입장 연결을 저장하지 못했습니다. 최신 SQL 설정을 확인해 주세요.');
+      const priorEntries = Array.isArray(room.access.room_entries) ? room.access.room_entries : [];
+      const roomEntries = [...priorEntries.filter((item: any) => item.memberId !== memberId), { memberId, studentName: member.name, joinedAt: new Date().toISOString() }].slice(-100);
+      await service.from('team_access').update({ join_count: (room.access.join_count || 0) + 1, room_entries: roomEntries, updated_at: new Date().toISOString() }).eq('team_id', room.team.id);
+      return response(200, { user: { id: user.id, name: member.name, role: 'student' } });
+    }
+    if (action === 'workspace') {
+      const workspace = await studentWorkspace(request);
+      return response(200, workspace);
+    }
+    return fail(400, '지원하지 않는 학생 입장 요청입니다.');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '학생 입장 요청을 처리하지 못했습니다.';
+    const status = /session|만료|입장/.test(message) ? 401 : 400;
+    return fail(status, message);
+  }
+});

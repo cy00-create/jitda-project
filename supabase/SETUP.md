@@ -21,4 +21,10 @@
 
 ## 현재 전환 범위
 
-학생 코드 입장, 대화·첨부, 실시간 업데이트, 성장 분석, AI 호출 및 기존 관리 콘솔은 아직 Supabase로 옮기는 중입니다. XLSX 출석부 미리보기는 클라우드 모드에서 아직 지원하지 않습니다. Vercel용 정적 빌드 설정은 추가했지만, 남은 기능을 Edge Functions/Storage로 연결하고 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.
+### 학생 입장 함수 준비
+
+1. Supabase `Authentication → Sign In / Providers`에서 `Anonymous Sign-Ins`를 켭니다. 학생은 이메일 없이 입장 코드와 이름으로 접속합니다.
+2. `supabase/functions/student-room/index.ts`와 `supabase/config.toml`의 `student-room` 함수를 프로젝트에 배포합니다. `verify_jwt = false`는 코드 확인 화면에 필요하며, 함수 내부에서는 학생 토큰과 팀 연결을 직접 검증합니다.
+3. 미리보기 `?cloud=1`에서 교사 로그인 후 학급·명단·팀을 만듭니다. 학생은 팀 입장 코드로 연결할 수 있습니다.
+
+학생 질문·AI 응답 생성, 파일 업로드, 실시간 업데이트, 성장 분석 및 기존 관리 콘솔은 아직 Supabase로 옮기는 중입니다. XLSX 출석부 미리보기는 클라우드 모드에서 아직 지원하지 않습니다. Vercel용 정적 빌드 설정은 추가했지만, 남은 기능을 Edge Functions/Storage로 연결하고 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.
