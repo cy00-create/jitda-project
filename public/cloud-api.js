@@ -38,10 +38,10 @@ async function currentProfile({ platformAdmin = false } = {}) {
   };
 }
 
-async function invokeMentorFunction(body) {
+async function invokeMentorFunction(body, timeoutMs = 20000) {
   const { data, error } = await withTimeout(
     supabase.functions.invoke('mentor-chat', { body }),
-    20000,
+    timeoutMs,
     'Supabase 저장 함수'
   );
   if (!error) return data;
@@ -152,6 +152,7 @@ async function loadTeacherDashboard(user) {
       name: team.name, field: metadata.field || '기타', researchType: team.research_type || '', topic: team.topic,
       profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status, demo: false,
       members: teamMembers, memberCount: teamMembers.length, stage,
+      diagnostic: metadata.diagnostic || null,
       progressStatus: stage.current || '단계 확인 중', progressReason: stage.reason || '',
       roomCode: access.room_code || '', roomActive: access.active !== false,
       roomJoinCount: access.join_count || 0, roomEntries: access.room_entries || [],
@@ -282,6 +283,243 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: { ok: true } };
   }
   if (route === '/api/teacher/dashboard' && method === 'GET') return { handled: true, data: await loadTeacherDashboard(await currentProfile()) };
+  if (route === '/api/teacher/research-diagnostics' && method === 'GET') {
+    const user = await currentProfile();
+    const dashboard = await loadTeacherDashboard(user);
+    const params = new URLSearchParams(path.split('?')[1] || '');
+    const projectId = params.get('projectId') || '';
+    const classId = params.get('classId') || '';
+    const teamId = params.get('teamId') || '';
+    const teams = dashboard.teams.filter((team) => (!projectId || team.projectId === projectId) && (!classId || team.classId === classId) && (!teamId || team.id === teamId));
+    const ids = teams.map((team) => team.id);
+    const [messageResult, attachmentResult] = ids.length ? await Promise.all([
+      supabase.from('messages').select('id, team_id, role, content, author_id, metadata, created_at').in('team_id', ids).in('role', ['user', 'assistant']).order('created_at', { ascending: false }).limit(600),
+      supabase.from('attachments').select('id, team_id, filename, created_at, extracted_text').in('team_id', ids).order('created_at', { ascending: false }).limit(200)
+    ]) : [{ data: [], error: null }, { data: [], error: null }];
+    if (messageResult.error) throw fail(`연구 대화를 불러오지 못했습니다: ${messageResult.error.message}`, 503);
+    if (attachmentResult.error) throw fail(`연구 첨부를 불러오지 못했습니다: ${attachmentResult.error.message}`, 503);
+    const byTeamMessages = new Map();
+    for (const message of messageResult.data || []) {
+      const group = byTeamMessages.get(message.team_id) || [];
+      if (group.length < 4) group.push({ id: message.id, role: message.role, content: message.content, authorName: message.metadata?.authorName || '', createdAt: message.created_at });
+      byTeamMessages.set(message.team_id, group);
+    }
+    const byTeamFiles = new Map();
+    for (const file of attachmentResult.data || []) {
+      const group = byTeamFiles.get(file.team_id) || [];
+      if (group.length < 4) group.push({ id: file.id, filename: file.filename, createdAt: file.created_at, href: '' });
+      byTeamFiles.set(file.team_id, group);
+    }
+    const enriched = teams.map((team) => {
+      const stored = team.diagnostic || {};
+      const messages = byTeamMessages.get(team.id) || [];
+      return {
+        ...team,
+        diagnostic: {
+          progress: stored.progress || { status: messages.length ? '기록 확인 필요' : '기록 부족', summary: messages.length ? '최근 대화가 있습니다. AI 진단 업데이트를 눌러 근거 기반 검토를 실행하세요.' : '아직 확인할 대화 기록이 없습니다.' },
+          quality: stored.quality || { status: '비교 근거 부족', summary: '진단 후 같은 연구 방법 유형 안에서 비교합니다.' },
+          strengths: stored.strengths || [], improvements: stored.improvements || [], difficulties: stored.difficulties || [], safety: stored.safety || [], ethics: stored.ethics || [], teacherInterventions: stored.teacherInterventions || []
+        },
+        evidenceMessages: messages,
+        evidenceFiles: byTeamFiles.get(team.id) || []
+      };
+    });
+    const projects = dashboard.projects.filter((project) => !projectId || project.id === projectId);
+    const selectedProject = projects[0] || null;
+    return { handled: true, data: {
+      project: selectedProject, teams: enriched, comparison: [], comparisonNote: '진단을 실행하면 근거가 충분한 팀만 같은 연구 방법 유형끼리 비교합니다.',
+      metrics: {
+        totalTeams: enriched.length,
+        progressing: enriched.filter((team) => team.diagnostic.progress.status === '기록상 진행').length,
+        supportNeeded: enriched.filter((team) => ['지도 확인 권장', '정체 가능성 확인', '기록 부족', '기록 확인 필요'].includes(team.diagnostic.progress.status)).length,
+        ethicsReview: enriched.filter((team) => team.diagnostic.ethics.length).length,
+        safetyReview: enriched.filter((team) => team.diagnostic.safety.length).length,
+        stalledTeams: enriched.filter((team) => team.diagnostic.progress.stalledStage).length
+      }
+    } };
+  }
+  if (route === '/api/teacher/research-diagnostics' && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    return { handled: true, data: await invokeMentorFunction({ action: 'teacher-diagnostics', ...body }, 65000) };
+  }
+  if (route === '/api/teacher/growth' && method === 'GET') {
+    const user = await currentProfile();
+    const dashboard = await loadTeacherDashboard(user);
+    const teamIds = dashboard.teams.map((team) => team.id);
+    const [draftResult, memberResult, messageResult, attachmentResult] = teamIds.length ? await Promise.all([
+      supabase.from('growth_drafts').select('*').in('team_id', teamIds).order('updated_at', { ascending: false }),
+      supabase.from('team_members').select('id, team_id, roster_id, display_name, student_number, representative').in('team_id', teamIds),
+      supabase.from('messages').select('id, team_id, role, content, author_id, metadata, created_at').in('team_id', teamIds).eq('role', 'user').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('attachments').select('id, team_id, filename, metadata, created_at').in('team_id', teamIds).order('created_at', { ascending: false }).limit(500)
+    ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+    for (const result of [draftResult, memberResult, messageResult, attachmentResult]) if (result.error) throw fail(`성장 분석 자료를 불러오지 못했습니다: ${result.error.message}`, 503);
+    const draftsByMember = new Map();
+    for (const row of draftResult.data || []) if (!draftsByMember.has(row.member_id)) draftsByMember.set(row.member_id, {
+      id: row.id, status: row.status, content: row.content || '', recordDraft: row.record_draft || '', analysis: row.metadata?.analysis || null, createdAt: row.created_at, updatedAt: row.updated_at
+    });
+    const rosterById = new Map((dashboard.students || []).map((student) => [student.id, student]));
+    const messagesByMember = new Map();
+    for (const message of messageResult.data || []) {
+      const author = message.metadata?.authorMemberId;
+      if (!author) continue;
+      const group = messagesByMember.get(author) || [];
+      group.push({ id: message.id, type: 'question', content: message.content, createdAt: message.created_at, studentName: message.metadata?.authorName || '' });
+      messagesByMember.set(author, group);
+    }
+    const attachmentsByMember = new Map();
+    for (const attachment of attachmentResult.data || []) {
+      const member = (memberResult.data || []).find((row) => row.team_id === attachment.team_id && row.student_number && row.student_number === attachment.metadata?.studentNumber);
+      if (!member) continue;
+      const group = attachmentsByMember.get(member.id) || [];
+      group.push({ id: attachment.id, type: 'attachment', filename: attachment.filename, createdAt: attachment.created_at, studentName: attachment.metadata?.studentName || '' });
+      attachmentsByMember.set(member.id, group);
+    }
+    const teams = dashboard.teams.map((team) => ({
+      ...team,
+      members: (memberResult.data || []).filter((member) => member.team_id === team.id).map((member) => {
+        const student = rosterById.get(member.roster_id);
+        const questions = messagesByMember.get(member.id) || [];
+        const timeline = [...questions, ...(attachmentsByMember.get(member.id) || [])].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        const draft = draftsByMember.get(member.id) || null;
+        return {
+          id: member.id, rosterId: member.roster_id, name: student?.name || member.display_name || '학생', studentNumber: student?.studentNumber || member.student_number || '',
+          representative: Boolean(member.representative), draft, questionCount: questions.length, attachmentCount: (attachmentsByMember.get(member.id) || []).length,
+          recordCount: timeline.length, activityTimeline: timeline.map((item) => ({ ...item, teamId: team.id, teamName: team.name })),
+          lastActive: timeline[0]?.createdAt || '', verifiedChangeCount: draft?.analysis?.changeProcess?.filter((item) => item.actualApplication && item.observedChange).length || 0
+        };
+      })
+    }));
+    return { handled: true, data: { teams } };
+  }
+  const growthTeamRoute = route.match(/^\/api\/teacher\/teams\/([\w-]+)\/growth$/);
+  if (growthTeamRoute && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    return { handled: true, data: await invokeMentorFunction({ action: 'generate-growth', teamId: growthTeamRoute[1], memberId: body.memberId }, 65000) };
+  }
+  const growthDraftRoute = route.match(/^\/api\/teacher\/growth\/([\w-]+)$/);
+  if (growthDraftRoute && method === 'PATCH') {
+    const user = await currentProfile();
+    const { data: draft, error } = await supabase.from('growth_drafts').select('*').eq('id', growthDraftRoute[1]).maybeSingle();
+    if (error || !draft) throw fail('성장 분석 초안을 찾지 못했습니다.', 404);
+    const { data: team } = await supabase.from('teams').select('project_id').eq('id', draft.team_id).maybeSingle();
+    const { data: project } = team ? await supabase.from('projects').select('owner_id').eq('id', team.project_id).maybeSingle() : { data: null };
+    if (project?.owner_id !== user.id) throw fail('담당 수업의 성장 분석만 수정할 수 있습니다.', 403);
+    const update = { updated_at: new Date().toISOString(), status: 'teacher-reviewed' };
+    if (body.content !== undefined) update.content = String(body.content).slice(0, 12000);
+    if (body.recordDraft !== undefined) update.record_draft = String(body.recordDraft).slice(0, 5000);
+    if (body.analysis !== undefined) update.metadata = { ...(draft.metadata || {}), analysis: body.analysis };
+    const { error: updateError } = await supabase.from('growth_drafts').update(update).eq('id', draft.id);
+    if (updateError) throw fail(`성장 분석 수정 저장 실패: ${updateError.message}`, 400);
+    return { handled: true, data: { ok: true } };
+  }
+  if (route === '/api/teacher/research-diagnostics' && method === 'GET') {
+    const user = await currentProfile();
+    const dashboard = await loadTeacherDashboard(user);
+    const params = new URLSearchParams(path.split('?')[1] || '');
+    const projectId = String(params.get('projectId') || '');
+    const classId = String(params.get('classId') || '');
+    const teamId = String(params.get('teamId') || '');
+    let teams = dashboard.teams.filter((team) => (!projectId || team.projectId === projectId) && (!classId || team.classId === classId) && (!teamId || team.id === teamId));
+    const teamIds = teams.map((team) => team.id);
+    const evidenceResponse = teamIds.length
+      ? await supabase.from('messages').select('id, team_id, role, content, created_at, metadata').in('team_id', teamIds).in('role', ['user', 'assistant']).order('created_at', { ascending: false }).limit(600)
+      : { data: [], error: null };
+    if (evidenceResponse.error) throw fail(`연구 대화 근거를 불러오지 못했습니다: ${evidenceResponse.error.message}`, 503);
+    const perTeamMessages = new Map();
+    for (const message of evidenceResponse.data || []) {
+      const bucket = perTeamMessages.get(message.team_id) || [];
+      if (bucket.length < 4) bucket.push(message);
+      perTeamMessages.set(message.team_id, bucket);
+    }
+    teams = teams.map((team) => {
+      const messages = perTeamMessages.get(team.id) || [];
+      const stage = team.stage || { current: '단계 확인 중', reason: '연구 기록이 쌓이면 단계를 확인합니다.' };
+      const stored = team.diagnostic || {};
+      const diagnosis = {
+        progress: stored.progress || { status: messages.length ? '기록 확인 필요' : '기록 부족', summary: messages.length ? '최근 대화가 있습니다. AI 진단을 실행해 내용을 확인해 주세요.' : '이 연구팀에 분석할 대화 기록이 아직 없습니다.' },
+        quality: stored.quality || { status: '비교 근거 부족', summary: '진단을 실행하면 연구 과정의 확인 근거를 표시합니다.' },
+        strengths: stored.strengths || [], improvements: stored.improvements || [],
+        difficulties: stored.difficulties || [], safety: stored.safety || [], ethics: stored.ethics || [],
+        teacherInterventions: stored.teacherInterventions || [], generatedAt: stored.generatedAt || null
+      };
+      return { ...team, diagnostic: diagnosis, evidenceMessages: messages.map((item) => ({ id: item.id, role: item.role, content: item.content, authorName: item.metadata?.authorName || '', createdAt: item.created_at })), evidenceFiles: [] };
+    });
+    const comparison = [];
+    const metrics = {
+      totalTeams: teams.length,
+      progressing: teams.filter((team) => team.diagnostic.progress.status === '기록상 진행').length,
+      supportNeeded: teams.filter((team) => ['지도 확인 권장', '정체 가능성 확인', '기록 부족'].includes(team.diagnostic.progress.status) || team.diagnostic.difficulties.length).length,
+      ethicsReview: teams.filter((team) => team.diagnostic.ethics.length).length,
+      safetyReview: teams.filter((team) => team.diagnostic.safety.length).length,
+      stalledTeams: teams.filter((team) => team.diagnostic.progress.stalledStage).length
+    };
+    return { handled: true, data: { project: dashboard.projects.find((item) => item.id === projectId) || null, teams, metrics, comparison, comparisonNote: '팀 비교는 충분한 근거를 모은 뒤 진단 업데이트에서 생성됩니다.' } };
+  }
+  if (route === '/api/teacher/research-diagnostics' && method === 'POST') {
+    const user = await currentProfile();
+    const result = await invokeMentorFunction({ action: 'teacher-diagnostics', ...body });
+    return { handled: true, data: result };
+  }
+  if (route === '/api/teacher/growth' && method === 'GET') {
+    const user = await currentProfile();
+    const dashboard = await loadTeacherDashboard(user);
+    const teamIds = dashboard.teams.map((team) => team.id);
+    const draftsResponse = teamIds.length
+      ? await supabase.from('growth_drafts').select('*').in('team_id', teamIds).order('updated_at', { ascending: false })
+      : { data: [], error: null };
+    if (draftsResponse.error) throw fail(`성장 분석 자료를 불러오지 못했습니다: ${draftsResponse.error.message}`, 503);
+    const drafts = new Map();
+    for (const row of draftsResponse.data || []) if (!drafts.has(row.member_id)) {
+      drafts.set(row.member_id, { id: row.id, status: row.status, content: row.content || '', recordDraft: row.record_draft || '', analysis: row.metadata?.analysis || null, createdAt: row.created_at, updatedAt: row.updated_at });
+    }
+    const teamMembersResponse = teamIds.length
+      ? await supabase.from('team_members').select('id, team_id, display_name, student_number, representative, roster_id').in('team_id', teamIds)
+      : { data: [], error: null };
+    if (teamMembersResponse.error) throw fail(`연구팀 학생 정보를 불러오지 못했습니다: ${teamMembersResponse.error.message}`, 503);
+    const members = teamMembersResponse.data || [];
+    const studentsById = new Map((dashboard.students || []).map((student) => [student.id, student]));
+    const teams = dashboard.teams.map((team) => ({
+      ...team,
+      members: members.filter((member) => member.team_id === team.id).map((member) => {
+        const roster = studentsById.get(member.roster_id);
+        const memberDraft = drafts.get(member.id) || null;
+        const timeline = (dashboard.recentActivities || []).filter((activity) => activity.teamId === team.id);
+        const ownMessages = [];
+        return {
+          id: member.id, name: roster?.name || member.display_name || '학생', studentNumber: roster?.studentNumber || member.student_number || '',
+          representative: Boolean(member.representative), draft: memberDraft,
+          questionCount: ownMessages.filter((item) => item.role === 'user').length,
+          attachmentCount: 0, recordCount: timeline.length, activityTimeline: timeline.map((item) => ({ id: item.id, type: item.type === 'question' ? 'question' : item.type === 'attachment' ? 'attachment' : item.type, content: item.message, createdAt: item.createdAt, teamId: team.id, teamName: team.name })),
+          lastActive: timeline[0]?.createdAt || '', verifiedChangeCount: memberDraft?.analysis?.changeProcess?.filter((item) => item.actualApplication && item.observedChange).length || 0
+        };
+      })
+    }));
+    return { handled: true, data: { teams } };
+  }
+  const teamGrowthRoute = route.match(/^\/api\/teacher\/teams\/([\w-]+)\/growth$/);
+  if (teamGrowthRoute && method === 'POST') {
+    const user = await currentProfile();
+    const result = await invokeMentorFunction({ action: 'generate-growth', teamId: teamGrowthRoute[1], memberId: body.memberId });
+    return { handled: true, data: result };
+  }
+  const duplicateGrowthDraftRoute = route.match(/^\/api\/teacher\/growth\/([\w-]+)$/);
+  if (duplicateGrowthDraftRoute && method === 'PATCH') {
+    const user = await currentProfile();
+    const { data: draft, error } = await supabase.from('growth_drafts').select('id, team_id, project_id, metadata').eq('id', duplicateGrowthDraftRoute[1]).maybeSingle();
+    if (error || !draft) throw fail('성장 분석 초안을 찾지 못했습니다.', 404);
+    const { data: team } = await supabase.from('teams').select('project_id').eq('id', draft.team_id).maybeSingle();
+    const { data: project } = team ? await supabase.from('projects').select('owner_id').eq('id', team.project_id).maybeSingle() : { data: null };
+    if (project?.owner_id !== user.id) throw fail('담당 연구팀의 초안만 수정할 수 있습니다.', 403);
+    const update = { updated_at: new Date().toISOString(), status: 'teacher-reviewed' };
+    if (body.content !== undefined) update.content = String(body.content).slice(0, 12000);
+    if (body.recordDraft !== undefined) update.record_draft = String(body.recordDraft).slice(0, 5000);
+    if (body.analysis !== undefined) update.metadata = { ...(draft.metadata || {}), analysis: body.analysis };
+    const { error: updateError } = await supabase.from('growth_drafts').update(update).eq('id', draft.id);
+    if (updateError) throw fail(`성장 분석 저장 실패: ${updateError.message}`, 400);
+    return { handled: true, data: { ok: true } };
+  }
   if (route === '/api/teacher/ai-credentials' && method === 'GET') {
     const user = await currentProfile();
     if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);

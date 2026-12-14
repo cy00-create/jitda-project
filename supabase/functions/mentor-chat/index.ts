@@ -152,6 +152,131 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   );
   if (profileError || !canTeach) return fail(403, '승인된 교사만 연구 지도 자료를 관리할 수 있습니다.');
 
+  if (action === 'teacher-diagnostics') {
+    const projectId = String(body.projectId || '');
+    const classId = String(body.classId || '');
+    const teamId = String(body.teamId || '');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id, name').eq('id', projectId).maybeSingle();
+    if (projectError || project?.owner_id !== user.id) return fail(403, '선택한 수업의 교사 권한을 확인하지 못했습니다.');
+    let query = service.from('teams').select('id, project_id, class_id, name, field, research_type, topic, metadata, status, updated_at').eq('project_id', projectId);
+    if (classId) query = query.eq('class_id', classId);
+    if (teamId) query = query.eq('id', teamId);
+    const { data: teams, error: teamError } = await query;
+    if (teamError) return fail(503, `연구팀을 불러오지 못했습니다: ${teamError.message}`);
+    const approvedTeams = (teams || []).filter((team) => team.status === 'approved');
+    const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: user.id });
+    const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
+    if (credentialError || !credential?.api_key) return fail(400, 'AI 진단 전에 수업 설정에서 Gemini 또는 Upstage API 키를 등록해 주세요.');
+    const diagnosed = [];
+    for (const team of approvedTeams) {
+      const [messageResult, fileResult, memberResult, classResult] = await Promise.all([
+        service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', team.id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(120),
+        service.from('attachments').select('id, filename, extracted_text, created_at').eq('team_id', team.id).order('created_at', { ascending: true }).limit(30),
+        service.from('team_members').select('id, roster_id, display_name, student_number, student_roster(display_name, student_number)').eq('team_id', team.id),
+        service.from('classes').select('name').eq('id', team.class_id).maybeSingle()
+      ]);
+      if (messageResult.error || fileResult.error) return fail(503, '진단할 연구 대화나 첨부를 불러오지 못했습니다.');
+      const messages = messageResult.data || [];
+      const files = fileResult.data || [];
+      const metadata = team.metadata || {};
+      const storedDiagnostic = metadata.diagnostic;
+      if (!messages.length && !files.some((file) => file.extracted_text)) {
+        diagnosed.push({ id: team.id, projectId, classId: team.class_id, name: team.name, projectName: project.name, className: classResult.data?.name || '', field: metadata.field || team.field || '', researchType: team.research_type || '', topic: team.topic || '', members: (memberResult.data || []).map((m: any) => ({ id: m.id, name: m.student_roster?.display_name || m.display_name, studentNumber: m.student_roster?.student_number || m.student_number })), memberCount: memberResult.data?.length || 0, questionCount: 0, attachmentCount: files.length, lastActivity: team.updated_at, stage: metadata.stage || { current: '단계 확인 중', confidence: 0, reason: '분석할 기록이 아직 없습니다.' }, diagnostic: { progress: { status: '기록 부족', summary: '진단할 대화나 자료가 없습니다. 기록이 추가되면 다시 진단할 수 있습니다.' }, quality: { status: '비교 근거 부족', summary: '비교할 연구 근거가 없습니다.' }, strengths: [], improvements: [], difficulties: [], safety: [], ethics: [], teacherInterventions: [] }, evidenceMessages: [], evidenceFiles: files.map((f: any) => ({ id: f.id, filename: f.filename, createdAt: f.created_at, href: '' })) });
+        continue;
+      }
+      const evidence = messages.map((message: any) => ({ id: message.id, role: message.role, author: message.metadata?.authorName || '', text: String(message.content || '').slice(0, 1800), at: message.created_at }));
+      const extracted = files.map((file: any) => ({ id: file.id, file: file.filename, text: String(file.extracted_text || '').slice(0, 4000) })).filter((item: any) => item.text);
+      const system = `당신은 교사의 연구 지도 참고용 분석가입니다. 입력된 대화·첨부에 명시된 사실만 사용합니다. 질문만으로 수행이나 이해도를 추측하지 않습니다. 안전·윤리 항목은 위험이 확정된 것처럼 쓰지 않고, 원문에서 확인할 정황만 기록합니다. 증거가 부족하면 빈 배열과 '기록 부족'을 반환합니다. 반드시 JSON 하나만 반환: {"progress":{"status":"기록상 진행|지도 확인 권장|정체 가능성 확인|기록 부족","summary":"근거 기반 짧은 설명","stalledStage":""},"quality":{"status":"비교 가능|비교 근거 부족","score":0,"summary":""},"strengths":[],"improvements":[],"difficulties":[],"safety":[],"ethics":[],"teacherInterventions":[]}. difficulties 항목은 {"level":"확인 필요","category":"","summary":"","evidenceMessageIds":[]} 형식, safety/ethics는 {"severity":"확인 필요","category":"","summary":"","evidenceMessageIds":[]} 형식입니다.\n수업:${project.name}\n팀:${team.name}\n주제:${team.topic}\n연구 유형:${team.research_type}\n기존 단계:${metadata.stage?.current || '단계 확인 중'}`;
+      let raw: string;
+      try { raw = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: JSON.stringify({ messages: evidence, attachments: extracted }) }]); }
+      catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : 'AI 진단 요청에 실패했습니다.'); }
+      const jsonText = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+      let diagnosis: any;
+      try { diagnosis = JSON.parse(jsonText); } catch { return fail(502, 'AI 진단 결과를 구조화하지 못했습니다. 다시 시도해 주세요.'); }
+      const safeArray = (value: unknown) => Array.isArray(value) ? value.slice(0, 12) : [];
+      diagnosis = { ...diagnosis, strengths: safeArray(diagnosis.strengths), improvements: safeArray(diagnosis.improvements), difficulties: safeArray(diagnosis.difficulties), safety: safeArray(diagnosis.safety), ethics: safeArray(diagnosis.ethics), teacherInterventions: safeArray(diagnosis.teacherInterventions), generatedAt: new Date().toISOString() };
+      const stage = metadata.stage || { current: '단계 확인 중', confidence: 0, reason: '' };
+      const nextMetadata = { ...metadata, diagnostic: diagnosis };
+      const { error: updateError } = await service.from('teams').update({ metadata: nextMetadata, updated_at: new Date().toISOString() }).eq('id', team.id).eq('project_id', projectId);
+      if (updateError) return fail(400, `진단 결과 저장 실패: ${updateError.message}`);
+      const members = (memberResult.data || []).map((m: any) => ({ id: m.id, studentId: m.roster_id, name: m.student_roster?.display_name || m.display_name, studentNumber: m.student_roster?.student_number || m.student_number, representative: false }));
+      diagnosed.push({ id: team.id, projectId, projectName: project.name, classId: team.class_id, className: classResult.data?.name || '', name: team.name, field: metadata.field || team.field || '', researchType: team.research_type || '', topic: team.topic || '', members, memberCount: members.length, questionCount: messages.filter((m: any) => m.role === 'user').length, attachmentCount: files.length, lastActivity: team.updated_at, stage, diagnostic: diagnosis, evidenceMessages: evidence.slice(-4).map((m: any) => ({ id: m.id, role: m.role, authorName: m.author, content: m.text, createdAt: m.at })), evidenceFiles: files.slice(-4).map((f: any) => ({ id: f.id, filename: f.filename, createdAt: f.created_at, href: '' })) });
+    }
+    const comparison = new Map<string, any[]>();
+    for (const team of diagnosed) if (team.diagnostic.quality?.status === '비교 가능' && Number(team.diagnostic.quality.score) > 0) {
+      const key = team.researchType || '연구 유형 미정';
+      comparison.set(key, [...(comparison.get(key) || []), { id: team.id, name: team.name, score: Math.max(1, Math.min(5, Number(team.diagnostic.quality.score) || 1)), summary: team.diagnostic.quality.summary || '' }]);
+    }
+    return response(200, { project: { id: project.id, name: project.name }, teams: diagnosed, generatedAt: new Date().toISOString(), comparison: [...comparison].map(([methodType, group]) => ({ methodType, teams: group, leaders: group.filter((x) => x.score === Math.max(...group.map((y) => y.score))).map((x) => x.id), needsSupport: group.filter((x) => x.score <= 2).map((x) => x.id) })), comparisonNote: '충분한 근거가 있는 팀만 동일한 연구 유형 안에서 비교합니다.' });
+  }
+
+  if (action === 'generate-growth') {
+    const teamId = String(body.teamId || '');
+    const memberId = String(body.memberId || '');
+    const { data: team, error: teamError } = await service.from('teams').select('id, project_id, class_id, name, topic, research_type, metadata').eq('id', teamId).maybeSingle();
+    if (teamError || !team) return fail(404, '연구팀을 찾지 못했습니다.');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id, name').eq('id', team.project_id).maybeSingle();
+    if (projectError || project?.owner_id !== user.id) return fail(403, '본인 수업의 연구팀만 성장 분석을 만들 수 있습니다.');
+    const [{ data: member, error: memberError }, { data: classItem }] = await Promise.all([
+      service.from('team_members').select('id, team_id, display_name, student_number, roster_id, student_roster(display_name, student_number)').eq('id', memberId).eq('team_id', teamId).maybeSingle(),
+      service.from('classes').select('name').eq('id', team.class_id).maybeSingle()
+    ]);
+    if (memberError || !member) return fail(404, '선택한 학생의 팀원 정보를 찾지 못했습니다.');
+    const memberName = member.student_roster?.display_name || member.display_name || '학생';
+    const { data: messages, error: messagesError } = await service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', teamId).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500);
+    if (messagesError) return fail(503, '연구 대화 기록을 불러오지 못했습니다.');
+    const personalMessages = (messages || []).filter((item: any) => item.role === 'user' && item.metadata?.authorMemberId === memberId);
+    const personalIds = new Set(personalMessages.map((item: any) => item.id));
+    const personalReplies = (messages || []).filter((item: any) => item.role === 'assistant' && personalIds.has(item.metadata?.replyToMessageId));
+    const relatedAttachments = personalMessages.flatMap((item: any) => Array.isArray(item.metadata?.attachments) ? item.metadata.attachments.map((file: any) => file.id) : []);
+    const { data: files, error: filesError } = relatedAttachments.length
+      ? await service.from('attachments').select('id, filename, extracted_text, created_at').eq('team_id', teamId).in('id', relatedAttachments)
+      : { data: [], error: null };
+    if (filesError) return fail(503, '학생 첨부 기록을 불러오지 못했습니다.');
+    if (!personalMessages.length && !(files || []).length) return fail(400, '이 학생의 개인 질문이나 첨부 기록이 아직 없어 근거 기반 성장 분석을 만들 수 없습니다.');
+    const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: user.id });
+    const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
+    if (credentialError || !credential?.api_key) return fail(400, '성장 분석 전에 수업 설정에서 AI 제공사와 API 키를 등록해 주세요.');
+    const evidence = [
+      ...personalMessages.map((item: any) => ({ id: item.id, kind: 'student-question', content: String(item.content || '').slice(0, 1200), createdAt: item.created_at })),
+      ...personalReplies.map((item: any) => ({ id: item.id, kind: 'ai-feedback', relatedQuestionId: item.metadata?.replyToMessageId, content: String(item.content || '').slice(0, 1000), createdAt: item.created_at })),
+      ...(files || []).filter((file: any) => file.extracted_text).map((file: any) => ({ id: file.id, kind: 'student-file', filename: file.filename, content: String(file.extracted_text || '').slice(0, 1500), createdAt: file.created_at }))
+    ];
+    const system = `고등학교 연구팀 학생의 성장 분석 초안을 한국어로 작성합니다. 학생이 실제로 한 행동과 AI가 제안한 내용을 분리하며, evidence 배열에 없는 사실·성격·역량을 절대로 추정하지 않습니다. 근거가 부족한 항목은 비워 두거나 '기록에서 확인되지 않음'으로 씁니다. 출력은 JSON 하나만: {"summary":"근거가 충분할 때만 2~3문장 요약","summaryEvidenceIds":[],"activities":[{"problem":"학생 질문에서 드러난 문제","studentContribution":"학생이 실제로 한 일, 근거가 없으면 빈 문자열","resolution":"시도","outcome":"확인된 결과","growthMeaning":"기록에서 확인 가능한 배움","actionLevel":"문제 인식|탐구 계획|실제 수행|결과 분석·개선","evidenceIds":[],"aiEvidenceIds":[],"teamContextIds":[]}],"changeProcess":[],"teacherQuestions":[],"recordDraft":"사실 근거가 충분할 때만 짧은 생활기록부 참고 초안, 부족하면 빈 문자열","recordDraftEvidenceIds":[],"evidence":[{"id":"원본 evidence id","kind":"student|ai|file","label":"표시 문구","createdAt":"ISO date","excerpt":"짧은 원문 발췌"}]}. evidence ID는 입력으로 받은 ID만 사용하세요. 팀 전체 맥락을 개인 행동으로 쓰지 마세요.\n프로젝트: ${project.name}\n학급: ${classItem?.name || ''}\n연구팀: ${team.name}\n주제: ${team.topic || ''}\n학생: ${memberName}`;
+    let raw: string;
+    try { raw = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: JSON.stringify({ evidence }) }]); }
+    catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '성장 분석을 생성하지 못했습니다.'); }
+    const jsonText = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+    let analysis: any;
+    try { analysis = JSON.parse(jsonText); } catch { return fail(502, '성장 분석 응답을 정리하지 못했습니다. 다시 시도해 주세요.'); }
+    const sourceIds = new Set(evidence.map((item: any) => item.id));
+    analysis = {
+      version: 4,
+      summary: String(analysis.summary || '').slice(0, 2400),
+      summaryEvidenceIds: (Array.isArray(analysis.summaryEvidenceIds) ? analysis.summaryEvidenceIds : []).filter((id: string) => sourceIds.has(id)),
+      activities: (Array.isArray(analysis.activities) ? analysis.activities : []).slice(0, 8).map((item: any) => ({
+        problem: String(item.problem || '').slice(0, 600), studentContribution: String(item.studentContribution || '').slice(0, 800),
+        resolution: String(item.resolution || '').slice(0, 600), outcome: String(item.outcome || '').slice(0, 600), growthMeaning: String(item.growthMeaning || '').slice(0, 600),
+        actionLevel: ['문제 인식', '탐구 계획', '실제 수행', '결과 분석·개선'].includes(item.actionLevel) ? item.actionLevel : '문제 인식',
+        evidenceIds: (item.evidenceIds || []).filter((id: string) => sourceIds.has(id)), aiEvidenceIds: (item.aiEvidenceIds || []).filter((id: string) => sourceIds.has(id)),
+        teamContextIds: (item.teamContextIds || []).filter((id: string) => sourceIds.has(id))
+      })),
+      changeProcess: [], teacherQuestions: (Array.isArray(analysis.teacherQuestions) ? analysis.teacherQuestions : []).slice(0, 6),
+      recordDraft: analysis.recordDraftEvidenceIds?.some((id: string) => sourceIds.has(id)) ? String(analysis.recordDraft || '').slice(0, 1800) : '',
+      recordDraftEvidenceIds: (analysis.recordDraftEvidenceIds || []).filter((id: string) => sourceIds.has(id)), evidence
+    };
+    const { data: existing } = await service.from('growth_drafts').select('id').eq('team_id', teamId).eq('member_id', memberId).maybeSingle();
+    const draftRow = {
+      project_id: team.project_id, team_id: teamId, member_id: memberId, author_id: user.id, status: 'draft',
+      content: analysis.summary, record_draft: analysis.recordDraft, metadata: { analysis }, updated_at: new Date().toISOString()
+    };
+    const saveResult = existing?.id
+      ? await service.from('growth_drafts').update(draftRow).eq('id', existing.id).select('id').single()
+      : await service.from('growth_drafts').insert(draftRow).select('id').single();
+    if (saveResult.error) return fail(400, `성장 분석 저장 실패: ${saveResult.error.message}`);
+    return response(200, { ok: true, draftId: saveResult.data.id });
+  }
+
   if (action === 'create-class') {
     const projectId = String(body.projectId || '');
     const name = String(body.name || '').trim().slice(0, 80);
@@ -319,7 +444,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (['create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+    if (['teacher-diagnostics', 'generate-growth', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }
     const { user, binding } = await authBinding(request);
