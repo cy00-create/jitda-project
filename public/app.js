@@ -660,9 +660,9 @@ function renderStudentOrientationStep() {
   const followupLimit = Math.max(0, Number(data?.project?.settings?.followupLimit ?? 5));
   const isRepresentative = Boolean(team?.currentMemberIsRepresentative);
   const steps = [
-    { title: isRepresentative ? '먼저 연구 주제를 입력해 주세요' : '대표 학생이 연구 주제를 입력해요', body: isRepresentative ? '팀에서 정한 주제를 위 입력란에 적어주세요. 주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' : '연구 주제는 팀 대표 학생이 입력하고 확정합니다. 주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있어요.' },
-    { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요. AI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다. 연구를 대신 수행하지는 않아요.', placement: 'above' },
-    { title: '단계와 질문 사용량을 살펴봐요', body: `왼쪽 단계를 누르면 해당 대화로 이동합니다. 새 질문은 단계별 배정 횟수에서 차감되고, 같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.` }
+    { title: isRepresentative ? '먼저 연구 주제를 입력해 주세요' : '대표 학생이 연구 주제를 입력해요', body: isRepresentative ? '팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' : '연구 주제는 팀 대표 학생이 입력하고 확정합니다.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있어요.' },
+    { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요.\nAI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다.\n연구를 대신 수행하지는 않아요.', placement: 'above' },
+    { title: '단계와 질문 사용량을 살펴봐요', body: `왼쪽 단계를 누르면 해당 대화로 이동합니다.\n새 질문은 단계별 배정 횟수에서 차감됩니다.\n같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.` }
   ];
   const current = steps[step];
   const setupForm = $('#topicSetupForm');
@@ -682,7 +682,7 @@ function renderStudentOrientationStep() {
   coachmark.setAttribute('role', 'dialog');
   coachmark.setAttribute('aria-modal', 'false');
   coachmark.setAttribute('aria-labelledby', 'studentOrientationTitle');
-  coachmark.innerHTML = `<div class="student-orientation-count">처음 이용 안내 · ${step + 1} / ${steps.length}</div><button type="button" class="student-orientation-close" data-orientation-close aria-label="안내 닫기">×</button><h2 id="studentOrientationTitle">${current.title}</h2><p>${current.body}</p><div class="student-orientation-actions"><button type="button" class="student-orientation-skip" data-orientation-close>건너뛰기</button><button type="button" class="student-orientation-next" data-orientation-next>${step === steps.length - 1 ? '시작하기' : '다음'} <span aria-hidden="true">→</span></button></div>`;
+  coachmark.innerHTML = `<div class="student-orientation-count">처음 이용 안내 · ${step + 1} / ${steps.length}</div><button type="button" class="student-orientation-close" data-orientation-close aria-label="안내 닫기">×</button><h2 id="studentOrientationTitle">${esc(current.title)}</h2><div class="student-orientation-body">${current.body.split('\n').map((line) => `<p>${esc(line)}</p>`).join('')}</div><div class="student-orientation-actions"><button type="button" class="student-orientation-skip" data-orientation-close>건너뛰기</button><button type="button" class="student-orientation-next" data-orientation-next>${step === steps.length - 1 ? '시작하기' : '다음'} <span aria-hidden="true">→</span></button></div>`;
   if (!coachmark.isConnected) document.body.append(coachmark);
   const rect = target.getBoundingClientRect();
   const width = Math.min(360, window.innerWidth - 28);
