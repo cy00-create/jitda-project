@@ -2294,8 +2294,12 @@ function bindStudents() {
   $('#quickClassForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = Object.fromEntries(new FormData(event.currentTarget));
-    const button = $('button[type="submit"]', event.currentTarget);
+    const button = $('button[type="submit"], button:not([type])', event.currentTarget);
     const status = $('#classFormStatus');
+    if (!button) {
+      if (status) status.textContent = '학급 개설 버튼을 찾지 못했습니다. 화면을 새로고침해 주세요.';
+      return;
+    }
     const project = data.projects.find((item) => item.id === form.projectId);
     if (!project) { if (status) status.textContent = '수업을 다시 선택해 주세요.'; return; }
     if (project.classes.some((item) => item.name.trim().toLowerCase() === form.name.trim().toLowerCase())) {
