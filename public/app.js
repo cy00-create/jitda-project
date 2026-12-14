@@ -195,6 +195,8 @@ function renderView(target) {
     $('#breadcrumbProject').textContent = data?.project?.name || '탐구결';
     $('#viewRoot').innerHTML = renderMentor();
     $('#viewRoot #newChat')?.remove();
+    const legacyTopicHeading = $('#topicSetupForm > strong');
+    if (legacyTopicHeading) legacyTopicHeading.textContent = '팀 연구 정보';
     const mentorPage = $('#viewRoot .student-mentor-page');
     const profileReady = Boolean(data?.team?.profileSetupCompleted && researchTypeOptions.includes(data.team.researchType) && data.team.topic && data.team.topic !== '미정');
     if (!profileReady) {
@@ -233,10 +235,21 @@ function renderView(target) {
   if (target === 'students' && studentManagementTab === 'roster') arrangeStudentRosterView();
   if (target === 'students' && studentManagementTab === 'roster') mountRosterPreview();
   if (target === 'students' && studentManagementTab === 'teams' && !$('#teamDetail')) $('#viewRoot').insertAdjacentHTML('beforeend', '<div id="teamDetail" class="student-team-detail"></div>');
+  removeRepresentativeLabels($('#viewRoot'));
   if (target === 'process') enhanceProcessReviewLayout();
   if (target === 'growth') enhanceGrowthDetailLayout();
   bindTeacherView(target);
   decorateActiveTeams();
+}
+
+function removeRepresentativeLabels(root) {
+  if (!root) return;
+  $$('.growth-member-info strong small,.team-participation-member-head strong,.student-contribution-head span', root).forEach((node) => {
+    node.textContent = node.textContent.replace(/\s*[·•]\s*대표\s*$/u, '').trim();
+  });
+  $$('.student-growth-card-top h3 small', root).forEach((node) => {
+    if (node.textContent.trim() === '대표') node.remove();
+  });
 }
 
 function renderScopeNav() {

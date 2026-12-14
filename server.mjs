@@ -86,7 +86,7 @@ function resetWaveDemoTeam(team) {
   team.topic = '미정';
   team.researchType = '미정';
   team.profileSetupCompleted = false;
-  team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '시연팀을 새로 체험하는 상태입니다. 대표 학생이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
+  team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '시연팀을 새로 체험하는 상태입니다. 팀원 중 한 명이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
   team.stageHistory = [];
   team.researchMemory = makeEmptyMemory();
   team.researchDiagnostic = null;
@@ -111,7 +111,7 @@ async function persist() {
     firstEntryWaveTeam.topic = '미정';
     firstEntryWaveTeam.researchType = '미정';
     firstEntryWaveTeam.profileSetupCompleted = false;
-    firstEntryWaveTeam.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 대표 학생이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
+      firstEntryWaveTeam.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 팀원 중 한 명이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
     firstEntryWaveTeam.stageHistory = [];
     firstEntryWaveTeam.researchMemory = { summary: '', decisions: [], unresolvedItems: [], nextSteps: [], concepts: [], methodChanges: [], sourceMessageIds: [], updatedAt: null };
     firstEntryWaveTeam.researchDiagnostic = null;
@@ -515,7 +515,7 @@ function migrateState() {
       state.activities = state.activities.filter((item) => item.teamId !== team.id);
       state.growthDrafts = state.growthDrafts.filter((item) => item.teamId !== team.id);
       team.topic = '미정'; team.researchType = '미정'; team.profileSetupCompleted = false;
-      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 대표 학생이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
+      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 팀원 중 한 명이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
       team.stageHistory = []; team.researchMemory = makeEmptyMemory(); team.researchDiagnostic = null; team.coachingHistory = []; team.roomEntries = []; team.roomJoinCount = 0; team.activeChatUntil = null; team.unresolved = ''; team.updatedAt = new Date().toISOString();
       state.demoScenarioResets.push(noSaveWaveDemoReset); changed = true;
     }
@@ -531,7 +531,7 @@ function migrateState() {
       team.topic = '미정';
       team.researchType = '미정';
       team.profileSetupCompleted = false;
-      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 대표 학생이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
+      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 팀원 중 한 명이 연구 유형과 주제를 확정한 뒤 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
       team.stageHistory = [];
       team.researchMemory = makeEmptyMemory();
       team.researchDiagnostic = null;
@@ -555,7 +555,7 @@ function migrateState() {
       team.topic = '미정';
       team.researchType = '미정';
       team.profileSetupCompleted = false;
-      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 대표 학생이 연구 유형과 주제를 확정한 뒤 주제 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
+      team.stage = { current: '연구 주제 탐색', confidence: 0, reason: '최초 입장 상태입니다. 팀원 중 한 명이 연구 유형과 주제를 확정한 뒤 주제 탐색을 시작합니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'demo' };
       team.updatedAt = new Date().toISOString();
       state.demoScenarioResets.push(initialFairTeamProfileReset);
       changed = true;
@@ -1980,7 +1980,6 @@ async function handler(req, res) {
     const members = Array.isArray(body.members) ? body.members.slice(0, 8).map((member, index) => ({ id: randomUUID(), name: String(member.name || '').trim().slice(0, 50), studentNumber: String(member.studentNumber || '').trim().slice(0, 30), representative: String(body.representative || '') === String(index) })) : [];
     if (!name || members.length < 1 || members.some((member) => !member.name || !member.studentNumber)) return sendJson(res, 400, { error: '연구팀명과 팀원 이름·학번을 입력해 주세요.' });
     if (members.length > classItem.membersAllowed) return sendJson(res, 400, { error: `이 학급은 팀당 최대 ${classItem.membersAllowed}명까지 등록할 수 있습니다.` });
-    if (members.filter((member) => member.representative).length !== 1) return sendJson(res, 400, { error: '대표 학생을 한 명 지정해 주세요.' });
     const duplicates = classTeamData(project.id, classItem.id).filter((team) => team.status === 'approved' && (team.name.toLocaleLowerCase() === name.toLocaleLowerCase() || team.members.some((member) => members.some((candidate) => candidate.studentNumber && candidate.studentNumber === member.studentNumber && candidate.name.toLocaleLowerCase() === member.name.toLocaleLowerCase()))));
     const status = duplicates.length ? 'pending' : 'approved';
     const team = { id: randomUUID(), projectId: project.id, classId: classItem.id, name, field, researchType, topic, status, statusReason: duplicates.length ? '팀 이름 또는 같은 학생 정보가 이미 등록되어 있습니다.' : '', members, stage: { current: '단계 확인 중', confidence: 0, reason: '대화와 연구 자료가 아직 없어 단계 확인을 기다리고 있습니다.', evidence: '', evidenceMessageIds: [], concurrentActivities: [], unresolved: '', nextStep: '', concepts: [], methodRevision: '', updatedAt: new Date().toISOString(), source: 'ai' }, stageHistory: [], unresolved: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
