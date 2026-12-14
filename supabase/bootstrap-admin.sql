@@ -10,9 +10,25 @@ where profile.id = auth_user.id
   and lower(auth_user.email) = 'cy0459@ewhain.net'
   and auth_user.email_confirmed_at is not null;
 
--- Confirm exactly one account is ready. This returns the row count, not secrets.
-select count(*) as ready_admin_accounts
-from public.profiles
-where is_admin = true
-  and role = 'teacher'
-  and approval_status = 'approved';
+-- Show a safe diagnosis without exposing passwords or tokens.
+with auth_account as (
+  select id, email_confirmed_at
+  from auth.users
+  where lower(email) = 'cy0459@ewhain.net'
+), profile_status as (
+  select p.role, p.is_admin, p.approval_status
+  from public.profiles p
+  join auth_account a on a.id = p.id
+)
+select
+  exists(select 1 from auth_account) as supabase_auth_account_exists,
+  coalesce((select email_confirmed_at is not null from auth_account), false) as email_confirmed,
+  exists(select 1 from profile_status) as profile_exists,
+  coalesce((select is_admin and role = 'teacher' and approval_status = 'approved' from profile_status), false) as ready_admin_account,
+  case
+    when not exists(select 1 from auth_account) then 'Supabase Authentication > Users에서 이메일 계정을 먼저 만들어 주세요.'
+    when not coalesce((select email_confirmed_at is not null from auth_account), false) then 'Supabase Authentication에서 이메일을 확인(Confirm)해 주세요.'
+    when not exists(select 1 from profile_status) then 'schema.sql을 다시 실행해 프로필 자동 생성 트리거를 적용해 주세요.'
+    when coalesce((select is_admin and role = 'teacher' and approval_status = 'approved' from profile_status), false) then '관리자 설정이 완료됐습니다.'
+    else 'bootstrap-admin.sql을 다시 실행해 주세요.'
+  end as next_step;
