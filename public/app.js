@@ -3,6 +3,16 @@ import { supabaseApi } from './cloud-api.js';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('cloud') === '1');
 let supabaseConnectionReady = false;
+if (supabase && supabaseAppMode) {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event !== 'PASSWORD_RECOVERY') return;
+    $('#loginScreen').hidden = true;
+    $('#forcePasswordScreen').hidden = false;
+    $('#forcePasswordTitle').textContent = '새 비밀번호를 설정해 주세요.';
+    $('.force-password-card>p').textContent = '이메일 재설정 링크가 확인되었습니다. 새 비밀번호를 입력해 주세요.';
+    requestAnimationFrame(() => $('#newTeacherPassword')?.focus());
+  });
+}
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
 let user = null;

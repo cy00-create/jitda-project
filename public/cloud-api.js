@@ -34,16 +34,17 @@ async function currentProfile() {
 }
 
 async function loadTeacherDashboard(user) {
-  const [projectResponse, classResponse, rosterResponse, teamResponse, activityResponse, messageResponse, materialResponse] = await Promise.all([
+  const [projectResponse, classResponse, rosterResponse, teamResponse, accessResponse, activityResponse, messageResponse, materialResponse] = await Promise.all([
     supabase.from('projects').select('*').eq('owner_id', user.id).order('created_at', { ascending: false }),
     supabase.from('classes').select('*').order('created_at', { ascending: false }),
     supabase.from('student_roster').select('*'),
     supabase.from('teams').select('*').order('created_at', { ascending: false }),
+    supabase.from('team_access').select('*'),
     supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(42),
     supabase.from('messages').select('id, team_id, role, content, created_at'),
     supabase.from('materials').select('*').eq('owner_id', user.id)
   ]);
-  for (const result of [projectResponse, classResponse, rosterResponse, teamResponse, activityResponse, messageResponse, materialResponse]) {
+  for (const result of [projectResponse, classResponse, rosterResponse, teamResponse, accessResponse, activityResponse, messageResponse, materialResponse]) {
     if (result.error) throw fail(`Supabase 자료를 불러오지 못했습니다: ${result.error.message}`, 503);
   }
 
@@ -52,6 +53,7 @@ async function loadTeacherDashboard(user) {
   const classes = (classResponse.data || []).filter((item) => projectIds.has(item.project_id));
   const roster = (rosterResponse.data || []).filter((item) => projectIds.has(item.project_id));
   const teams = (teamResponse.data || []).filter((item) => projectIds.has(item.project_id));
+  const accessByTeam = new Map((accessResponse.data || []).map((item) => [item.team_id, item]));
   const messages = messageResponse.data || [];
   const activities = (activityResponse.data || []).filter((item) => projectIds.has(item.project_id));
   const membersResponse = teams.length
@@ -68,18 +70,19 @@ async function loadTeacherDashboard(user) {
     const project = projectById.get(item.project_id);
     return {
       id: item.id, projectId: item.project_id, projectName: project?.name || '', year: project?.metadata?.year || '', term: project?.metadata?.term || '',
-      name: item.name, grade: metadata.grade || '', membersAllowed: metadata.membersAllowed || 12,
+      name: item.name, grade: metadata.grade || '', membersAllowed: metadata.membersAllowed || 12, expectedTeams: Number(metadata.expectedTeams || 0),
       registeredTeams: classTeams.filter((team) => team.status === 'approved').length,
       pendingTeams: classTeams.filter((team) => team.status === 'pending').length,
       filledTeams: classTeams.length, studentAccounts: classStudents.length,
-      registeredStudents: classStudents.filter((student) => student.metadata?.registrationComplete).length,
-      unregisteredStudents: classStudents.filter((student) => !student.metadata?.registrationComplete).length,
-      unassignedStudents: classStudents.filter((student) => !teams.some((team) => team.id === student.metadata?.teamId)).length,
+      registeredStudents: classStudents.filter((student) => allMembers.some((member) => member.roster_id === student.id)).length,
+      unregisteredStudents: classStudents.filter((student) => !allMembers.some((member) => member.roster_id === student.id)).length,
+      unassignedStudents: classStudents.filter((student) => !allMembers.some((member) => member.roster_id === student.id)).length,
       fieldCounts: classTeams.reduce((counts, team) => { const field = team.metadata?.field || '기타'; counts[field] = (counts[field] || 0) + 1; return counts; }, {})
     };
   });
   const teamCards = teams.filter((team) => team.status !== 'rejected').map((team) => {
     const metadata = team.metadata || {};
+    const access = accessByTeam.get(team.id) || {};
     const classItem = classById.get(team.class_id);
     const project = projectById.get(team.project_id);
     const teamMembers = allMembers.filter((member) => member.team_id === team.id).map((member) => ({
@@ -98,8 +101,8 @@ async function loadTeacherDashboard(user) {
       profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status, demo: false,
       members: teamMembers, memberCount: teamMembers.length, stage,
       progressStatus: stage.current || '단계 확인 중', progressReason: stage.reason || '',
-      roomCode: metadata.roomCode || '', roomActive: metadata.roomActive !== false,
-      roomJoinCount: metadata.roomJoinCount || 0, roomEntries: metadata.roomEntries || [],
+      roomCode: access.room_code || '', roomActive: access.active !== false,
+      roomJoinCount: access.join_count || 0, roomEntries: access.room_entries || [],
       activeConversation: false, unresolved: metadata.unresolved || '', researchMemory: metadata.researchMemory || {},
       createdAt: team.created_at, questionCount: teamMessages.filter((message) => message.role === 'user').length,
       lastQuestion: lastQuestion ? { id: lastQuestion.id, content: lastQuestion.content, createdAt: lastQuestion.created_at } : null,
@@ -119,10 +122,24 @@ async function loadTeacherDashboard(user) {
       classes: classSummaries.filter((classItem) => classItem.projectId === item.id).map((classItem) => ({ ...classItem, projectId: undefined, projectName: undefined, year: undefined, term: undefined }))
     };
   });
+  const rosterData = roster.map((student) => {
+    const project = projectById.get(student.project_id);
+    const classItem = classById.get(student.class_id);
+    const membership = allMembers.find((member) => member.roster_id === student.id);
+    const team = membership ? teams.find((item) => item.id === membership.team_id) : null;
+    return {
+      id: student.id, projectId: student.project_id, projectName: project?.name || '',
+      classId: student.class_id, className: classItem?.name || '', grade: classItem?.metadata?.grade || '',
+      name: student.display_name, studentNumber: student.student_number, homeClassName: student.home_class_name,
+      disabled: student.disabled, registrationComplete: Boolean(team), teamId: team?.id || null,
+      teamName: team?.name || '', createdAt: student.created_at
+    };
+  });
   return {
     projects: projectData,
     classes: classSummaries,
     teams: teamCards,
+    students: rosterData,
     materials: (materialResponse.data || []).map((item) => ({
       id: item.id, projectId: item.project_id, teamId: item.team_id, scope: item.scope, access: item.access,
       aiEnabled: item.metadata?.aiEnabled !== false, materialType: item.metadata?.materialType || 'project-guide',
@@ -136,8 +153,26 @@ async function loadTeacherDashboard(user) {
       pending: teamCards.filter((team) => team.status === 'pending').length,
       activeConversations: 0, questions: messages.filter((message) => message.role === 'user' && teams.some((team) => team.id === message.team_id)).length,
       attention: teamCards.filter((team) => ['지원 필요', '활동 없음', '확인 중', '단계 확인 중'].includes(team.progressStatus)).length
-    }
+    },
+    roster: rosterData,
+    classSummaries
   };
+}
+
+function randomRoomCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const values = new Uint8Array(6);
+  crypto.getRandomValues(values);
+  return Array.from(values, (value) => alphabet[value % alphabet.length]).join('');
+}
+
+async function teacherOwnedTeam(teamId, teacherId) {
+  const { data, error } = await supabase.from('teams').select('*').eq('id', teamId).maybeSingle();
+  if (error) throw fail('연구팀 정보를 불러오지 못했습니다.', 503);
+  if (!data) throw fail('연구팀을 찾지 못했습니다.', 404);
+  const { data: project } = await supabase.from('projects').select('owner_id').eq('id', data.project_id).maybeSingle();
+  if (!project || project.owner_id !== teacherId) throw fail('담당 연구팀이 아닙니다.', 403);
+  return data;
 }
 
 export async function supabaseApi(path, options = {}) {
@@ -201,9 +236,226 @@ export async function supabaseApi(path, options = {}) {
     if (projectError || !project) throw fail('담당 수업·프로젝트를 찾지 못했습니다.', 404);
     const name = String(body.name || body.className || '').trim();
     if (!name) throw fail('학급 이름을 입력해 주세요.');
-    const { data, error } = await supabase.from('classes').insert({ project_id: project.id, name: name.slice(0, 80), metadata: { grade: String(body.grade || '').slice(0, 30), membersAllowed: Math.max(1, Number(body.membersAllowed || body.expectedTeams || 12)) } }).select('*').single();
+    const { data, error } = await supabase.from('classes').insert({ project_id: project.id, name: name.slice(0, 80), metadata: { grade: String(body.grade || '').slice(0, 30), membersAllowed: Math.max(1, Number(body.membersAllowed || body.expectedTeams || 12)), expectedTeams: Math.max(0, Number(body.expectedTeams || 0)) } }).select('*').single();
     if (error) throw fail(error.message, 400);
     return { handled: true, data: { class: { id: data.id, name: data.name, ...data.metadata } } };
+  }
+  if (route === '/api/teacher/classes' && method === 'PATCH') {
+    const user = await currentProfile();
+    const projectId = String(body.projectId || '');
+    const classId = String(body.classId || '');
+    const { data: classRow, error } = await supabase.from('classes').select('*').eq('id', classId).eq('project_id', projectId).maybeSingle();
+    if (error || !classRow) throw fail('담당 학급을 찾지 못했습니다.', 404);
+    const { data: project } = await supabase.from('projects').select('owner_id').eq('id', projectId).maybeSingle();
+    if (project?.owner_id !== user.id) throw fail('담당 학급이 아닙니다.', 403);
+    const metadata = { ...(classRow.metadata || {}) };
+    if (body.expectedTeams !== undefined) metadata.expectedTeams = Math.max(0, Math.min(200, Number(body.expectedTeams) || 0));
+    if (body.name !== undefined) classRow.name = String(body.name).trim().slice(0, 80);
+    const { error: updateError } = await supabase.from('classes').update({ name: classRow.name, metadata, updated_at: new Date().toISOString() }).eq('id', classId);
+    if (updateError) throw fail(updateError.message, 400);
+    return { handled: true, data: { ok: true } };
+  }
+  if (route === '/api/teacher/students' && method === 'GET') {
+    const user = await currentProfile();
+    const dashboard = await loadTeacherDashboard(user);
+    return { handled: true, data: { students: dashboard.students, projects: dashboard.projects.map(({ id, name, classes }) => ({ id, name, classes: classes.map((item) => ({ id: item.id, name: item.name })) })), classes: dashboard.classSummaries } };
+  }
+  if (route === '/api/teacher/students' && method === 'POST') {
+    const user = await currentProfile();
+    const projectId = String(body.projectId || '');
+    const classId = String(body.classId || '');
+    const name = String(body.name || '').trim().slice(0, 80);
+    const studentNumber = String(body.studentNumber || '').trim().slice(0, 30);
+    if (!name || !studentNumber) throw fail('학생 이름과 학번을 입력해 주세요.');
+    const { data: classRow } = await supabase.from('classes').select('id, project_id').eq('id', classId).eq('project_id', projectId).maybeSingle();
+    const { data: project } = await supabase.from('projects').select('owner_id').eq('id', projectId).maybeSingle();
+    if (!classRow || project?.owner_id !== user.id) throw fail('담당 수업과 학급을 확인해 주세요.', 403);
+    const { data: duplicate } = await supabase.from('student_roster').select('id').eq('project_id', projectId).eq('class_id', classId).eq('student_number', studentNumber).limit(1);
+    if (duplicate?.length) throw fail('이 학급에 같은 학번이 이미 등록되어 있습니다.', 409);
+    const { data, error } = await supabase.from('student_roster').insert({ project_id: projectId, class_id: classId, display_name: name, student_number: studentNumber, home_class_name: String(body.homeClassName || '').slice(0, 80), metadata: { registrationComplete: false } }).select('*').single();
+    if (error) throw fail(error.message, 400);
+    return { handled: true, data: { student: { id: data.id, name, studentNumber, projectId, classId, disabled: false } } };
+  }
+  if (route === '/api/teacher/students/bulk' && method === 'POST') {
+    const user = await currentProfile();
+    const inputRows = Array.isArray(body.rows) ? body.rows : String(body.text || '').split(/\r?\n/).filter((line) => line.trim()).map((line) => {
+      const parts = line.includes('\t') ? line.split('\t') : line.split(',');
+      return { studentNumber: parts[0]?.trim(), name: parts[1]?.trim(), homeClassName: parts[2]?.trim() || '' };
+    });
+    if (!inputRows.length) throw fail('등록할 학생 명단이 없습니다.');
+    if (inputRows.length > 1000) throw fail('한 번에 최대 1,000명까지 등록할 수 있습니다.');
+    const rows = inputRows.map((row) => ({
+      projectId: String(row.projectId || row.project || body.projectId || ''),
+      classId: String(row.classId || row.class || body.classId || ''),
+      studentNumber: String(row.studentNumber || row.number || '').trim().slice(0, 30),
+      display_name: String(row.name || row.display_name || '').trim().slice(0, 80),
+      home_class_name: String(row.homeClassName || row.home_class_name || '').trim().slice(0, 80)
+    }));
+    if (rows.some((row) => !row.studentNumber || !row.display_name || !row.projectId || !row.classId)) throw fail('학생 번호·이름·수업·학급이 모두 필요합니다. 표는 학번, 이름, 원반 순서로 입력해 주세요.');
+    const byClass = new Map();
+    for (const row of rows) {
+      const key = `${row.projectId}:${row.classId}`;
+      if (!byClass.has(key)) byClass.set(key, []);
+      byClass.get(key).push(row);
+    }
+    let inserted = 0;
+    for (const group of byClass.values()) {
+      const projectId = group[0].projectId;
+      const classId = group[0].classId;
+      const { data: project } = await supabase.from('projects').select('owner_id').eq('id', projectId).maybeSingle();
+      const { data: classRow } = await supabase.from('classes').select('id').eq('id', classId).eq('project_id', projectId).maybeSingle();
+      if (project?.owner_id !== user.id || !classRow) throw fail('담당 수업과 학급을 확인해 주세요.', 403);
+      const numbers = group.map((row) => row.studentNumber);
+      if (new Set(numbers).size !== numbers.length) throw fail('명단 안에 같은 학번이 중복되어 있습니다. 중복을 확인해 주세요.', 409);
+      const { data: duplicates } = await supabase.from('student_roster').select('student_number').eq('project_id', projectId).eq('class_id', classId).in('student_number', numbers);
+      if (duplicates?.length) throw fail(`이미 등록된 학번이 있습니다: ${duplicates.map((item) => item.student_number).join(', ')}`, 409);
+      const { error } = await supabase.from('student_roster').insert(group.map((row) => ({ project_id: projectId, class_id: classId, display_name: row.display_name, student_number: row.studentNumber, home_class_name: row.home_class_name, metadata: { registrationComplete: false } })));
+      if (error) throw fail(error.message, 400);
+      inserted += group.length;
+    }
+    return { handled: true, data: { count: inserted } };
+  }
+  if (route === '/api/teacher/students/bulk/preview' && method === 'POST') throw fail('Supabase 정적 화면에서는 XLSX 미리보기를 아직 지원하지 않습니다. 출석부를 CSV 또는 탭 구분 텍스트로 저장한 뒤 명단 입력창에 붙여 넣어 주세요.', 501);
+  const studentRoute = route.match(/^\/api\/teacher\/students\/([\w-]+)$/);
+  if (studentRoute && method === 'PATCH') {
+    const user = await currentProfile();
+    const studentId = studentRoute[1];
+    const { data: student, error } = await supabase.from('student_roster').select('*').eq('id', studentId).maybeSingle();
+    if (error || !student) throw fail('학생 명단을 찾지 못했습니다.', 404);
+    const { data: project } = await supabase.from('projects').select('owner_id').eq('id', student.project_id).maybeSingle();
+    if (project?.owner_id !== user.id) throw fail('담당 학생이 아닙니다.', 403);
+    const update = {};
+    if (body.name !== undefined) update.display_name = String(body.name).trim().slice(0, 80);
+    if (body.disabled !== undefined) update.disabled = Boolean(body.disabled);
+    if (!Object.keys(update).length) throw fail('변경할 학생 정보가 없습니다.');
+    update.updated_at = new Date().toISOString();
+    const { error: updateError } = await supabase.from('student_roster').update(update).eq('id', studentId);
+    if (updateError) throw fail(updateError.message, 400);
+    return { handled: true, data: { ok: true } };
+  }
+  if (studentRoute && method === 'DELETE') {
+    const user = await currentProfile();
+    const studentId = studentRoute[1];
+    const { data: student } = await supabase.from('student_roster').select('*').eq('id', studentId).maybeSingle();
+    if (!student) throw fail('학생 명단을 찾지 못했습니다.', 404);
+    const { data: project } = await supabase.from('projects').select('owner_id').eq('id', student.project_id).maybeSingle();
+    if (project?.owner_id !== user.id) throw fail('담당 학생이 아닙니다.', 403);
+    const { data: linkedMembers } = await supabase.from('team_members').select('id, team_id').eq('roster_id', studentId);
+    if (linkedMembers?.length) throw fail('연구팀 배정 기록이 남아 있어 삭제할 수 없습니다. 먼저 팀에서 학생 배정을 해제해 주세요.', 409);
+    const { error } = await supabase.from('student_roster').delete().eq('id', studentId);
+    if (error) throw fail(error.message, 400);
+    return { handled: true, data: { ok: true } };
+  }
+  if (route === '/api/teacher/teams' && method === 'POST') {
+    const user = await currentProfile();
+    const projectId = String(body.projectId || '');
+    const classId = String(body.classId || '');
+    const name = String(body.name || '').trim().slice(0, 80);
+    const rosterIds = [...new Set((body.studentIds || []).map(String))];
+    if (!name) throw fail('연구팀 이름을 입력해 주세요.');
+    const { data: project } = await supabase.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    const { data: classRow } = await supabase.from('classes').select('id, project_id, metadata').eq('id', classId).eq('project_id', projectId).maybeSingle();
+    if (!project || project.owner_id !== user.id || !classRow) throw fail('담당 수업과 학급을 확인해 주세요.', 403);
+    const capacity = Math.max(1, Math.min(Number(classRow.metadata?.membersAllowed) || 12, Number(body.expectedCapacity) || Number(classRow.metadata?.membersAllowed) || 5));
+    if (rosterIds.length > capacity) throw fail(`연구팀 정원 ${capacity}명을 넘었습니다.`);
+    if (rosterIds.length) {
+      const { data: selected, error } = await supabase.from('student_roster').select('id, project_id, class_id, disabled').in('id', rosterIds);
+      if (error || selected.length !== rosterIds.length || selected.some((item) => item.project_id !== projectId || item.class_id !== classId || item.disabled)) throw fail('다른 학급 학생 또는 비활성 학생이 포함되어 있습니다.', 409);
+      const { data: alreadyAssigned } = await supabase.from('team_members').select('roster_id').in('roster_id', rosterIds);
+      if (alreadyAssigned?.length) throw fail('이미 다른 연구팀에 배정된 학생이 포함되어 있습니다.', 409);
+    }
+    const { data: sameName } = await supabase.from('teams').select('id').eq('project_id', projectId).eq('class_id', classId).ilike('name', name).limit(1);
+    if (sameName?.length) throw fail('이 학급에 같은 이름의 연구팀이 이미 있습니다.', 409);
+    const now = new Date().toISOString();
+    const roomCode = randomRoomCode();
+    const { data: team, error: teamError } = await supabase.from('teams').insert({ project_id: projectId, class_id: classId, name, topic: '미정', research_type: '미정', status: 'approved', metadata: { field: String(body.field || '기타'), expectedCapacity: capacity, profileSetupCompleted: false, stage: { current: '단계 확인 중', confidence: 0, reason: '대화와 연구 자료가 등록되면 연구 단계를 확인합니다.', updatedAt: now, source: 'ai' }, stageHistory: [], unresolved: '' } }).select('*').single();
+    if (teamError) throw fail(teamError.message, 400);
+    const { error: accessError } = await supabase.from('team_access').insert({ team_id: team.id, room_code: roomCode, active: true, code_version: 1 });
+    if (accessError) { await supabase.from('teams').delete().eq('id', team.id); throw fail('연구팀 입장 코드를 만들지 못했습니다. 최신 Supabase SQL 설정을 다시 적용해 주세요.', 400); }
+    if (rosterIds.length) {
+      const { data: students } = await supabase.from('student_roster').select('id, display_name, student_number').in('id', rosterIds);
+      const memberRows = (students || []).map((student, index) => ({ team_id: team.id, roster_id: student.id, display_name: student.display_name, student_number: student.student_number, representative: index === 0 }));
+      const { error: memberError } = await supabase.from('team_members').insert(memberRows);
+      if (memberError) {
+        await supabase.from('teams').delete().eq('id', team.id);
+        throw fail('연구팀은 생성했지만 학생 배정을 저장하지 못했습니다. 다시 시도해 주세요.', 400);
+      }
+    }
+    await supabase.from('activities').insert({ project_id: projectId, class_id: classId, team_id: team.id, actor_id: user.id, activity_type: 'team-created', message: `${name} 연구팀 방 생성 · 입장 코드 발급` });
+    return { handled: true, data: { team: { id: team.id, name, roomCode, roomActive: true } } };
+  }
+  const teamRoute = route.match(/^\/api\/teacher\/teams\/([\w-]+)(?:\/(room|stage))?$/);
+  if (teamRoute && method === 'PATCH' && !(teamRoute[2] === undefined && Array.isArray(body.studentIds))) {
+    const user = await currentProfile();
+    const team = await teacherOwnedTeam(teamRoute[1], user.id);
+    const metadata = { ...(team.metadata || {}) };
+    if (teamRoute[2] === 'room') {
+      const { data: access, error: accessReadError } = await supabase.from('team_access').select('*').eq('team_id', team.id).maybeSingle();
+      if (accessReadError || !access) throw fail('팀 입장 코드 정보를 찾지 못했습니다. 최신 Supabase SQL 설정을 확인해 주세요.', 503);
+      const accessUpdate = { updated_at: new Date().toISOString() };
+      if (body.active !== undefined) accessUpdate.active = Boolean(body.active);
+      if (body.rotateCode) { accessUpdate.room_code = randomRoomCode(); accessUpdate.code_version = (access.code_version || 1) + 1; }
+      const { error } = await supabase.from('team_access').update(accessUpdate).eq('team_id', team.id);
+      if (error) throw fail(error.message, 400);
+      return { handled: true, data: { roomCode: accessUpdate.room_code || access.room_code, active: accessUpdate.active ?? access.active, joins: access.join_count || 0 } };
+    }
+    if (teamRoute[2] === 'stage') {
+      const stageHistory = [...(metadata.stageHistory || []), { from: metadata.stage?.current || '단계 확인 중', to: String(body.stage || ''), reason: String(body.reason || '').trim(), changedAt: new Date().toISOString(), changedBy: user.id }];
+      metadata.stage = { ...(metadata.stage || {}), current: String(body.stage || ''), reason: String(body.reason || '').trim(), updatedAt: new Date().toISOString(), source: 'teacher' };
+      metadata.stageHistory = stageHistory;
+      const { error } = await supabase.from('teams').update({ metadata, updated_at: new Date().toISOString() }).eq('id', team.id);
+      if (error) throw fail(error.message, 400);
+      return { handled: true, data: { ok: true } };
+    }
+    const update = { metadata, updated_at: new Date().toISOString() };
+    if (body.name !== undefined) update.name = String(body.name).trim().slice(0, 80);
+    if (body.topic !== undefined) update.topic = String(body.topic).trim().slice(0, 300);
+    if (body.researchType !== undefined) update.research_type = String(body.researchType).trim().slice(0, 80);
+    if (body.field !== undefined) metadata.field = String(body.field).trim().slice(0, 80);
+    const { error } = await supabase.from('teams').update(update).eq('id', team.id);
+    if (error) throw fail(error.message, 400);
+    return { handled: true, data: { ok: true } };
+  }
+  if (teamRoute && method === 'DELETE' && !teamRoute[2]) {
+    const user = await currentProfile();
+    const team = await teacherOwnedTeam(teamRoute[1], user.id);
+    const [messages, attachments, drafts, materials] = await Promise.all([
+      supabase.from('messages').select('id').eq('team_id', team.id).limit(1),
+      supabase.from('attachments').select('id').eq('team_id', team.id).limit(1),
+      supabase.from('growth_drafts').select('id').eq('team_id', team.id).limit(1),
+      supabase.from('materials').select('id').eq('team_id', team.id).limit(1)
+    ]);
+    if (messages.data?.length || attachments.data?.length || drafts.data?.length || materials.data?.length) throw fail('연구 기록이나 팀 자료가 있어 삭제할 수 없습니다.', 409);
+    const { error } = await supabase.from('teams').delete().eq('id', team.id);
+    if (error) throw fail('연구 기록이 없는 팀만 삭제할 수 있습니다.', 409);
+    return { handled: true, data: { ok: true } };
+  }
+  if (teamRoute && method === 'PATCH' && teamRoute[2] === undefined && Array.isArray(body.studentIds)) {
+    const user = await currentProfile();
+    const team = await teacherOwnedTeam(teamRoute[1], user.id);
+    const wanted = [...new Set(body.studentIds.map(String))];
+    const { data: current } = await supabase.from('team_members').select('id, roster_id').eq('team_id', team.id);
+    const { data: classRow } = await supabase.from('classes').select('metadata').eq('id', team.class_id).maybeSingle();
+    const capacity = Number(team.metadata?.expectedCapacity || classRow?.metadata?.membersAllowed || 12);
+    if (wanted.length > capacity) throw fail(`연구팀 정원 ${capacity}명을 넘었습니다.`);
+    const { data: selected } = wanted.length ? await supabase.from('student_roster').select('id, display_name, student_number, project_id, class_id, disabled').in('id', wanted) : { data: [] };
+    if ((selected || []).length !== wanted.length || selected.some((item) => item.project_id !== team.project_id || item.class_id !== team.class_id || item.disabled)) throw fail('선택 학생의 수업·학급 또는 상태를 확인해 주세요.', 409);
+    const occupied = await supabase.from('team_members').select('roster_id, team_id').in('roster_id', wanted);
+    if (occupied.data?.some((item) => item.team_id !== team.id)) throw fail('다른 연구팀에 이미 배정된 학생이 포함되어 있습니다.', 409);
+    const oldIds = new Set((current || []).map((item) => item.roster_id).filter(Boolean));
+    const keep = new Set(wanted);
+    const removeIds = (current || []).filter((item) => item.roster_id && !keep.has(item.roster_id)).map((item) => item.id);
+    if (removeIds.length) {
+      const { error } = await supabase.from('team_members').delete().in('id', removeIds);
+      if (error) throw fail(error.message, 400);
+    }
+    const inserts = (selected || []).filter((item) => !oldIds.has(item.id)).map((item) => ({ team_id: team.id, roster_id: item.id, display_name: item.display_name, student_number: item.student_number, representative: wanted.indexOf(item.id) === 0 }));
+    if (inserts.length) {
+      const { error } = await supabase.from('team_members').insert(inserts);
+      if (error) throw fail(error.message, 400);
+    }
+    for (const row of current || []) if (row.roster_id && keep.has(row.roster_id)) await supabase.from('team_members').update({ representative: wanted.indexOf(row.roster_id) === 0 }).eq('id', row.id);
+    return { handled: true, data: { ok: true } };
   }
   return { handled: false };
 }

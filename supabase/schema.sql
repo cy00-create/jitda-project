@@ -71,6 +71,18 @@ create table if not exists public.teams (
   updated_at timestamptz not null default now()
 );
 
+-- Room credentials stay separate from team metadata so student-facing team
+-- reads never reveal the code used to invite other students.
+create table if not exists public.team_access (
+  team_id uuid primary key references public.teams(id) on delete cascade,
+  room_code text not null unique,
+  active boolean not null default true,
+  code_version integer not null default 1,
+  join_count integer not null default 0,
+  room_entries jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.team_members (
   id uuid primary key default gen_random_uuid(),
   legacy_id text unique,
@@ -85,6 +97,8 @@ create table if not exists public.team_members (
   unique (team_id, profile_id)
 );
 alter table public.team_members add column if not exists roster_id uuid references public.student_roster(id) on delete set null;
+create unique index if not exists team_members_one_team_per_roster_idx on public.team_members(roster_id) where roster_id is not null;
+create unique index if not exists student_roster_number_per_class_idx on public.student_roster(project_id, class_id, student_number) where student_number <> '';
 
 -- A room-code login is verified by a server-side function and represented by
 -- a short-lived anonymous Supabase Auth session bound to exactly one member.
@@ -336,6 +350,7 @@ alter table public.projects enable row level security;
 alter table public.classes enable row level security;
 alter table public.student_roster enable row level security;
 alter table public.teams enable row level security;
+alter table public.team_access enable row level security;
 alter table public.team_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.attachments enable row level security;
@@ -396,6 +411,20 @@ using (
   and not exists (select 1 from public.growth_drafts g where g.team_id = teams.id)
   and not exists (select 1 from public.materials m where m.team_id = teams.id)
 );
+
+drop policy if exists "team_access_teacher_read" on public.team_access;
+create policy "team_access_teacher_read" on public.team_access for select to authenticated
+using (exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id)));
+drop policy if exists "team_access_teacher_insert" on public.team_access;
+create policy "team_access_teacher_insert" on public.team_access for insert to authenticated
+with check (exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id) and public.current_app_role() = 'teacher'));
+drop policy if exists "team_access_teacher_update" on public.team_access;
+create policy "team_access_teacher_update" on public.team_access for update to authenticated
+using (exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id) and public.current_app_role() = 'teacher'))
+with check (exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id) and public.current_app_role() = 'teacher'));
+drop policy if exists "team_access_teacher_delete" on public.team_access;
+create policy "team_access_teacher_delete" on public.team_access for delete to authenticated
+using (exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id) and public.current_app_role() = 'teacher'));
 
 drop policy if exists "team_members_read_authorized" on public.team_members;
 create policy "team_members_read_authorized" on public.team_members for select to authenticated
@@ -497,6 +526,7 @@ with check (actor_id = (select auth.uid()) and public.has_admin_access());
 grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
 grant select, insert, update, delete on public.projects, public.classes, public.student_roster, public.teams, public.team_members to authenticated;
+grant select, insert, update, delete on public.team_access to authenticated;
 grant select, insert, update, delete on public.messages, public.attachments, public.materials, public.activities, public.growth_drafts, public.audit_events to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit)
