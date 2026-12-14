@@ -2299,7 +2299,7 @@ function bindStudents() {
     const project = data.projects.find((item) => item.id === form.projectId);
     if (!project) { if (status) status.textContent = '수업을 다시 선택해 주세요.'; return; }
     if (project.classes.some((item) => item.name.trim().toLowerCase() === form.name.trim().toLowerCase())) {
-      if (status) status.textContent = '같은 이름의 학급이 이미 오른쪽 목록에 있습니다.';
+      if (status) status.textContent = '같은 이름의 학급이 이미 등록되어 있습니다. 학생 등록의 학급 선택란을 확인해 주세요.';
       return;
     }
     if (status) status.textContent = '저장 중입니다…';
@@ -2312,19 +2312,32 @@ function bindStudents() {
       const savedClass = { ...createdClass, projectId: project.id, grade: '', studentAccounts: 0, registeredStudents: 0, unregisteredStudents: 0, filledTeams: 0, registeredTeams: 0, pendingTeams: 0, unassignedStudents: 0 };
       project.classes = [savedClass, ...project.classes];
       data.classes = [savedClass, ...(data.classes || [])];
-      if (studentsData) {
-        const rosterProject = studentsData.projects?.find((item) => item.id === project.id);
-        if (rosterProject) rosterProject.classes = [{ id: savedClass.id, name: savedClass.name }, ...(rosterProject.classes || [])];
-        studentsData.classes = [savedClass, ...(studentsData.classes || [])];
+      studentsData ||= { projects: [], students: [], classes: [] };
+      studentsData.projects ||= [];
+      let rosterProject = studentsData.projects.find((item) => item.id === project.id);
+      if (!rosterProject) {
+        rosterProject = { id: project.id, name: project.name, classes: [] };
+        studentsData.projects.unshift(rosterProject);
       }
+      rosterProject.classes = [{ id: savedClass.id, name: savedClass.name }, ...(rosterProject.classes || []).filter((item) => item.id !== savedClass.id)];
+      studentsData.classes = [savedClass, ...(studentsData.classes || []).filter((item) => item.id !== savedClass.id)];
       teacherSelection = { projectId: form.projectId, classId: createdClass.id, teamId: '' };
-      if (status) status.textContent = '학급을 개설했습니다.';
-      renderView('students');
-      $('#bulkStudentForm [name="projectId"]') && ($('#bulkStudentForm [name="projectId"]').value = form.projectId);
-      $('#singleStudentForm [name="projectId"]') && ($('#singleStudentForm [name="projectId"]').value = form.projectId);
-      $('#bulkStudentForm [name="classId"]') && ($('#bulkStudentForm [name="classId"]').value = createdClass.id);
-      $('#singleStudentForm [name="classId"]') && ($('#singleStudentForm [name="classId"]').value = createdClass.id);
-      toast(`${createdClass.name} 학급을 개설했습니다. 학생 등록의 학급 목록에서 선택할 수 있어요.`);
+      for (const formId of ['bulkStudentForm', 'singleStudentForm']) {
+        const targetForm = $(`#${formId}`);
+        const projectSelect = $('[name="projectId"]', targetForm);
+        const classSelect = $('[name="classId"]', targetForm);
+        if (projectSelect) projectSelect.value = form.projectId;
+        if (classSelect) {
+          const option = document.createElement('option');
+          option.value = createdClass.id;
+          option.textContent = createdClass.name;
+          classSelect.add(option);
+          classSelect.value = createdClass.id;
+          classSelect.disabled = false;
+        }
+      }
+      if (status) status.textContent = `학급이 개설되어 출석부와 학생 등록의 학급 선택란에 추가됐습니다: ${createdClass.name}`;
+      toast(`${createdClass.name} 학급을 개설하고 출석부·학생 등록의 학급 선택란에 추가했습니다.`);
     } catch (error) {
       const errorStatus = $('#classFormStatus');
       if (errorStatus) errorStatus.textContent = `저장하지 못했습니다: ${error.message || '알 수 없는 오류'}`;
