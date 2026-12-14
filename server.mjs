@@ -2277,7 +2277,18 @@ async function handler(req, res) {
     const accountIndex = state.users.findIndex((item) => item.id === studentAccountRoute[1] && item.role === 'student' && ownProject(user, item.projectId));
     if (accountIndex < 0) return sendJson(res, 404, { error: '담당 수업의 학생 계정을 찾을 수 없습니다.' });
     const account = state.users[accountIndex];
-    if (account.teamId || state.messages.some((message) => message.studentId === account.id) || state.attachments.some((attachment) => attachment.studentId === account.id)) return sendJson(res, 409, { error: '연구팀 배정 또는 연구 기록이 있는 계정은 삭제할 수 없습니다. 비활성화 기능을 이용해 주세요.' });
+    const linked = state.teams.flatMap((team) => (team.members || []).filter((member) => member.studentId === account.id || member.id === account.memberId).map((member) => ({ team, member })))[0];
+    const linkedMemberIds = new Set([account.memberId, linked?.member.id].filter(Boolean));
+    const hasResearchRecords = state.messages.some((message) => message.studentId === account.id || message.authorId === account.id || linkedMemberIds.has(message.authorId) || linkedMemberIds.has(message.respondingToMemberId))
+      || state.attachments.some((attachment) => attachment.studentId === account.id || attachment.authorId === account.id || linkedMemberIds.has(attachment.authorId))
+      || state.growthDrafts.some((draft) => draft.memberId && linkedMemberIds.has(draft.memberId));
+    if (hasResearchRecords) return sendJson(res, 409, { error: '학생 질문·자료·성장 분석 기록을 보존하기 위해 이 계정은 삭제할 수 없습니다. 접속 비활성화를 이용해 주세요.' });
+    if (linked) {
+      linked.team.members = linked.team.members.filter((member) => member.id !== linked.member.id);
+      linked.team.roomEntries = (linked.team.roomEntries || []).filter((entry) => entry.studentId !== account.id && entry.memberId !== linked.member.id);
+      linked.team.updatedAt = new Date().toISOString();
+    }
+    for (const [token, session] of sessions) if (session.userId === account.id || session.studentIdentity?.identityId === account.id) sessions.delete(token);
     state.users.splice(accountIndex, 1); await persist(); return sendJson(res, 200, { ok: true });
   }
 

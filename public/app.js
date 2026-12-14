@@ -391,7 +391,8 @@ function renderDashboardInsights(teams, selectedStage = '', selectedTeamId = '')
   const notStartedTeams = teams.filter(isNotStarted);
   const needsStageReviewTeams = teams.filter((team) => !isNotStarted(team) && !stages.includes(team.stage?.current));
   const stageReviewOptions = [{ stage: '탐구 시작 전', key: '__not_started', teams: notStartedTeams }, { stage: '단계 확인 필요', key: '__stage_review', teams: needsStageReviewTeams }];
-  const allTimelineStages = [...stageTeams, ...stageReviewOptions];
+  const stageReviewOptionsWithTotal = [{ stage: '전체 연구팀', key: '__all_teams', teams }, ...stageReviewOptions];
+  const allTimelineStages = [...stageTeams, ...stageReviewOptionsWithTotal];
   const selectedGroup = allTimelineStages.find((item) => (item.key || item.stage) === selectedStage);
   const visibleTeams = selectedGroup?.teams || [];
   const selectedTeam = visibleTeams.find((team) => team.id === selectedTeamId);
@@ -401,14 +402,13 @@ function renderDashboardInsights(teams, selectedStage = '', selectedTeamId = '')
   const memberButtons = selectedTeamMembers.length ? selectedTeamMembers.map((member) => `<button type="button" class="dashboard-stage-member-link" data-dashboard-growth-student="${esc(selectedTeam.id)}::${esc(member.id)}" aria-label="${esc(member.name)} 학생 성장 분석 보기">${esc([member.studentNumber, member.name].filter(Boolean).join(' '))}</button>`).join('') : '<span class="dashboard-stage-no-members">등록된 팀원 정보가 없습니다.</span>';
   const selectedTeamBox = selectedTeam ? `<article class="dashboard-stage-team-detail"><div class="dashboard-stage-detail-top"><div><span>${esc(selectedTeam.projectName || '')} · ${esc(selectedTeam.className || '')}</span><h4>${esc(selectedTeam.name)}</h4><p>${esc(teamTopicLabel(selectedTeam))}</p></div><button type="button" class="dashboard-stage-close" data-dashboard-stage-clear-team aria-label="팀 정보 닫기">닫기</button></div><div class="dashboard-stage-detail-facts"><span><strong>${esc(selectedTeam.field || '분야 미정')}</strong>연구 분야</span><span class="dashboard-stage-member-fact"><strong>${selectedTeamMemberCount}명</strong><div class="dashboard-stage-member-list">${memberButtons}</div><em>팀원 · 학생을 누르면 성장 분석으로 이동</em></span><span><strong>${esc(selectedTeam.progressStatus || '확인 중')}</strong>진행 상태</span><span><strong>${fmt(selectedTeam.lastActivity)}</strong>최근 기록</span></div><p class="dashboard-stage-detail-reason">${esc(selectedTeam.progressReason || selectedTeam.stage?.reason || '기록을 확인해 연구 단계를 살펴봅니다.')}</p><button type="button" class="primary-button" data-dashboard-stage-open-record="${esc(selectedTeam.id)}">상세 기록 보기</button></article>` : '';
   const stagePanel = selectedStage ? `<section class="dashboard-stage-selection"><div class="dashboard-stage-selection-heading"><div><h3>${esc(selectedGroup?.stage || selectedStage)}</h3><p>${visibleTeams.length}개 연구팀 · 팀을 선택하면 아래에 요약이 표시됩니다.</p></div><button type="button" class="dashboard-stage-clear" data-dashboard-stage-clear>전체 단계 보기</button></div><div class="dashboard-stage-team-list">${visibleTeams.map((team) => `<button type="button" class="dashboard-stage-team-button ${team.id === selectedTeamId ? 'selected' : ''}" data-dashboard-stage-team="${esc(team.id)}"><span>${esc(team.name)}</span><small>${esc(team.className || '')} · ${esc(team.field || '분야 미정')}</small><i aria-hidden="true">${team.id === selectedTeamId ? '선택됨' : '보기'}</i></button>`).join('') || '<p class="dashboard-stage-empty">이 분류에 해당하는 연구팀이 없습니다.</p>'}</div>${selectedTeamBox}</section>` : '';
-  const phaseTotal = stageTeams.reduce((sum, item) => sum + item.teams.length, 0);
-  const palette = ['#356db5', '#5a91cc', '#7aa7d7', '#4f7fae', '#274f82'];
-  const densitySegments = stageTeams.filter((item) => item.teams.length).map((item) => {
-    const width = phaseTotal ? item.teams.length / phaseTotal * 100 : 0;
-    const segment = `<span class="dashboard-density-segment" style="--segment-width:${width}%;--segment-color:${palette[stageTeams.indexOf(item)]}" title="${esc(item.stage)} · ${item.teams.length}팀"></span>`;
-    return segment;
-  }).join('');
-  return `<section class="dashboard-stage-chronology" aria-label="연구 단계별 팀 현황"><header class="dashboard-stage-heading"><div><h2>연구 단계별 팀 현황</h2><p>단계별 팀 수와 진행 비중을 확인하세요. 미시작·단계 확인 필요 팀은 별도로 구분했습니다.</p></div></header><div class="dashboard-stage-timeline" role="group" aria-label="연구 단계와 팀 수">${stageTeams.map((item, index) => { const density = phaseTotal ? item.teams.length / phaseTotal : 0; const barScale = (0.45 + density * 0.55).toFixed(3); return `<button type="button" class="dashboard-stage-step ${selectedStage === item.stage ? 'selected' : ''}" data-dashboard-stage="${esc(item.stage)}" aria-pressed="${selectedStage === item.stage}" style="--step-accent:${palette[index]};--step-bar-scale:${barScale}"><span class="dashboard-stage-step-index"></span><span class="dashboard-stage-step-name">${esc(item.stage)}</span><strong class="dashboard-stage-step-count">${item.teams.length}<small>팀</small></strong><span class="dashboard-stage-density-fill" aria-hidden="true"><i></i></span></button>`; }).join('')}</div><div class="dashboard-stage-status-groups" aria-label="시작 전 및 확인이 필요한 팀">${stageReviewOptions.map((item) => `<button type="button" class="dashboard-stage-status-chip ${selectedStage === item.key ? 'selected' : ''} ${item.key === '__not_started' ? 'is-not-started' : 'is-review-needed'}" data-dashboard-stage="${item.key}" aria-pressed="${selectedStage === item.key}"><span class="dashboard-stage-status-dot"></span><span>${item.stage}</span><strong>${item.teams.length}<small>팀</small></strong></button>`).join('')}</div>${stagePanel}</section>`;
+  const palette = ['#2769bd', '#00a39a', '#7957c8', '#e18b32', '#ce5576'];
+  const maxStageTeams = Math.max(0, ...stageTeams.map((item) => item.teams.length));
+  const blendStageColor = (hex, amount) => {
+    const rgb = hex.replace('#', '').match(/.{2}/g).map((part) => parseInt(part, 16));
+    return `#${rgb.map((channel) => Math.round(255 + (channel - 255) * amount).toString(16).padStart(2, '0')).join('')}`;
+  };
+  return `<section class="dashboard-stage-chronology" aria-label="연구 단계별 팀 현황"><header class="dashboard-stage-heading"><div><h2>연구 단계별 팀 현황</h2><p>단계별 팀 수와 진행 비중을 확인하세요. 미시작·단계 확인 필요 팀은 오른쪽에서 확인할 수 있습니다.</p></div></header><div class="dashboard-stage-board"><div class="dashboard-stage-timeline" role="group" aria-label="연구 단계와 팀 수">${stageTeams.map((item, index) => { const strength = maxStageTeams ? item.teams.length / maxStageTeams : 0; const densityColor = item.teams.length ? blendStageColor(palette[index], 0.28 + strength * 0.72) : '#e7ebf0'; const edgeColor = item.teams.length ? blendStageColor(palette[index], 0.4 + strength * 0.55) : '#d8dfe7'; const fillColor = item.teams.length ? blendStageColor(palette[index], 0.35 + strength * 0.65) : '#cbd3dc'; return `<button type="button" class="dashboard-stage-step ${selectedStage === item.stage ? 'selected' : ''} ${item.teams.length ? '' : 'is-empty'}" data-dashboard-stage="${esc(item.stage)}" aria-pressed="${selectedStage === item.stage}" style="--step-accent:${palette[index]};--stage-density-color:${densityColor};--stage-edge:${edgeColor};--stage-fill-color:${fillColor};--stage-density:${strength.toFixed(3)}"><span class="dashboard-stage-step-circle">${esc(item.stage)}</span><strong class="dashboard-stage-step-count">${item.teams.length}<small>팀</small></strong><span class="dashboard-stage-density-fill" role="img" aria-label="${esc(item.stage)} 팀 수 ${item.teams.length}팀, 최대 단계 대비 ${Math.round(strength * 100)}%"><i></i></span></button>`; }).join('')}</div><aside class="dashboard-stage-status-groups" aria-label="전체·시작 전·확인이 필요한 팀">${stageReviewOptionsWithTotal.map((item) => `<button type="button" class="dashboard-stage-status-chip ${selectedStage === item.key ? 'selected' : ''} ${item.key === '__not_started' ? 'is-not-started' : item.key === '__stage_review' ? 'is-review-needed' : 'is-total'}" data-dashboard-stage="${item.key}" aria-pressed="${selectedStage === item.key}"><span class="dashboard-stage-status-dot"></span><span>${item.stage}</span><strong>${item.teams.length}<small>팀</small></strong></button>`).join('')}</aside></div>${stagePanel}</section>`;
 }
 
 function renderGrowthVisuals(teams) {
@@ -938,7 +938,53 @@ function renderStudentRoster(students) {
     return (rosterSort.direction === 'desc' ? -result : result) || String(a.studentNumber || '').localeCompare(String(b.studentNumber || ''), 'ko-KR', { numeric: true });
   });
   const headers = columns.map(([key, label]) => `<th><button type="button" class="roster-sort-button ${rosterSort.key === key ? 'active' : ''}" data-roster-sort="${key}" aria-label="${label} 기준 ${rosterSort.key === key && rosterSort.direction === 'asc' ? '내림차순' : '오름차순'} 정렬">${label}<span>${rosterSort.key === key ? rosterSort.direction === 'asc' ? '↑' : '↓' : '↕'}</span></button></th>`).join('');
-  return `<article class="panel-card roster-card"><div class="roster-sort-hint">열 제목을 누르면 해당 항목 기준으로 정렬됩니다. 연구팀을 누르면 같은 팀 학생들이 모여 보여요.</div><div class="roster-table-wrap"><table><thead><tr>${headers}<th>관리</th></tr></thead><tbody>${sorted.map((student) => `<tr><td>${esc(student.studentNumber || '학번 없음')}</td><td>${esc(student.name)}</td><td>${esc(student.projectName || '')}<small class="table-sub">${esc(student.className || '')}</small></td><td>${esc(student.homeClassName || '미기록')}</td><td>${esc(student.teamName || '미배정')}</td><td><span class="state-badge ${student.disabled ? 'state-guide' : 'state-good'}">${student.disabled ? '사용 중지' : student.teamId ? '팀 연결됨' : '팀 대기'}</span></td><td><div class="roster-actions"><button class="icon-quiet" data-student-rename="${esc(student.id)}">이름 수정</button><button class="icon-quiet ${student.disabled ? '' : 'delete-quiet'}" data-student-toggle="${esc(student.id)}" data-disabled="${student.disabled}">${student.disabled ? '활성화' : '비활성화'}</button><button class="icon-quiet delete-quiet" data-student-delete="${esc(student.id)}">삭제</button></div></td></tr>`).join('')}</tbody></table></div></article>`;
+   return `<article class="panel-card roster-card"><div class="roster-sort-hint">열 제목을 누르면 해당 항목 기준으로 정렬됩니다. 연구팀을 누르면 같은 팀 학생들이 모여 보여요.</div><div class="roster-table-wrap"><table><thead><tr>${headers}<th>관리</th></tr></thead><tbody>${sorted.map((student) => `<tr><td>${esc(student.studentNumber || '학번 없음')}</td><td>${esc(student.name)}</td><td>${esc(student.projectName || '')}<small class="table-sub">${esc(student.className || '')}</small></td><td>${esc(student.homeClassName || '미기록')}</td><td>${esc(student.teamName || '미배정')}</td><td><span class="state-badge ${student.disabled ? 'state-guide' : 'state-good'}">${student.disabled ? '사용 중지' : student.teamId ? '팀 연결됨' : '팀 대기'}</span></td><td><div class="roster-actions"><button type="button" class="icon-quiet" data-student-rename="${esc(student.id)}" aria-label="${esc(student.name)} 이름 수정">이름 수정</button><button type="button" class="icon-quiet ${student.disabled ? '' : 'delete-quiet'}" data-student-toggle="${esc(student.id)}" data-disabled="${student.disabled}" aria-label="${esc(student.name)} ${student.disabled ? '활성화' : '비활성화'}">${student.disabled ? '활성화' : '비활성화'}</button><button type="button" class="icon-quiet delete-quiet" data-student-delete="${esc(student.id)}" aria-label="${esc(student.name)} 삭제">삭제</button></div></td></tr>`).join('')}</tbody></table></div></article>`;
+}
+
+function openStudentRosterAction(action, student) {
+  if (!student) return;
+  $('#studentRosterActionDialog')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'studentRosterActionDialog';
+  overlay.className = 'student-roster-action-overlay';
+  const isRename = action === 'rename';
+  const isToggle = action === 'toggle';
+  const disabling = isToggle && !student.disabled;
+  const title = isRename ? '학생 이름 수정' : isToggle ? (disabling ? '학생 접속 비활성화' : '학생 접속 활성화') : '학생 명단 삭제';
+  const description = isRename
+    ? '바꿀 이름을 입력해 주세요. 연구팀에 배정된 경우 팀 화면에도 함께 반영됩니다.'
+    : isToggle
+      ? (disabling ? '비활성화하면 이 학생의 팀 코드 접속이 중지됩니다.' : '이 학생 계정의 팀 코드 접속을 다시 허용합니다.')
+      : '기록이 없는 학생은 명단에서 삭제할 수 있습니다. 연구팀 배정은 함께 해제됩니다. 대화·자료·성장 분석 기록이 있으면 보존을 위해 삭제가 제한되며, 이 경우 접속 비활성화를 이용해 주세요.';
+  overlay.innerHTML = `<div class="student-roster-action-backdrop" data-roster-action-cancel></div><section class="student-roster-action-dialog" role="dialog" aria-modal="true" aria-labelledby="studentRosterActionTitle"><header><div><span>학생 명단 관리</span><h2 id="studentRosterActionTitle">${title}</h2></div><button type="button" class="student-roster-action-close" data-roster-action-cancel aria-label="닫기">×</button></header><p>${description}</p>${isRename ? `<label class="student-roster-rename-label">학생 이름<input id="studentRosterRenameInput" maxlength="60" value="${esc(student.name)}" required></label>` : `<div class="student-roster-action-student"><strong>${esc(student.name)}</strong><span>${esc(student.studentNumber || '학번 없음')} · ${esc(student.className || '')}</span></div>`}<footer><button type="button" class="student-roster-action-cancel" data-roster-action-cancel>취소</button><button type="button" class="student-roster-action-confirm ${action === 'delete' ? 'is-danger' : ''}" data-roster-action-confirm>${isRename ? '이름 저장' : isToggle ? (disabling ? '비활성화' : '활성화') : '삭제'}</button></footer></section>`;
+  document.body.append(overlay);
+  const close = () => overlay.remove();
+  $$('[data-roster-action-cancel]', overlay).forEach((button) => button.addEventListener('click', close));
+  overlay.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+  const nameInput = $('#studentRosterRenameInput', overlay);
+  if (nameInput) { nameInput.focus(); nameInput.select(); }
+  $('[data-roster-action-confirm]', overlay)?.addEventListener('click', async (event) => {
+    const confirmButton = event.currentTarget;
+    const name = isRename ? nameInput?.value.trim() : '';
+    if (isRename && !name) { nameInput?.focus(); return; }
+    confirmButton.disabled = true;
+    try {
+      if (isRename) {
+        await api(`/api/teacher/students/${encodeURIComponent(student.id)}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+      } else if (isToggle) {
+        await api(`/api/teacher/students/${encodeURIComponent(student.id)}`, { method: 'PATCH', body: JSON.stringify({ disabled: disabling }) });
+      } else {
+        await api(`/api/teacher/students/${encodeURIComponent(student.id)}`, { method: 'DELETE' });
+      }
+      close();
+      studentsData = await api('/api/teacher/students');
+      renderView('students');
+      toast(isRename ? '학생 이름을 수정했습니다.' : isToggle ? (disabling ? '학생 접속을 비활성화했습니다.' : '학생 접속을 다시 활성화했습니다.') : '학생 명단에서 삭제했습니다.');
+    } catch (error) {
+      close();
+      toast(error.message || '요청을 처리하지 못했습니다.');
+    }
+  });
 }
 
 function renderStudentAccountsEmailLegacy() {
@@ -2122,22 +2168,21 @@ function bindStudents() {
       $('#bulkResult').innerHTML = `<div class="bulk-errors"><strong>${esc(error.message)}</strong>${(details || []).map((item) => `<div>${item.sheet ? `${esc(item.sheet)} 시트 · ` : ''}명단 ${item.row}행 · ${esc(item.studentNumber || item.name || '')}: ${item.errors.map(esc).join(' · ')}</div>`).join('')}</div>`;
     }
   });
-  $$('[data-student-rename]').forEach((button) => button.addEventListener('click', async () => {
-    const student = studentsData?.students.find((item) => item.id === button.dataset.studentRename); if (!student) return;
-    const name = window.prompt('학생 표시 이름 수정', student.name); if (name === null) return;
-    try { await api(`/api/teacher/students/${student.id}`, { method: 'PATCH', body: JSON.stringify({ name }) }); studentsData = await api('/api/teacher/students'); renderView('students'); toast('학생 계정 이름을 수정했습니다.'); } catch (error) { toast(error.message); }
-  }));
-  $$('[data-student-toggle]').forEach((button) => button.addEventListener('click', async () => {
-    const disable = button.dataset.disabled !== 'true';
-    if (disable && !window.confirm('이 학생 계정을 비활성화할까요? 진행 중인 로그인도 차단됩니다.')) return;
-    try { await api(`/api/teacher/students/${button.dataset.studentToggle}`, { method: 'PATCH', body: JSON.stringify({ disabled: disable }) }); studentsData = await api('/api/teacher/students'); renderView('students'); toast(disable ? '학생 계정을 비활성화했습니다.' : '학생 계정을 다시 활성화했습니다.'); } catch (error) { toast(error.message); }
-  }));
-  $$('[data-student-delete]').forEach((button) => button.addEventListener('click', async () => {
-    const student = studentsData?.students.find((item) => item.id === button.dataset.studentDelete); if (!student) return;
-    if (!window.confirm(`${student.name} 계정을 삭제할까요? 연구팀 배정이나 기록이 있으면 삭제가 제한됩니다.`)) return;
-    try { await api(`/api/teacher/students/${student.id}`, { method: 'DELETE' }); await refreshData(); studentsData = await api('/api/teacher/students'); renderView('students'); toast('미배정 학생 계정을 삭제했습니다. 학급 인원 현황도 갱신했습니다.'); }
-    catch (error) { toast(error.message); }
-  }));
+  const rosterCard = $('.roster-card');
+  if (rosterCard && rosterCard.dataset.actionsBound !== 'true') {
+    rosterCard.dataset.actionsBound = 'true';
+    rosterCard.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-student-rename],[data-student-toggle],[data-student-delete]');
+      if (!button || !rosterCard.contains(button)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const action = button.hasAttribute('data-student-rename') ? 'rename' : button.hasAttribute('data-student-toggle') ? 'toggle' : 'delete';
+      const studentId = button.dataset.studentRename || button.dataset.studentToggle || button.dataset.studentDelete;
+      const student = studentsData?.students.find((item) => item.id === studentId);
+      if (!student) { toast('학생 정보를 새로 불러온 뒤 다시 시도해 주세요.'); return; }
+      openStudentRosterAction(action, student);
+    });
+  }
   $('#exportAccounts').addEventListener('click', () => downloadCsv('student-roster.csv', [['수업', '수업 운영 학급', '학생 원반', '번호', '이름', '연구팀', '상태'], ...filterStudentsBySelection(studentsData?.students || []).map((item) => [item.projectName, item.className, item.homeClassName, item.studentNumber, item.name, item.teamName, item.teamStatus])]));
 }
 
