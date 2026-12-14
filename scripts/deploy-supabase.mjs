@@ -31,7 +31,7 @@ try {
   const secretFile = join(secretDirectory, 'edge-secrets.env');
   await writeFile(secretFile, `UPSTAGE_API_KEY=${JSON.stringify(upstageKey)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   await chmod(secretFile, 0o600);
-  runCli(['secrets', 'set', '--env-file', secretFile, '--project-ref', projectRef]);
+  runCli(['secrets', 'set', '--env-file', secretFile, '--project-ref', projectRef, '--yes']);
   console.log('Edge Function 배포와 서버 비밀 설정이 완료됐습니다.');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Supabase 배포를 완료하지 못했습니다.');
