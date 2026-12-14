@@ -1,0 +1,456 @@
+-- Supabase foundation for the existing research workspace.
+-- This schema intentionally keeps legacy IDs and flexible JSON metadata so
+-- existing records can be migrated without discarding application fields.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  legacy_id text unique,
+  role text not null check (role in ('teacher', 'student', 'admin')),
+  display_name text not null default '',
+  school_name text not null default '',
+  disabled boolean not null default false,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.projects (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  owner_id uuid not null references public.profiles(id) on delete restrict,
+  name text not null,
+  project_type text not null default 'course',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.classes (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  name text not null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.teams (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  class_id uuid references public.classes(id) on delete set null,
+  name text not null,
+  topic text not null default '',
+  research_type text not null default '',
+  status text not null default 'approved',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.team_members (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  profile_id uuid references public.profiles(id) on delete set null,
+  display_name text not null default '',
+  student_number text not null default '',
+  representative boolean not null default false,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  unique (team_id, profile_id)
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  team_id uuid not null references public.teams(id) on delete restrict,
+  author_id uuid references public.profiles(id) on delete set null,
+  role text not null default 'user',
+  content text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.attachments (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  team_id uuid not null references public.teams(id) on delete restrict,
+  project_id uuid references public.projects(id) on delete set null,
+  uploaded_by uuid references public.profiles(id) on delete set null,
+  storage_path text,
+  filename text not null default '',
+  mime_type text not null default 'application/octet-stream',
+  extracted_text text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.materials (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  owner_id uuid references public.profiles(id) on delete set null,
+  project_id uuid references public.projects(id) on delete cascade,
+  team_id uuid references public.teams(id) on delete cascade,
+  scope text not null default 'project',
+  access text not null default 'ai',
+  storage_path text,
+  name text not null default '',
+  extracted_text text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.activities (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  project_id uuid references public.projects(id) on delete cascade,
+  class_id uuid references public.classes(id) on delete set null,
+  team_id uuid references public.teams(id) on delete set null,
+  actor_id uuid references public.profiles(id) on delete set null,
+  activity_type text not null default 'activity',
+  message text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.growth_drafts (
+  id uuid primary key default gen_random_uuid(),
+  legacy_id text unique,
+  project_id uuid references public.projects(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete restrict,
+  member_id uuid references public.team_members(id) on delete set null,
+  author_id uuid references public.profiles(id) on delete set null,
+  status text not null default 'draft',
+  content text not null default '',
+  record_draft text not null default '',
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.audit_events (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references public.profiles(id) on delete set null,
+  action text not null,
+  target_type text not null default '',
+  target_legacy_id text,
+  detail jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.create_student_profile_for_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, role, display_name)
+  values (
+    new.id,
+    'student',
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), split_part(new.email, '@', 1), '학생')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_profile on auth.users;
+create trigger on_auth_user_created_profile
+after insert on auth.users
+for each row execute function public.create_student_profile_for_auth_user();
+
+create index if not exists projects_owner_idx on public.projects(owner_id);
+create index if not exists classes_project_idx on public.classes(project_id);
+create index if not exists teams_project_class_idx on public.teams(project_id, class_id);
+create index if not exists team_members_profile_idx on public.team_members(profile_id);
+create index if not exists messages_team_created_idx on public.messages(team_id, created_at);
+create index if not exists attachments_team_created_idx on public.attachments(team_id, created_at);
+create index if not exists activities_project_created_idx on public.activities(project_id, created_at desc);
+create index if not exists growth_drafts_team_idx on public.growth_drafts(team_id, updated_at desc);
+
+create or replace function public.current_app_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select role from public.profiles where id = (select auth.uid()) and disabled = false
+$$;
+
+create or replace function public.owns_project(target_project_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.projects p
+    where p.id = target_project_id and p.owner_id = (select auth.uid())
+  )
+$$;
+
+create or replace function public.can_access_project(target_project_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.owns_project(target_project_id)
+    or public.current_app_role() = 'admin'
+    or exists (
+      select 1 from public.teams t
+      join public.team_members tm on tm.team_id = t.id
+      where t.project_id = target_project_id and tm.profile_id = (select auth.uid())
+    )
+$$;
+
+create or replace function public.can_access_class(target_class_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.classes c
+    where c.id = target_class_id and public.can_access_project(c.project_id)
+  )
+  or exists (
+    select 1 from public.teams t
+    join public.team_members tm on tm.team_id = t.id
+    where t.class_id = target_class_id and tm.profile_id = (select auth.uid())
+  )
+$$;
+
+create or replace function public.is_team_member(target_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = target_team_id and tm.profile_id = (select auth.uid())
+  )
+$$;
+
+create or replace function public.can_access_team(target_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.current_app_role() = 'admin'
+    or public.is_team_member(target_team_id)
+    or exists (
+      select 1 from public.teams t
+      join public.projects p on p.id = t.project_id
+      where t.id = target_team_id and p.owner_id = (select auth.uid())
+    )
+$$;
+
+revoke all on function public.current_app_role() from public;
+revoke all on function public.owns_project(uuid) from public;
+revoke all on function public.can_access_project(uuid) from public;
+revoke all on function public.can_access_class(uuid) from public;
+revoke all on function public.is_team_member(uuid) from public;
+revoke all on function public.can_access_team(uuid) from public;
+grant execute on function public.current_app_role() to authenticated;
+grant execute on function public.owns_project(uuid) to authenticated;
+grant execute on function public.can_access_project(uuid) to authenticated;
+grant execute on function public.can_access_class(uuid) to authenticated;
+grant execute on function public.is_team_member(uuid) to authenticated;
+grant execute on function public.can_access_team(uuid) to authenticated;
+
+alter table public.profiles enable row level security;
+alter table public.projects enable row level security;
+alter table public.classes enable row level security;
+alter table public.teams enable row level security;
+alter table public.team_members enable row level security;
+alter table public.messages enable row level security;
+alter table public.attachments enable row level security;
+alter table public.materials enable row level security;
+alter table public.activities enable row level security;
+alter table public.growth_drafts enable row level security;
+alter table public.audit_events enable row level security;
+
+drop policy if exists "profiles_read_self_or_admin" on public.profiles;
+create policy "profiles_read_self_or_admin" on public.profiles for select to authenticated
+using (id = (select auth.uid()) or public.current_app_role() = 'admin');
+
+drop policy if exists "projects_read_owner_or_admin" on public.projects;
+create policy "projects_read_owner_or_admin" on public.projects for select to authenticated
+using (public.can_access_project(id));
+drop policy if exists "projects_owner_insert" on public.projects;
+create policy "projects_owner_insert" on public.projects for insert to authenticated
+with check (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher');
+drop policy if exists "projects_owner_update" on public.projects;
+create policy "projects_owner_update" on public.projects for update to authenticated
+using (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher')
+with check (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher');
+drop policy if exists "projects_owner_delete" on public.projects;
+create policy "projects_owner_delete" on public.projects for delete to authenticated
+using (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher');
+
+drop policy if exists "classes_read_project_owner" on public.classes;
+create policy "classes_read_project_owner" on public.classes for select to authenticated
+using (public.can_access_class(id) or public.current_app_role() = 'admin');
+drop policy if exists "classes_owner_insert" on public.classes;
+create policy "classes_owner_insert" on public.classes for insert to authenticated
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+drop policy if exists "classes_owner_update" on public.classes;
+create policy "classes_owner_update" on public.classes for update to authenticated
+using (public.owns_project(project_id) and public.current_app_role() = 'teacher')
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+
+drop policy if exists "teams_read_authorized" on public.teams;
+create policy "teams_read_authorized" on public.teams for select to authenticated
+using (public.can_access_team(id));
+drop policy if exists "teams_owner_insert" on public.teams;
+create policy "teams_owner_insert" on public.teams for insert to authenticated
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+drop policy if exists "teams_owner_update" on public.teams;
+create policy "teams_owner_update" on public.teams for update to authenticated
+using (public.owns_project(project_id) and public.current_app_role() = 'teacher')
+with check (public.owns_project(project_id) and public.current_app_role() = 'teacher');
+drop policy if exists "teams_owner_delete_empty_only" on public.teams;
+create policy "teams_owner_delete_empty_only" on public.teams for delete to authenticated
+using (
+  public.owns_project(project_id)
+  and public.current_app_role() = 'teacher'
+  and not exists (select 1 from public.messages m where m.team_id = teams.id)
+  and not exists (select 1 from public.attachments a where a.team_id = teams.id)
+  and not exists (select 1 from public.growth_drafts g where g.team_id = teams.id)
+  and not exists (select 1 from public.materials m where m.team_id = teams.id)
+);
+
+drop policy if exists "team_members_read_authorized" on public.team_members;
+create policy "team_members_read_authorized" on public.team_members for select to authenticated
+using (profile_id = (select auth.uid()) or public.can_access_team(team_id));
+drop policy if exists "team_members_teacher_manage" on public.team_members;
+create policy "team_members_teacher_manage" on public.team_members for all to authenticated
+using (
+  public.current_app_role() = 'teacher'
+  and exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id))
+)
+with check (
+  public.current_app_role() = 'teacher'
+  and exists (select 1 from public.teams t where t.id = team_id and public.owns_project(t.project_id))
+);
+
+drop policy if exists "messages_read_authorized" on public.messages;
+create policy "messages_read_authorized" on public.messages for select to authenticated using (public.can_access_team(team_id));
+drop policy if exists "messages_student_insert_own_team" on public.messages;
+create policy "messages_student_insert_own_team" on public.messages for insert to authenticated
+with check (public.is_team_member(team_id) and author_id = (select auth.uid()) and role = 'user');
+drop policy if exists "messages_teacher_insert" on public.messages;
+create policy "messages_teacher_insert" on public.messages for insert to authenticated
+with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+drop policy if exists "messages_teacher_update" on public.messages;
+create policy "messages_teacher_update" on public.messages for update to authenticated
+using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
+with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+
+drop policy if exists "attachments_read_authorized" on public.attachments;
+create policy "attachments_read_authorized" on public.attachments for select to authenticated using (public.can_access_team(team_id));
+drop policy if exists "attachments_team_member_insert" on public.attachments;
+create policy "attachments_team_member_insert" on public.attachments for insert to authenticated
+with check (public.is_team_member(team_id) and uploaded_by = (select auth.uid()));
+drop policy if exists "attachments_teacher_insert" on public.attachments;
+create policy "attachments_teacher_insert" on public.attachments for insert to authenticated
+with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+drop policy if exists "attachments_teacher_update" on public.attachments;
+create policy "attachments_teacher_update" on public.attachments for update to authenticated
+using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
+with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+
+drop policy if exists "materials_read_authorized" on public.materials;
+create policy "materials_read_authorized" on public.materials for select to authenticated
+using (
+  (project_id is not null and public.owns_project(project_id))
+  or (project_id is not null and public.can_access_project(project_id) and access = 'student')
+  or (team_id is not null and public.can_access_team(team_id) and access = 'student')
+  or public.current_app_role() = 'admin'
+);
+drop policy if exists "materials_teacher_manage" on public.materials;
+create policy "materials_teacher_manage" on public.materials for all to authenticated
+using (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher')
+with check (owner_id = (select auth.uid()) and public.current_app_role() = 'teacher');
+
+drop policy if exists "activities_read_authorized" on public.activities;
+create policy "activities_read_authorized" on public.activities for select to authenticated
+using (
+  (team_id is not null and public.can_access_team(team_id))
+  or (project_id is not null and public.owns_project(project_id))
+  or public.current_app_role() = 'admin'
+);
+drop policy if exists "activities_teacher_insert" on public.activities;
+create policy "activities_teacher_insert" on public.activities for insert to authenticated
+with check (actor_id = (select auth.uid()) and public.current_app_role() = 'teacher');
+
+drop policy if exists "growth_drafts_teacher_only" on public.growth_drafts;
+create policy "growth_drafts_teacher_only" on public.growth_drafts for all to authenticated
+using (public.current_app_role() = 'teacher' and public.can_access_team(team_id))
+with check (public.current_app_role() = 'teacher' and public.can_access_team(team_id));
+
+drop policy if exists "audit_events_admin_read" on public.audit_events;
+create policy "audit_events_admin_read" on public.audit_events for select to authenticated
+using (public.current_app_role() = 'admin');
+drop policy if exists "audit_events_admin_insert" on public.audit_events;
+create policy "audit_events_admin_insert" on public.audit_events for insert to authenticated
+with check (actor_id = (select auth.uid()) and public.current_app_role() = 'admin');
+
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.projects, public.classes, public.teams, public.team_members to authenticated;
+grant select, insert, update, delete on public.messages, public.attachments, public.materials, public.activities, public.growth_drafts, public.audit_events to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('research-files', 'research-files', false, 26214400)
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
+
+drop policy if exists "research_files_read_authorized" on storage.objects;
+create policy "research_files_read_authorized" on storage.objects for select to authenticated
+using (
+  bucket_id = 'research-files'
+  and (
+    exists (
+      select 1 from public.attachments a
+      where a.storage_path = name and public.can_access_team(a.team_id)
+    )
+    or exists (
+      select 1 from public.materials m
+      where m.storage_path = name
+        and ((m.project_id is not null and public.owns_project(m.project_id))
+          or (m.team_id is not null and public.can_access_team(m.team_id) and m.access = 'student'))
+    )
+  )
+);
+
+drop policy if exists "research_files_teacher_upload" on storage.objects;
+create policy "research_files_teacher_upload" on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'research-files'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and public.current_app_role() = 'teacher'
+);
+
+drop policy if exists "research_files_teacher_delete" on storage.objects;
+create policy "research_files_teacher_delete" on storage.objects for delete to authenticated
+using (
+  bucket_id = 'research-files'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and public.current_app_role() = 'teacher'
+);
