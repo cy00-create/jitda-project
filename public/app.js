@@ -105,7 +105,7 @@ async function api(path, options = {}) {
 
 function signOutLocal(message = '') {
   stopTeacherLiveMonitoring();
-  if (studentTeamSource) { studentTeamSource.close(); studentTeamSource = null; }
+  if (studentTeamSource) { studentTeamSource.close?.(); studentTeamSource.unsubscribe?.(); studentTeamSource = null; }
   user = null; data = null; pendingFiles = []; dashboardStudentRoster = null;
   document.body.classList.remove('student-mode');
   $('#appShell').hidden = true; $('#loginScreen').hidden = false;
@@ -3024,22 +3024,39 @@ function bindRegistration() {
 
 function bindMentor() {
   const conversation = $('#conversation'); const input = $('#chatInput'); const form = $('#chatForm');
-  if (studentTeamSource) { studentTeamSource.close(); studentTeamSource = null; }
-  const latest = data.messages.at(-1)?.id || '';
-  studentTeamSource = new EventSource(`/api/student/team-stream?afterId=${encodeURIComponent(latest)}`);
-  studentTeamSource.addEventListener('team-update', (event) => {
-    try {
-      const update = JSON.parse(event.data);
-      if (update.type === 'message') appendStudentTeamMessage(update.message);
-      if (update.type === 'team-profile' && update.teamId === data.team.id) {
-        data.team.topic = update.topic;
-        data.team.researchType = update.researchType;
-        data.team.profileSetupCompleted = Boolean(update.profileSetupCompleted);
+  if (studentTeamSource) { studentTeamSource.close?.(); studentTeamSource.unsubscribe?.(); studentTeamSource = null; }
+  if (supabaseAppMode) {
+    studentTeamSource = supabase.channel(`student-team-${data.team.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `team_id=eq.${data.team.id}` }, ({ new: row }) => {
+        const metadata = row.metadata || {};
+        appendStudentTeamMessage({ id: row.id, role: row.role, content: row.content, authorId: row.author_id, authorName: metadata.authorName || (row.role === 'assistant' ? '탐구결 AI 멘토' : '팀원'), studentNumber: metadata.studentNumber || '', createdAt: row.created_at, conversationId: metadata.conversationId, replyToMessageId: metadata.replyToMessageId, attachments: metadata.attachments || [], sources: metadata.sources || [], understandingLevel: metadata.understandingLevel, coachingStep: metadata.coachingStep, contextGate: metadata.contextGate, stageKeys: metadata.stageKeys || [] });
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${data.team.id}` }, ({ new: row }) => {
+        const metadata = row.metadata || {};
+        data.team.topic = row.topic;
+        data.team.researchType = row.research_type;
+        data.team.profileSetupCompleted = Boolean(metadata.profileSetupCompleted);
+        data.team.stage = metadata.stage || data.team.stage;
         if (user.role === 'student' && !$('#topicSetupForm')?.matches(':focus-within')) renderView('mentor');
+      })
+      .subscribe();
+  } else {
+    const latest = data.messages.at(-1)?.id || '';
+    studentTeamSource = new EventSource(`/api/student/team-stream?afterId=${encodeURIComponent(latest)}`);
+    studentTeamSource.addEventListener('team-update', (event) => {
+      try {
+        const update = JSON.parse(event.data);
+        if (update.type === 'message') appendStudentTeamMessage(update.message);
+        if (update.type === 'team-profile' && update.teamId === data.team.id) {
+          data.team.topic = update.topic;
+          data.team.researchType = update.researchType;
+          data.team.profileSetupCompleted = Boolean(update.profileSetupCompleted);
+          if (user.role === 'student' && !$('#topicSetupForm')?.matches(':focus-within')) renderView('mentor');
+        }
       }
-    }
-    catch {}
-  });
+      catch {}
+    });
+  }
   conversation?.addEventListener('click', (event) => {
     const suggestion = event.target.closest('[data-followup-question]');
     if (!suggestion || !input || !form) return;

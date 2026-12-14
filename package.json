@@ -7,6 +7,7 @@
     "dev": "concurrently -k -n api,web -c blue,green \"PORT=3001 node --env-file-if-exists=.env server.mjs\" \"vite --config vite.config.js --host 0.0.0.0 --port 3000\"",
     "build": "vite build --config vite.config.js",
     "start": "node --env-file-if-exists=.env server.mjs",
+    "deploy:supabase": "node --env-file-if-exists=.env scripts/deploy-supabase.mjs",
     "test": "node --test"
   },
   "dependencies": {

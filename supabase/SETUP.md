@@ -24,7 +24,8 @@
 ### 학생 입장 함수 준비
 
 1. Supabase `Authentication → Sign In / Providers`에서 `Anonymous Sign-Ins`를 켭니다. 학생은 이메일 없이 입장 코드와 이름으로 접속합니다.
-2. 저장소 루트에서 Supabase CLI로 로그인·프로젝트 연결 후 `supabase functions deploy student-room --project-ref <Project Ref>`를 실행합니다. 원격 환경에서 접근 토큰을 쓸 경우 Supabase Account → Access Tokens의 `sbp_` Personal Access Token만 사용하세요. `verify_jwt = false`는 코드 확인 화면에 필요하며, 함수 내부에서는 학생 토큰과 팀 연결을 직접 검증합니다.
+2. 저장소 루트에서 `npm run deploy:supabase`를 실행하면 학생 입장·채팅 함수를 배포하고 `UPSTAGE_API_KEY`를 CLI가 임시 권한 제한 파일로 Supabase Edge Function secret에 등록합니다. Supabase CLI용 `sbp_` Personal Access Token과 Project Ref가 환경변수로 필요합니다. 토큰이 없으면 로컬에서 Supabase CLI로 로그인한 뒤 직접 배포할 수 있습니다. `verify_jwt = false`는 코드 확인 화면에 필요하며, 함수 내부에서는 학생 토큰과 팀 연결을 직접 검증합니다.
 3. 미리보기 `?cloud=1`에서 교사 로그인 후 학급·명단·팀을 만듭니다. 학생은 팀 입장 코드로 연결할 수 있습니다.
+4. 학생 질문/AI 응답은 `mentor-chat` 함수가 담당하며 Upstage 키는 비밀로 유지됩니다. 배포 스크립트는 키를 출력하거나 명령 인자로 넘기지 않고, 권한 제한한 임시 파일을 사용한 뒤 지웁니다.
 
-학생 질문·AI 응답 생성, 파일 업로드, 실시간 업데이트, 성장 분석 및 기존 관리 콘솔은 아직 Supabase로 옮기는 중입니다. XLSX 출석부 미리보기는 클라우드 모드에서 아직 지원하지 않습니다. Vercel용 정적 빌드 설정은 추가했지만, 남은 기능을 Edge Functions/Storage로 연결하고 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.
+학생 질문·AI 응답, 첨부, Realtime 채팅은 `mentor-chat` Edge Function으로 처리합니다. 함수에는 `UPSTAGE_API_KEY`를 Secret으로 등록해야 합니다. 성장 분석 및 기존 관리 콘솔은 아직 이전 중이고, XLSX 출석부 미리보기는 클라우드 모드에서 지원하지 않습니다. 이 남은 기능의 이전과 전체 권한 테스트를 끝내기 전에는 공개 배포하지 마세요.

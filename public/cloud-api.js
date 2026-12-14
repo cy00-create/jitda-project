@@ -239,6 +239,29 @@ export async function supabaseApi(path, options = {}) {
   if (route === '/api/student/workspace' && method === 'GET') {
     return { handled: true, data: await studentRoomFunction({ action: 'workspace' }) };
   }
+  if (route === '/api/student/chat' && method === 'POST') {
+    const { data, error } = await supabase.functions.invoke('mentor-chat', { body });
+    if (!error) return { handled: true, data };
+    let message = error.message || '질문을 처리하지 못했습니다.';
+    try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
+    throw fail(message, error.context?.status || 400);
+  }
+  if (route === '/api/student/setup-topic' && method === 'PATCH') {
+    const user = await currentProfile();
+    if (user.role !== 'student') throw fail('학생 입장이 필요합니다.', 403);
+    const topic = String(body.topic || '').trim();
+    const researchType = String(body.researchType || '').trim();
+    if (topic.length < 5 || topic.length > 300 || !researchType) throw fail('연구 주제와 유형을 확인해 주세요.');
+    const { data: binding } = await supabase.from('student_room_sessions').select('team_id, member_id, expires_at').eq('auth_user_id', user.id).maybeSingle();
+    if (!binding || Date.parse(binding.expires_at) <= Date.now()) throw fail('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.', 401);
+    const { data: member } = await supabase.from('team_members').select('representative, student_roster(disabled)').eq('id', binding.member_id).eq('team_id', binding.team_id).maybeSingle();
+    if (!member || member.student_roster?.disabled) throw fail('현재 학생은 이 연구팀 정보를 수정할 수 없습니다.', 403);
+    const { data: team } = await supabase.from('teams').select('metadata').eq('id', binding.team_id).maybeSingle();
+    const metadata = { ...(team?.metadata || {}), field: team?.metadata?.field || '기타', profileSetupCompleted: true };
+    const { error } = await supabase.from('teams').update({ topic, research_type: researchType, metadata, updated_at: new Date().toISOString() }).eq('id', binding.team_id);
+    if (error) throw fail(error.message, 400);
+    return { handled: true, data: { ok: true } };
+  }
   if (route === '/api/teacher/projects' && method === 'POST') {
     const user = await currentProfile();
     if (user.role !== 'teacher') throw fail('교사 권한이 필요합니다.', 403);
