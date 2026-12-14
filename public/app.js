@@ -2297,9 +2297,10 @@ function bindStudents() {
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const button = $('button[type="submit"]', event.currentTarget);
     const status = $('#classFormStatus');
-    if (status) status.textContent = '학급을 저장하는 중입니다…';
-    button.disabled = true;
-    try {
+      if (status) status.textContent = '교사 계정과 수업을 확인하고 있습니다…';
+      button.disabled = true;
+      try {
+      if (status) status.textContent = '학급 정보를 Supabase에 저장하고 있습니다…';
       const result = await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify(form) });
       const createdClass = result.class;
       if (!createdClass?.id) throw new Error('학급 저장 응답에 학급 정보가 없습니다. 잠시 후 학급 목록을 새로고침해 확인해 주세요.');
