@@ -1136,7 +1136,7 @@ function renderStudentAccountsRoster() {
   const roster = filterStudentsBySelection(studentsData?.students || []);
   const projectOptions = projects.map((project) => `<option value="${esc(project.id)}" ${project.id === selectedProject?.id ? 'selected' : ''}>${esc(project.name)}</option>`).join('');
   const classOptions = classes.map((item) => `<option value="${esc(item.id)}" ${item.id === selectedClass?.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('');
-  return `<div class="roster-workflow-note"><span>학생 명단 등록</span><p>수업과 학급은 ‘수업 및 프로젝트’에서 생성합니다. 여기서는 기존 수업·학급에 학생을 등록합니다. 팀 배정과 인원 현황은 ‘연구팀 편성’ 탭에서 확인할 수 있습니다.</p></div><div class="management-grid"><article class="panel-card"><span class="card-kicker">BULK ROSTER</span><h2>출석부로 한번에 등록</h2><p class="muted-copy">나이스에서 과목 출석부(xlsx)를 업로드해주세요.</p><form id="bulkStudentForm" class="stack-form"><div class="form-two"><label>등록할 수업<select name="projectId">${projectOptions}</select></label><label>기본 학급<select name="classId">${classOptions}</select></label></div><label>나이스 과목 출석부 (XLSX)<input id="rosterFile" type="file" accept=".xlsx,.csv,.tsv,.txt,.json"></label><label>또는 명단 붙여넣기<textarea name="rosterText" class="roster-paste" placeholder="수업,학급,학번,이름&#10;과학과제연구,3학년 7반,30701,학생A&#10;과학과제연구,3학년 7반,30702,학생B"></textarea></label><button class="primary-button">중복 검사 후 등록 <span>→</span></button></form><div id="bulkResult" class="bulk-result"></div></article><article class="panel-card"><span class="card-kicker">SINGLE STUDENT</span><h2>학생 한 명 등록</h2><form id="singleStudentForm" class="stack-form"><label>수업<select name="projectId">${projectOptions}</select></label><label>학급<select name="classId">${classOptions}</select></label><div class="form-two"><label>학번<input name="studentNumber" required placeholder="예: 30701"></label><label>이름<input name="name" required placeholder="학생 이름"></label></div><button class="primary-button">학생 명단에 추가 <span>→</span></button></form><div class="safe-note">학생은 입장 코드와 이름으로 접속합니다. 등록 뒤 연구팀 편성 탭에서 팀에 배정해 주세요.</div></article></div><div class="section-heading"><div><span class="card-kicker">ALL STUDENTS · ${roster.length}</span><h2>전체 학생 명단</h2><p class="muted-copy">열 제목을 눌러 학번·이름·운영 학급·원반·연구팀·접속 상태 순으로 정렬할 수 있습니다.</p></div><button class="small-outline" id="exportAccounts">학번·이름 CSV 내려받기</button></div>${renderStudentRoster(roster)}`;
+  return `<div class="roster-workflow-note"><span>학생 명단 등록</span><p>수업을 만든 뒤 여기서 운영 학급을 먼저 추가하고, 출석부를 등록해 주세요. 학급이 만들어지면 학생 명단에서 선택할 수 있습니다. 팀 배정은 ‘연구팀 편성’ 탭에서 진행합니다.</p></div><div class="management-grid"><article class="panel-card"><span class="card-kicker">BULK ROSTER</span><h2>출석부로 한번에 등록</h2><p class="muted-copy">나이스에서 과목 출석부(xlsx)를 업로드해주세요.</p><form id="bulkStudentForm" class="stack-form"><div class="form-two"><label>등록할 수업<select name="projectId">${projectOptions}</select></label><label>기본 학급<select name="classId">${classOptions}</select></label></div><label>나이스 과목 출석부 (XLSX)<input id="rosterFile" type="file" accept=".xlsx,.csv,.tsv,.txt,.json"></label><label>또는 명단 붙여넣기<textarea name="rosterText" class="roster-paste" placeholder="수업,학급,학번,이름&#10;과학과제연구,3학년 7반,30701,학생A&#10;과학과제연구,3학년 7반,30702,학생B"></textarea></label><button class="primary-button">중복 검사 후 등록 <span>→</span></button></form><div id="bulkResult" class="bulk-result"></div></article><article class="panel-card"><span class="card-kicker">ADD CLASS</span><h2>먼저 학급 추가</h2><p class="muted-copy">수업 개설 후 학급을 만들어야 출석부와 학생을 등록할 수 있습니다.</p><form id="quickClassForm" class="stack-form"><label>수업<select name="projectId">${projectOptions}</select></label><label>학급명<input name="name" required placeholder="예: 3학년 7반" maxlength="80"></label><div class="form-two"><label>학년<input name="grade" placeholder="예: 3학년" maxlength="30"></label><label>예상 연구팀 수<input name="expectedTeams" type="number" min="0" max="200" value="13"></label></div><label>팀별 최대 인원<input name="membersAllowed" type="number" min="1" max="30" value="5"></label><button class="primary-button">학급 추가</button></form></article><article class="panel-card"><span class="card-kicker">SINGLE STUDENT</span><h2>학생 한 명 등록</h2><form id="singleStudentForm" class="stack-form"><label>수업<select name="projectId">${projectOptions}</select></label><label>학급<select name="classId">${classOptions}</select></label><div class="form-two"><label>학번<input name="studentNumber" required placeholder="예: 30701"></label><label>이름<input name="name" required placeholder="학생 이름"></label></div><button class="primary-button">학생 명단에 추가 <span>→</span></button></form><div class="safe-note">학생은 입장 코드와 이름으로 접속합니다. 등록 뒤 연구팀 편성 탭에서 팀에 배정해 주세요.</div></article></div><div class="section-heading"><div><span class="card-kicker">ALL STUDENTS · ${roster.length}</span><h2>전체 학생 명단</h2><p class="muted-copy">열 제목을 눌러 학번·이름·운영 학급·원반·연구팀·접속 상태 순으로 정렬할 수 있습니다.</p></div><button class="small-outline" id="exportAccounts">학번·이름 CSV 내려받기</button></div>${renderStudentRoster(roster)}`;
 }
 
 function renderRosterPreview() {
@@ -2249,6 +2249,22 @@ function bindStudents() {
     const input = document.createElement('input'); input.name = 'homeClassName'; input.placeholder = '예: 3학년 11반';
     label.append(input); $('button[type="submit"], button:not([type])', singleForm)?.before(label);
   }
+  $('#quickClassForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = Object.fromEntries(new FormData(event.currentTarget));
+    const button = $('button[type="submit"]', event.currentTarget);
+    button.disabled = true;
+    try {
+      await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify(form) });
+      await refreshData();
+      studentsData = await api('/api/teacher/students');
+      renderView('students');
+      toast(`${form.name} 학급을 추가했습니다. 이제 출석부에서 학생을 등록할 수 있어요.`);
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message || '학급을 추가하지 못했습니다.');
+    }
+  });
   const updateClassOptions = (form, projectId) => {
     const select = $('[name="classId"]', form); const project = data.projects.find((item) => item.id === projectId);
     select.innerHTML = (project?.classes || []).map((item) => `<option value="${esc(item.id)}">${esc(project.name)} · ${esc(item.name)}</option>`).join('');
