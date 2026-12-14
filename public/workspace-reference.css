@@ -965,6 +965,36 @@ body:not(.student-mode) #appShell .team-conversation-overlay #closeTeamConversat
 @media(max-width:800px){#appShell .dashboard-stage-team-list{grid-template-columns:repeat(2,minmax(0,1fr))}#appShell .dashboard-stage-timeline{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}#appShell .dashboard-stage-timeline:before{display:none}}
 @media(max-width:520px){#appShell .dashboard-stage-chronology{gap:13px;padding:14px 12px}#appShell .dashboard-stage-heading h2{font-size:18px}#appShell .dashboard-stage-heading p{font-size:10px}#appShell .dashboard-stage-timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#appShell .dashboard-stage-timeline:before{display:none}#appShell .dashboard-stage-step{min-height:96px;padding:5px 4px}#appShell .dashboard-stage-step-index{width:34px;height:34px;font-size:12px}#appShell .dashboard-stage-step-name{min-height:30px;font-size:10px}#appShell .dashboard-stage-step-count{font-size:19px}#appShell .dashboard-stage-team-list{grid-template-columns:1fr}#appShell .dashboard-stage-detail-facts{grid-template-columns:repeat(2,minmax(0,1fr))}#appShell .dashboard-stage-selection-heading{align-items:flex-start}}
 
+/* Chronology uses unlabeled milestone dots; counts and names carry the text. */
+#appShell .dashboard-stage-timeline{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#appShell .dashboard-stage-timeline:before{top:14px;right:9%;left:9%;height:2px;background:#dbe5f0}
+#appShell .dashboard-stage-density{display:grid;gap:7px;padding:11px 13px;border:1px solid #e3eaf2;border-radius:9px;background:#fafbfd}
+#appShell .dashboard-stage-density-caption{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#appShell .dashboard-stage-density-caption>strong{color:#3c5878;font-size:11px;font-weight:700}
+#appShell .dashboard-stage-density-caption>span{color:#788ba2;font-size:10px}
+#appShell .dashboard-stage-density-track{display:flex;width:100%;height:9px;overflow:hidden;border-radius:7px;background:#eaf0f6;box-shadow:inset 0 1px 2px #24426414}
+#appShell .dashboard-density-segment{display:block;flex:0 0 var(--segment-width);height:100%;background:var(--segment-color);transition:flex-basis .2s ease}
+#appShell .dashboard-density-segment+.dashboard-density-segment{box-shadow:inset 1px 0 #ffffffb8}
+#appShell .dashboard-density-empty{display:block;width:100%;height:100%;background:#eaf0f6}
+#appShell .dashboard-stage-step{position:relative;z-index:1;min-height:112px;gap:8px;padding:0 7px 10px}
+#appShell .dashboard-stage-step-index{width:28px;height:28px;border-width:2px;background:#fff;color:transparent;font-size:0}
+#appShell .dashboard-stage-step.selected .dashboard-stage-step-index{background:#fff;box-shadow:0 0 0 4px #eaf3ff}
+#appShell .dashboard-stage-step-index:after{width:9px;height:9px;border-radius:50%;background:var(--step-accent,#8aa5c5);content:''}
+#appShell .dashboard-stage-step.selected .dashboard-stage-step-index:after{width:11px;height:11px;background:#155eef;box-shadow:0 0 0 3px #dceaff}
+#appShell .dashboard-stage-step-name{min-height:37px;font-size:12px;font-weight:700;color:#385574}
+#appShell .dashboard-stage-step-count{font-size:21px}
+#appShell .dashboard-stage-step-count small{font-size:10px}
+#appShell .dashboard-stage-status-groups{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid #e8edf3}
+#appShell .dashboard-stage-status-chip{display:inline-flex;align-items:center;gap:7px;min-height:37px;padding:5px 11px;border:1px solid #e1e7ef;border-radius:20px;background:#fff;color:#64768d;font-size:11px;font-weight:650;cursor:pointer}
+#appShell .dashboard-stage-status-chip:hover,#appShell .dashboard-stage-status-chip.selected{border-color:#b8cbe1;background:#f4f8fd;color:#234c7e}
+#appShell .dashboard-stage-status-dot{width:8px;height:8px;border-radius:50%;background:#9aa7b7}
+#appShell .dashboard-stage-status-chip.is-not-started .dashboard-stage-status-dot{background:#aeb8c4}
+#appShell .dashboard-stage-status-chip.is-review-needed .dashboard-stage-status-dot{background:#d3a343}
+#appShell .dashboard-stage-status-chip strong{margin-left:2px;color:#294a70;font-size:13px;font-weight:800}
+#appShell .dashboard-stage-status-chip strong small{margin-left:3px;color:#77889d;font-size:9px;font-weight:600}
+@media(max-width:800px){#appShell .dashboard-stage-timeline{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}#appShell .dashboard-stage-timeline:before{display:none}}
+@media(max-width:520px){#appShell .dashboard-stage-timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#appShell .dashboard-stage-step{min-height:97px}#appShell .dashboard-stage-step-index{width:25px;height:25px}#appShell .dashboard-stage-step-name{min-height:30px;font-size:10px}#appShell .dashboard-stage-status-groups{gap:6px}#appShell .dashboard-stage-status-chip{min-height:34px;padding:4px 8px;font-size:10px}}
+
 /* AI mentor evaluation by research stage */
 #appShell .process-page .stage-mentor-evaluation{display:grid;gap:0;margin-top:14px;overflow:hidden;border:1px solid #dce5ef;border-radius:12px;background:#fff}
 #appShell .process-page .stage-mentor-evaluation>header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border-bottom:1px solid #e5ebf2;background:#fff}
@@ -1609,19 +1639,15 @@ body.student-mode #appShell .student-usage-guide>p{font-size:11px!important}
  body.student-mode #appShell .student-usage-guide>p{font-size:8px!important}
 }
 
-/* Dashboard KPI shapes: rounded, dimensional, and varied without losing alignment. */
-body:not(.student-mode) #appShell .view-root .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:16px;margin:15px 0 21px;padding:8px 2px;border:0;border-radius:0;background:transparent;box-shadow:none}
+/* Dashboard KPI summary row restored: no individual tiles. */
+body:not(.student-mode) #appShell .view-root .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:0;margin:15px 0 20px;padding:10px 0;border:0;border-bottom:1px solid #e3eaf2;border-radius:0;background:transparent;box-shadow:none}
 body:not(.student-mode) #appShell .view-root .dashboard-metrics>article,
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article.metric-attention{position:relative;display:flex;min-width:0;min-height:154px;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:16px 12px;border:1px solid #dce5f0;border-radius:22px;background:linear-gradient(145deg,#fff 18%,#f7faff 100%);box-shadow:0 5px 0 #e6edf6,0 11px 22px #17385f12;text-align:center}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:before{position:absolute;top:15px;left:50%;display:block!important;width:34px;height:3px;border-radius:4px;background:#91b3dc;content:'';transform:translateX(-50%)}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(1){border-radius:50% 50% 24px 24px}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(2){border-radius:18px 38px 18px 38px;background:linear-gradient(145deg,#fff 15%,#fbf9f1 100%)}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(2):before{background:#d7bb65}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(3){border-radius:38px 18px 38px 18px;background:linear-gradient(145deg,#fff 15%,#f5f8fd 100%)}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(4){border-radius:24px 24px 50% 50%}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{order:0;display:block;margin:0 0 2px;color:#173a6b;font-size:44px;font-weight:850;line-height:1;letter-spacing:-.07em;text-shadow:0 2px 0 #e0e9f4,0 7px 11px #18385f27;transform:rotate(-3deg) skewX(-4deg)}
-body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong small{margin-left:3px;color:#42658f;font-size:14px;font-weight:700;letter-spacing:0;text-shadow:none}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article.metric-attention{position:static;display:flex;min-width:0;min-height:116px;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:12px 10px;border:0;border-right:1px solid #e5ebf2;border-radius:0;background:transparent;box-shadow:none;text-align:center}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:last-child{border-right:0}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:before{display:none!important}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{order:0;display:block;margin:0 0 2px;color:#173a6b;font-size:46px;font-weight:850;line-height:1;letter-spacing:-.075em;text-shadow:0 2px 0 #e0e9f4,0 8px 13px #18385f24;transform:skewX(-5deg)}
+body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong small{margin-left:3px;color:#42658f;font-size:15px;font-weight:700;letter-spacing:0;text-shadow:none}
 body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{order:1;color:#405a79;font-size:13px;font-weight:700;line-height:1.45}
 body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>.metric-foot{order:2;margin:0;padding:0;color:#7d8ca0;font-size:10px;font-weight:450;line-height:1.4;text-align:center}
-@media(max-width:760px){body:not(.student-mode) #appShell .view-root .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{min-height:140px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:38px}}
-@media(max-width:420px){body:not(.student-mode) #appShell .view-root .dashboard-metrics{gap:9px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{min-height:122px;padding:14px 6px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:33px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{font-size:11px}}
+@media(max-width:700px){body:not(.student-mode) #appShell .view-root .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:0}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{min-height:98px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(2){border-right:0}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article:nth-child(-n+2){border-bottom:1px solid #e5ebf2}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:38px}}
+@media(max-width:420px){body:not(.student-mode) #appShell .view-root .dashboard-metrics>article{padding:9px 4px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>strong{font-size:33px}body:not(.student-mode) #appShell .view-root .dashboard-metrics>article>span{font-size:11px}}
