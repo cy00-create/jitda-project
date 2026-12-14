@@ -1508,6 +1508,7 @@ body.student-mode #appShell .mentor-team-member-name{font-size:13px!important}
 body.student-mode #appShell .mentor-material-link strong{font-size:10px!important}
 body.student-mode #appShell .mentor-material-link small{font-size:9px!important}
 body.student-mode #appShell .mentor-material-panel h2{font-size:12px!important}
+body.student-mode #appShell .mentor-material-panel h2{font-weight:500!important}
 body.student-mode #appShell .student-stage-heading{font-size:12px!important}
 body.student-mode #appShell .student-stage-heading strong{font-size:14px!important}
 body.student-mode #appShell .student-stage-step-row .stage-node>small{font-size:11px!important}
