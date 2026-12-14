@@ -421,13 +421,9 @@ export async function supabaseApi(path, options = {}) {
   if (route === '/api/teacher/classes' && method === 'POST') {
     const user = await currentProfile();
     const projectId = String(body.projectId || '');
-    const { data: project, error: projectError } = await supabase.from('projects').select('id').eq('id', projectId).eq('owner_id', user.id).maybeSingle();
-    if (projectError || !project) throw fail('담당 수업·프로젝트를 찾지 못했습니다.', 404);
     const name = String(body.name || body.className || '').trim();
-    if (!name) throw fail('학급 이름을 입력해 주세요.');
-    const { data, error } = await supabase.from('classes').insert({ project_id: project.id, name: name.slice(0, 80), metadata: { grade: String(body.grade || '').slice(0, 30), membersAllowed: Math.max(1, Number(body.membersAllowed || body.expectedTeams || 12)), expectedTeams: Math.max(0, Number(body.expectedTeams || 0)) } }).select('*').single();
-    if (error) throw fail(error.message, 400);
-    return { handled: true, data: { class: { id: data.id, name: data.name, ...data.metadata } } };
+    if (!projectId || !name) throw fail('수업과 학급 이름을 확인해 주세요.');
+    return { handled: true, data: await invokeMentorFunction({ action: 'create-class', projectId, name, grade: body.grade, membersAllowed: body.membersAllowed, expectedTeams: body.expectedTeams }) };
   }
   if (route === '/api/teacher/classes' && method === 'PATCH') {
     const user = await currentProfile();

@@ -2277,7 +2277,19 @@ function bindStudents() {
       await refreshData();
       studentsData = await api('/api/teacher/students');
       renderView('students');
-      toast(`${form.name} 학급을 추가했습니다. 이제 출석부에서 학생을 등록할 수 있어요.`);
+      const latestClasses = data.projects.find((project) => project.id === form.projectId)?.classes || [];
+      const classOption = latestClasses.find((classItem) => classItem.name === form.name);
+      if (classOption) {
+        const bulkProject = $('#bulkStudentForm [name="projectId"]');
+        if (bulkProject) bulkProject.value = form.projectId;
+        const bulkClass = $('#bulkStudentForm [name="classId"]');
+        if (bulkClass) bulkClass.value = classOption.id;
+        const singleProject = $('#singleStudentForm [name="projectId"]');
+        if (singleProject) singleProject.value = form.projectId;
+        const singleClass = $('#singleStudentForm [name="classId"]');
+        if (singleClass) singleClass.value = classOption.id;
+      }
+      toast(`${form.name} 학급을 저장했습니다. 기본 학급 목록을 갱신했습니다.`);
     } catch (error) {
       button.disabled = false;
       toast(error.message || '학급을 추가하지 못했습니다.');

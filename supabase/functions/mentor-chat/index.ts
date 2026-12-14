@@ -152,6 +152,22 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   );
   if (profileError || !canTeach) return fail(403, '승인된 교사만 연구 지도 자료를 관리할 수 있습니다.');
 
+  if (action === 'create-class') {
+    const projectId = String(body.projectId || '');
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (!projectId || !name) return fail(400, '수업과 학급 이름을 입력해 주세요.');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    if (projectError || !project || project.owner_id !== user.id) return fail(403, '이 수업에 학급을 추가할 권한이 없습니다. 수업 개설 계정으로 로그인했는지 확인해 주세요.');
+    const metadata = {
+      grade: String(body.grade || '').trim().slice(0, 30),
+      membersAllowed: Math.max(1, Math.min(30, Number(body.membersAllowed) || 5)),
+      expectedTeams: Math.max(0, Math.min(200, Number(body.expectedTeams) || 0))
+    };
+    const { data: classRow, error } = await service.from('classes').insert({ project_id: project.id, name, metadata }).select('id, project_id, name, metadata, created_at').single();
+    if (error) return fail(400, `학급 저장에 실패했습니다: ${error.message}`);
+    return response(200, { class: { id: classRow.id, projectId: classRow.project_id, name: classRow.name, ...classRow.metadata } });
+  }
+
   if (action === 'bootstrap-guideline') {
     const { data: existing, error } = await service.from('materials').select('*').eq('owner_id', user.id).contains('metadata', { builtInKey: 'common-ai-mentor-guidance' }).limit(1).maybeSingle();
     if (error) return fail(503, '기본 연구 지도 파일 상태를 확인하지 못했습니다.');
@@ -275,7 +291,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (['bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+    if (['create-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }
     const { user, binding } = await authBinding(request);
