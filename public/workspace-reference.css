@@ -1943,8 +1943,13 @@ body:not(.student-mode) #appShell .teacher-ai-switch-row{display:flex;align-item
 body:not(.student-mode) #appShell .teacher-ai-switch-row>label{width:min(340px,65%)}
 body:not(.student-mode) #appShell .teacher-ai-switch-row>button{min-height:40px}
 body:not(.student-mode) #appShell .teacher-ai-credential-settings button:disabled{opacity:.6;cursor:wait}
-body:not(.student-mode) #appShell .teacher-ai-import-upstage{justify-self:start;min-height:38px;padding:0 12px;font-size:11px}
+body:not(.student-mode) #appShell .stage-question-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+body:not(.student-mode) #appShell .stage-question-heading>div{display:grid;gap:5px}
+body:not(.student-mode) #appShell .stage-auto-distribute{flex:none;min-height:40px;padding:0 13px;border:1px solid #bfd4eb;border-radius:8px;background:#fff;color:#285d95;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+body:not(.student-mode) #appShell .stage-auto-distribute:hover{border-color:#8fb2d6;background:#eff6fd}
+body:not(.student-mode) #appShell .stage-auto-distribute:active{transform:translateY(1px)}
 @media(max-width:650px){body:not(.student-mode) #appShell .teacher-ai-credential-settings{padding:15px}body:not(.student-mode) #appShell .teacher-ai-settings-heading{display:grid}body:not(.student-mode) #appShell .teacher-ai-provider-status{grid-template-columns:1fr}body:not(.student-mode) #appShell .teacher-ai-credential-settings form{grid-template-columns:1fr}body:not(.student-mode) #appShell .teacher-ai-switch-row{align-items:stretch;flex-direction:column}body:not(.student-mode) #appShell .teacher-ai-switch-row>label{width:100%}}
+@media(max-width:520px){body:not(.student-mode) #appShell .stage-question-heading{display:grid;grid-template-columns:1fr}body:not(.student-mode) #appShell .stage-auto-distribute{justify-self:start;min-height:44px}}
 
 /* Match the gap between dashboard overview sections. */
 body:not(.student-mode) #appShell .dashboard-side-stack{margin-top:20px}

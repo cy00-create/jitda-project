@@ -166,6 +166,9 @@ create table if not exists public.materials (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create unique index if not exists materials_one_builtin_guidance_per_owner_idx
+on public.materials(owner_id, (metadata ->> 'builtInKey'))
+where metadata ? 'builtInKey';
 
 create table if not exists public.activities (
   id uuid primary key default gen_random_uuid(),
@@ -784,6 +787,8 @@ create policy "research_files_read_authorized" on storage.objects for select to 
 using (
   bucket_id = 'research-files'
   and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or
     exists (
       select 1 from public.attachments a
       where a.storage_path = name and public.can_access_team(a.team_id)

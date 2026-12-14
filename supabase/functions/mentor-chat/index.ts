@@ -140,6 +140,123 @@ function extractPlainText(filename: string, bytes: Uint8Array) {
   return '';
 }
 
+async function teacherMaterialAction(request: Request, body: any, action: string) {
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return fail(401, '교사 로그인이 필요합니다.');
+  const { data: { user }, error: authError } = await service.auth.getUser(token);
+  if (authError || !user || user.is_anonymous) return fail(401, '교사 로그인 세션을 확인할 수 없습니다.');
+  const { data: profile, error: profileError } = await service.from('profiles').select('role, is_admin, teacher_access, approval_status, disabled').eq('id', user.id).maybeSingle();
+  const canTeach = profile && !profile.disabled && (
+    (profile.role === 'teacher' && profile.approval_status === 'approved')
+    || (profile.role === 'admin' && profile.is_admin && profile.teacher_access && profile.approval_status === 'approved')
+  );
+  if (profileError || !canTeach) return fail(403, '승인된 교사만 연구 지도 자료를 관리할 수 있습니다.');
+
+  if (action === 'bootstrap-guideline') {
+    const { data: existing, error } = await service.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: 'common-ai-mentor-guidance' }).limit(1).maybeSingle();
+    if (error) return fail(503, '기본 연구 지도 파일 상태를 확인하지 못했습니다.');
+    if (existing) return response(200, { installed: true, alreadyPresent: true });
+    body.name = '탐구결 AI 연구멘토 공통 운영 및 연구지도 지침';
+    body.filename = String(body.filename || 'common-research-guidance.pdf');
+    body.mimeType = 'application/pdf';
+    body.scope = 'global';
+    body.materialType = 'research-guidance';
+    body.access = 'ai';
+    body.shareWithStudents = false;
+    body.builtInKey = 'common-ai-mentor-guidance';
+  }
+
+  if (action === 'upload-material' || action === 'bootstrap-guideline') {
+    const name = String(body.name || '').trim().slice(0, 120);
+    const filename = String(body.filename || '').replace(/[\\/]/g, '_').slice(0, 160);
+    const scope = String(body.scope || 'global');
+    const encoded = String(body.data || '');
+    if (!name || !filename || !['global', 'project', 'team'].includes(scope)) return fail(400, '자료 이름과 적용 범위를 확인해 주세요.');
+    if (!encoded || encoded.length > 2_800_000) return fail(400, '자료 파일은 2MB 이하로 올려 주세요.');
+    if (!/\.(pdf|docx|txt|csv|md|json)$/i.test(filename)) return fail(400, 'PDF, DOCX, TXT, CSV, MD, JSON 파일을 등록할 수 있습니다.');
+    let projectId: string | null = null;
+    let teamId: string | null = null;
+    if (scope !== 'global') {
+      projectId = String(body.projectId || '');
+      const { data: project } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+      if (!project || project.owner_id !== user.id) return fail(403, '본인 수업·프로젝트에만 자료를 등록할 수 있습니다.');
+      if (scope === 'team') {
+        teamId = String(body.teamId || '');
+        const { data: team } = await service.from('teams').select('id, project_id').eq('id', teamId).eq('project_id', projectId).maybeSingle();
+        if (!team) return fail(404, '선택한 연구팀을 찾지 못했습니다.');
+      }
+    }
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    if (!bytes.length || bytes.length > 2 * 1024 * 1024) return fail(400, '자료 파일은 2MB 이하로 올려 주세요.');
+    const id = crypto.randomUUID();
+    const storagePath = `${user.id}/materials/${id}/${filename}`;
+    const mimeType = String(body.mimeType || 'application/octet-stream').slice(0, 100);
+    const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
+    if (uploadError) return fail(400, '자료 파일을 안전한 저장소에 업로드하지 못했습니다.');
+    const extractedText = extractPlainText(filename, bytes);
+    const metadata = {
+      aiEnabled: true, materialType: String(body.materialType || (scope === 'global' ? 'research-guidance' : 'project-guide')),
+      filename, mimeType, type: filename.split('.').pop()?.toUpperCase() || '', size: `${(bytes.length / 1024).toFixed(0)} KB`,
+      ...(body.builtInKey ? { builtInKey: String(body.builtInKey) } : {})
+    };
+    const { error: insertError } = await service.from('materials').insert({
+      id, owner_id: user.id, project_id: projectId, team_id: teamId, scope,
+      access: body.shareWithStudents ? 'student' : 'ai', storage_path: storagePath,
+      name, extracted_text: extractedText, metadata
+    });
+    if (insertError) {
+      await service.storage.from('research-files').remove([storagePath]);
+      if (body.builtInKey && insertError.code === '23505') return response(200, { installed: true, alreadyPresent: true });
+      return fail(400, '자료 정보 저장에 실패했습니다. 최신 Supabase SQL을 적용했는지 확인해 주세요.');
+    }
+    return response(200, { material: { id, name, filename, scope, projectId, teamId, builtInKey: metadata.builtInKey || '', size: metadata.size } });
+  }
+
+  const materialId = String(body.materialId || '');
+  const { data: material, error: materialError } = await service.from('materials').select('*').eq('id', materialId).eq('owner_id', user.id).maybeSingle();
+  if (materialError || !material) return fail(404, '본인 자료를 찾지 못했습니다.');
+  if (action === 'delete-material') {
+    if (material.storage_path) {
+      const { error: storageError } = await service.storage.from('research-files').remove([material.storage_path]);
+      if (storageError) return fail(400, '자료 원본 파일을 안전하게 삭제하지 못했습니다.');
+    }
+    if (material.metadata?.builtInKey === 'common-ai-mentor-guidance') {
+      const { error } = await service.from('materials').update({ scope: 'disabled', access: 'teacher', storage_path: null, extracted_text: '', metadata: { ...material.metadata, dismissedByTeacher: true, dismissedAt: new Date().toISOString() }, updated_at: new Date().toISOString() }).eq('id', material.id);
+      if (error) return fail(400, '기본 지침을 숨기지 못했습니다.');
+    } else {
+      const { error } = await service.from('materials').delete().eq('id', material.id).eq('owner_id', user.id);
+      if (error) return fail(400, '자료를 삭제하지 못했습니다.');
+    }
+    return response(200, { ok: true });
+  }
+  if (action === 'update-material') {
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.name !== undefined) update.name = String(body.name).trim().slice(0, 120);
+    if (body.access !== undefined || body.shareWithStudents !== undefined) update.access = body.shareWithStudents ? 'student' : (body.access === 'student' ? 'student' : 'ai');
+    if (body.scope !== undefined) {
+      const scope = String(body.scope);
+      if (!['global', 'project', 'team'].includes(scope)) return fail(400, '적용 범위를 확인해 주세요.');
+      if (scope !== 'global') {
+        const projectId = String(body.projectId || '');
+        const { data: project } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+        if (!project || project.owner_id !== user.id) return fail(403, '본인 수업·프로젝트 범위에서만 자료를 사용할 수 있습니다.');
+        update.project_id = projectId;
+        if (scope === 'team') {
+          const teamId = String(body.teamId || '');
+          const { data: team } = await service.from('teams').select('id').eq('id', teamId).eq('project_id', projectId).maybeSingle();
+          if (!team) return fail(404, '연구팀을 찾지 못했습니다.');
+          update.team_id = teamId;
+        } else update.team_id = null;
+      } else { update.project_id = null; update.team_id = null; }
+      update.scope = scope;
+    }
+    const { error } = await service.from('materials').update(update).eq('id', material.id).eq('owner_id', user.id);
+    if (error) return fail(400, '자료 설정을 저장하지 못했습니다.');
+    return response(200, { ok: true });
+  }
+  return fail(400, '지원하지 않는 자료 관리 요청입니다.');
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return fail(405, 'POST 요청만 허용됩니다.');
@@ -152,6 +269,9 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
+    if (['bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+      return await teacherMaterialAction(request, body, String(body.action));
+    }
     const { user, binding } = await authBinding(request);
     teamId = binding.team_id;
     userId = user.id;

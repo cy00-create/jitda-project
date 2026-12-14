@@ -1323,7 +1323,7 @@ function bindStageQuestionLimits(form, settings) {
   const stageLimits = settings.stageQuestionLimits || {};
   const controls = stages.map((stage) => `<label><span>${esc(stage)}</span><input class="stage-question-limit" type="number" min="0" max="1000" step="1" data-stage="${esc(stage)}" value="${Number(stageLimits[stage] ?? 0)}" aria-label="${esc(stage)} 단계 질문 허용 횟수"></label>`).join('');
   const section = document.createElement('section'); section.className = 'stage-question-settings';
-  section.innerHTML = `<p class="course-settings-always-on">대화 기록 저장 · 연구 단계 자동 분석 · 연구팀별 AI 기억은 모든 수업에서 기본으로 제공됩니다.</p><div><strong>연구 단계별 질문 분배</strong><small>총 신규 질문 허용 횟수를 각 단계에 나누어 배정합니다. 합계가 총 횟수와 일치해야 저장할 수 있습니다. 총 횟수 0은 무제한이며 단계별 배분도 모두 0이어야 합니다.</small></div><div class="stage-question-limit-grid">${controls}</div><div class="stage-allocation-status" id="stageAllocationStatus" role="status" aria-live="polite"></div>`;
+  section.innerHTML = `<p class="course-settings-always-on">대화 기록 저장 · 연구 단계 자동 분석 · 연구팀별 AI 기억은 모든 수업에서 기본으로 제공됩니다.</p><div class="stage-question-heading"><div><strong>연구 단계별 질문 분배</strong><small>총 신규 질문 허용 횟수를 각 단계에 나누어 배정합니다. 합계가 총 횟수와 일치해야 저장할 수 있습니다. 총 횟수 0은 무제한이며 단계별 배분도 모두 0이어야 합니다.</small></div><button type="button" class="stage-auto-distribute" data-stage-auto-distribute>자동 균등 분배</button></div><div class="stage-question-limit-grid">${controls}</div><div class="stage-allocation-status" id="stageAllocationStatus" role="status" aria-live="polite"></div>`;
   const card = form.closest('.course-settings-card');
   const oldSubmit = $('button.primary-button', card);
   oldSubmit?.remove();
@@ -1349,11 +1349,21 @@ function bindStageQuestionLimits(form, settings) {
   };
   totalInput?.addEventListener('input', updateAllocationStatus);
   $$('.stage-question-limit', form).forEach((input) => input.addEventListener('input', updateAllocationStatus));
+  $('[data-stage-auto-distribute]', section)?.addEventListener('click', () => {
+    const total = Math.max(0, Math.min(1000, Math.floor(Number(totalInput?.value) || 0)));
+    const each = Math.floor(total / stages.length);
+    const remainder = total % stages.length;
+    $$('.stage-question-limit', section).forEach((input, index) => {
+      input.value = String(total === 0 ? 0 : each + (index < remainder ? 1 : 0));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    updateAllocationStatus();
+  });
   updateAllocationStatus();
 }
 function materialList(items) {
   if (!items.length) return '<div class="empty-materials">등록된 자료가 없습니다.</div>';
-  return `<div class="material-table">${items.map((item) => `<div class="material-row"><span class="file-icon ${item.type === 'PDF' ? 'pdf' : 'doc'}">${esc(item.type)}</span><div class="material-name"><strong>${esc(item.name)} ${item.builtInKey ? '<span class="built-in-guidance-badge">시스템 적용 지침 · 삭제 가능</span>' : ''}</strong><small>${esc(item.filename)} · ${esc(item.size)} · ${esc(item.materialType || '자료')}</small></div><span class="scope-chip ${item.scope === 'global' ? 'global-scope' : 'project-scope'}">${item.scope === 'global' ? '전체 공통' : item.scope === 'team' ? esc(item.teamName || '연구팀') : esc(item.projectName || '프로젝트')}</span><span class="ai-reference-fixed">AI 참고</span><label class="material-share-toggle"><input type="checkbox" data-material-public="${esc(item.id)}" ${item.access === 'student' ? 'checked' : ''}> 학생 공개</label><a class="material-download-link" href="/api/materials/${esc(item.id)}/file">원본 열기</a><span class="material-date">수정 ${fmt(item.updatedAt)}</span>${item.builtInKey ? '' : `<button class="icon-quiet" data-material-edit="${esc(item.id)}" aria-label="자료 수정">수정</button>`}<button class="icon-quiet delete-quiet" data-material-delete="${esc(item.id)}" aria-label="자료 삭제">삭제</button></div>`).join('')}</div>`;
+  return `<div class="material-table">${items.map((item) => `<div class="material-row"><span class="file-icon ${item.type === 'PDF' ? 'pdf' : 'doc'}">${esc(item.type)}</span><div class="material-name"><strong>${esc(item.name)} ${item.builtInKey ? '<span class="built-in-guidance-badge">기본 지침 · 삭제 가능</span>' : ''}</strong><small>${esc(item.filename)} · ${esc(item.size)} · ${esc(item.materialType || '자료')}</small></div><span class="scope-chip ${item.scope === 'global' ? 'global-scope' : 'project-scope'}">${item.scope === 'global' ? '전체 공통' : item.scope === 'team' ? esc(item.teamName || '연구팀') : esc(item.projectName || '프로젝트')}</span><span class="ai-reference-fixed">AI 참고</span><label class="material-share-toggle"><input type="checkbox" data-material-public="${esc(item.id)}" ${item.access === 'student' ? 'checked' : ''}> 학생 공개</label><a class="material-download-link" href="${esc(item.downloadUrl || `/api/materials/${item.id}/file`)}" target="_blank" rel="noopener">원본 열기</a><span class="material-date">수정 ${fmt(item.updatedAt)}</span>${item.builtInKey ? '' : `<button class="icon-quiet" data-material-edit="${esc(item.id)}" aria-label="자료 수정">수정</button>`}<button class="icon-quiet delete-quiet" data-material-delete="${esc(item.id)}" aria-label="자료 삭제">삭제</button></div>`).join('')}</div>`;
 }
 
 function renderProcessLegacy() {

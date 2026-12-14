@@ -34,7 +34,35 @@ async function currentProfile({ platformAdmin = false } = {}) {
   };
 }
 
+async function invokeMentorFunction(body) {
+  const { data, error } = await supabase.functions.invoke('mentor-chat', { body });
+  if (!error) return data;
+  let message = error.message || '자료 처리를 완료하지 못했습니다.';
+  try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
+  throw fail(message, error.context?.status || 400);
+}
+
+async function ensureDefaultResearchGuidance(user) {
+  const key = 'common-ai-mentor-guidance';
+  const { data: existing, error } = await supabase.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: key }).limit(1).maybeSingle();
+  if (error) throw fail('기본 연구 지도 자료 상태를 확인하지 못했습니다.', 503);
+  if (existing) return;
+  const response = await fetch('/assets/common-research-guidance.pdf', { cache: 'force-cache' });
+  if (!response.ok) throw fail('기본 연구 지도 PDF 파일을 불러오지 못했습니다.', 503);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  await invokeMentorFunction({
+    action: 'bootstrap-guideline',
+    filename: '탐구결_AI_연구멘토_공통운영_및_연구지도지침.pdf',
+    mimeType: 'application/pdf',
+    data: btoa(binary)
+  });
+}
+
 async function loadTeacherDashboard(user) {
+  await ensureDefaultResearchGuidance(user);
   const [projectResponse, classResponse, rosterResponse, teamResponse, accessResponse, activityResponse, messageResponse, materialResponse] = await Promise.all([
     supabase.from('projects').select('*').eq('owner_id', user.id).order('created_at', { ascending: false }),
     supabase.from('classes').select('*').order('created_at', { ascending: false }),
@@ -141,12 +169,16 @@ async function loadTeacherDashboard(user) {
     classes: classSummaries,
     teams: teamCards,
     students: rosterData,
-    materials: (materialResponse.data || []).map((item) => ({
-      id: item.id, projectId: item.project_id, teamId: item.team_id, scope: item.scope, access: item.access,
-      aiEnabled: item.metadata?.aiEnabled !== false, materialType: item.metadata?.materialType || 'project-guide',
-      name: item.name, filename: item.metadata?.filename || item.name, type: item.metadata?.type || '', size: item.metadata?.size || '',
-      createdAt: item.created_at, updatedAt: item.updated_at, projectName: projectById.get(item.project_id)?.name || '',
-      teamName: teamCards.find((team) => team.id === item.team_id)?.name || ''
+    materials: await Promise.all((materialResponse.data || []).filter((item) => ['global', 'project', 'team'].includes(item.scope)).map(async (item) => {
+      const signed = item.storage_path ? await supabase.storage.from('research-files').createSignedUrl(item.storage_path, 3600) : null;
+      return {
+        id: item.id, projectId: item.project_id, teamId: item.team_id, scope: item.scope, access: item.access,
+        aiEnabled: item.metadata?.aiEnabled !== false, materialType: item.metadata?.materialType || 'project-guide',
+        name: item.name, filename: item.metadata?.filename || item.name, type: item.metadata?.type || '', size: item.metadata?.size || '',
+        builtInKey: item.metadata?.builtInKey || '', downloadUrl: signed?.data?.signedUrl || '',
+        createdAt: item.created_at, updatedAt: item.updated_at, projectName: projectById.get(item.project_id)?.name || '',
+        teamName: teamCards.find((team) => team.id === item.team_id)?.name || ''
+      };
     })),
     recentActivities,
     metrics: {
@@ -395,6 +427,19 @@ export async function supabaseApi(path, options = {}) {
     const { error: updateError } = await supabase.from('classes').update({ name: classRow.name, metadata, updated_at: new Date().toISOString() }).eq('id', classId);
     if (updateError) throw fail(updateError.message, 400);
     return { handled: true, data: { ok: true } };
+  }
+  if (route === '/api/teacher/materials' && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const data = await invokeMentorFunction({ action: 'upload-material', ...body });
+    return { handled: true, data };
+  }
+  const materialRoute = route.match(/^\/api\/teacher\/materials\/([\w-]+)$/);
+  if (materialRoute && ['PATCH', 'DELETE'].includes(method)) {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const data = await invokeMentorFunction({ action: method === 'DELETE' ? 'delete-material' : 'update-material', materialId: materialRoute[1], ...body });
+    return { handled: true, data };
   }
   if (route === '/api/teacher/students' && method === 'GET') {
     const user = await currentProfile();
