@@ -309,16 +309,21 @@
       "name": "이채영",
       "schoolName": "시흥고등학교",
       "role": "teacher",
-      "approvalStatus": "pending",
+      "approvalStatus": "approved",
       "approvalRequestedAt": "2026-12-14T10:49:13.753Z",
       "emailVerified": false,
       "emailVerificationStatus": "deferred",
       "isAdmin": false,
       "demoAccount": false,
-      "passwordSalt": "research-teacher-eaddfc65-fca0-4e13-8f4d-2fd45363d395",
-      "passwordHash": "d8ccc9ac0fbe944176bd9f85232ee543345233c2b6a342a2c0bb80a2e13b2096",
-      "mustChangePassword": false,
-      "createdAt": "2026-12-14T10:49:13.789Z"
+      "passwordSalt": "research-reset-05b415b5-8e31-457a-bfd0-9e2b08c85f26",
+      "passwordHash": "90df1bad7c1581d5a3d46508967bb71bcfeb7df111c6640656e31b613c07672a",
+      "mustChangePassword": true,
+      "createdAt": "2026-12-14T10:49:13.789Z",
+      "approvedAt": "2026-12-14T13:58:35.792Z",
+      "approvedBy": "1f6f829f-fe78-46b4-888f-385894bb7936",
+      "disabled": false,
+      "passwordResetAt": "2026-12-14T14:01:21.037Z",
+      "passwordResetBy": "1f6f829f-fe78-46b4-888f-385894bb7936"
     }
   ],
   "projects": [
@@ -805,7 +810,7 @@
         "nextStep": "관심 분야와 궁금한 점을 바탕으로 연구 주제를 정합니다.",
         "concepts": [],
         "methodRevision": "",
-        "updatedAt": "2026-12-14T10:49:13.792Z",
+        "updatedAt": "2026-12-14T14:01:21.040Z",
         "source": "demo"
       },
       "stageHistory": [],
@@ -9666,6 +9671,42 @@
   "teacherInvitations": [],
   "initialAdminProvisionedAt": "2026-12-13T10:58:20.679Z",
   "adminAuditLog": [
+    {
+      "id": "875d3fd1-5bb3-4f67-b94a-0fa0417f70e1",
+      "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",
+      "adminEmail": "cy0459@ewhain.net",
+      "action": "teacher-password-reset",
+      "targetType": "teacher",
+      "targetId": "0677118e-4c3e-4b1d-8bc2-040692fa5f72",
+      "detail": {
+        "email": "cy0459@ewhin.net"
+      },
+      "createdAt": "2026-12-14T14:01:21.037Z"
+    },
+    {
+      "id": "9bc39e9d-4734-41d3-a042-337b8a31495f",
+      "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",
+      "adminEmail": "cy0459@ewhain.net",
+      "action": "teacher-password-reset",
+      "targetType": "teacher",
+      "targetId": "0677118e-4c3e-4b1d-8bc2-040692fa5f72",
+      "detail": {
+        "email": "cy0459@ewhin.net"
+      },
+      "createdAt": "2026-12-14T14:00:20.095Z"
+    },
+    {
+      "id": "d24f9432-97fc-4aa7-8064-44b48e089ca9",
+      "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",
+      "adminEmail": "cy0459@ewhain.net",
+      "action": "teacher-approved",
+      "targetType": "teacher",
+      "targetId": "0677118e-4c3e-4b1d-8bc2-040692fa5f72",
+      "detail": {
+        "email": "cy0459@ewhin.net"
+      },
+      "createdAt": "2026-12-14T13:58:35.792Z"
+    },
     {
       "id": "17b4be41-39c9-430e-81fb-4c9f11119e09",
       "adminId": "1f6f829f-fe78-46b4-888f-385894bb7936",

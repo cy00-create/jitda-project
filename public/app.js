@@ -3203,7 +3203,26 @@ const teacherLoginPanel = $('[data-auth-panel="teacher"]');
 const teacherSignupPanel = $('[data-auth-panel="signup"]');
 if (teacherLoginPanel && !teacherLoginPanel.id) teacherLoginPanel.id = 'teacherLoginPanel';
 if (teacherSignupPanel && !teacherSignupPanel.id) teacherSignupPanel.id = 'teacherSignupPanel';
-$('.landing-auth-tabs a[href="/admin"]')?.remove();
+const legacyAdminLink = $('.landing-auth-tabs a[href="/admin"]');
+if (legacyAdminLink && supabaseAppMode) {
+  legacyAdminLink.href = '#teacher-login';
+  legacyAdminLink.textContent = '관리자·교사 로그인';
+  legacyAdminLink.addEventListener('click', (event) => {
+    event.preventDefault();
+    $('#loginError').textContent = '';
+    authPanelMode('teacher', { focus: true });
+  });
+  const loginForm = $('#loginForm');
+  if (loginForm && !$('#supabaseLoginHelp')) {
+    const note = document.createElement('p');
+    note.id = 'supabaseLoginHelp';
+    note.className = 'signup-approval-note';
+    note.textContent = 'Supabase 연결 모드입니다. 기존 관리자 화면에서 발급한 임시 비밀번호가 아니라, Supabase Auth 계정의 비밀번호로 로그인해 주세요. 관리자 계정도 교사 로그인 후 수업 및 프로젝트 메뉴를 사용합니다.';
+    loginForm.insertBefore(note, $('#loginError'));
+  }
+} else {
+  legacyAdminLink?.remove();
+}
 
 $$('[data-auth-mode]').forEach((button) => button.addEventListener('click', () => {
   const mode = button.dataset.authMode;
