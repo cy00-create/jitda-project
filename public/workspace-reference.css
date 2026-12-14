@@ -1951,6 +1951,23 @@ body:not(.student-mode) #appShell .stage-auto-distribute:active{transform:transl
 @media(max-width:650px){body:not(.student-mode) #appShell .teacher-ai-credential-settings{padding:15px}body:not(.student-mode) #appShell .teacher-ai-settings-heading{display:grid}body:not(.student-mode) #appShell .teacher-ai-provider-status{grid-template-columns:1fr}body:not(.student-mode) #appShell .teacher-ai-credential-settings form{grid-template-columns:1fr}body:not(.student-mode) #appShell .teacher-ai-switch-row{align-items:stretch;flex-direction:column}body:not(.student-mode) #appShell .teacher-ai-switch-row>label{width:100%}}
 @media(max-width:520px){body:not(.student-mode) #appShell .stage-question-heading{display:grid;grid-template-columns:1fr}body:not(.student-mode) #appShell .stage-auto-distribute{justify-self:start;min-height:44px}}
 
+body:not(.student-mode) #appShell .course-list-section{margin-top:30px}
+body:not(.student-mode) #appShell .course-list-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+body:not(.student-mode) #appShell .course-list-card{padding:18px;border:1px solid #dfe8f1;border-radius:13px;background:#fff;box-shadow:0 4px 14px #19385b08}
+body:not(.student-mode) #appShell .course-list-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+body:not(.student-mode) #appShell .course-list-card-head h3{margin:9px 0 3px;color:#1d3d60;font-size:17px}
+body:not(.student-mode) #appShell .course-list-card-head p{margin:0;color:#71849a;font-size:12px}
+body:not(.student-mode) #appShell .course-list-card-meta{display:flex;gap:8px;margin-top:15px;padding-top:12px;border-top:1px solid #edf1f5;color:#71849a;font-size:11px}
+body:not(.student-mode) #appShell .course-list-card-meta span{padding:6px 9px;border-radius:7px;background:#f4f7fa}
+body:not(.student-mode) #appShell .course-list-card-meta b{color:#315b83}
+body:not(.student-mode) #appShell .course-list-edit-form{display:grid;gap:12px;margin-top:15px;padding-top:14px;border-top:1px solid #edf1f5}
+body:not(.student-mode) #appShell .course-list-edit-form[hidden]{display:none}
+body:not(.student-mode) #appShell .course-list-edit-form label{display:grid;gap:5px;color:#516981;font-size:11px;font-weight:700}
+body:not(.student-mode) #appShell .course-list-edit-form input,body:not(.student-mode) #appShell .course-list-edit-form select{width:100%;min-height:38px;padding:8px 10px;border:1px solid #d7e2ed;border-radius:7px;background:#fff;color:#294967;font:inherit;font-size:12px}
+body:not(.student-mode) #appShell .course-list-edit-actions{display:flex;justify-content:flex-end;gap:8px}
+body:not(.student-mode) #appShell .course-list-edit-actions button{min-height:38px;padding:0 12px;font-size:11px}
+@media(max-width:600px){body:not(.student-mode) #appShell .course-list-section{margin-top:22px}body:not(.student-mode) #appShell .course-list-card{padding:14px}}
+
 /* Match the gap between dashboard overview sections. */
 body:not(.student-mode) #appShell .dashboard-side-stack{margin-top:20px}
 @media(max-width:760px){body:not(.student-mode) #appShell .dashboard-side-stack{margin-top:18px}}
