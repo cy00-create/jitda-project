@@ -125,6 +125,7 @@ async function login(email, password, portal = 'teacher') {
     if (user.role === 'admin') { window.location.href = supabaseAppMode ? '/admin.html?cloud=1' : '/admin.html'; return; }
     if (user.mustChangePassword) { $('#loginScreen').hidden = true; $('#forcePasswordScreen').hidden = false; return; }
     await refreshData(); openApp();
+    if (data?.materialSetupWarning) toast(data.materialSetupWarning);
   } catch (error) { $('#loginError').textContent = error.message; }
   finally { $('#loginSubmit').disabled = false; }
 }

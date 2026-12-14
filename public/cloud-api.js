@@ -45,24 +45,32 @@ async function invokeMentorFunction(body) {
 async function ensureDefaultResearchGuidance(user) {
   const key = 'common-ai-mentor-guidance';
   const { data: existing, error } = await supabase.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: key }).limit(1).maybeSingle();
-  if (error) throw fail('기본 연구 지도 자료 상태를 확인하지 못했습니다.', 503);
-  if (existing) return;
-  const response = await fetch('/assets/common-research-guidance.pdf', { cache: 'force-cache' });
-  if (!response.ok) throw fail('기본 연구 지도 PDF 파일을 불러오지 못했습니다.', 503);
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-  await invokeMentorFunction({
-    action: 'bootstrap-guideline',
-    filename: '탐구결_AI_연구멘토_공통운영_및_연구지도지침.pdf',
-    mimeType: 'application/pdf',
-    data: btoa(binary)
-  });
+  if (error) return '기본 연구 지도 자료를 불러오지 못했습니다. 최신 Supabase SQL이 적용됐는지 확인해 주세요.';
+  if (existing) return '';
+  try {
+    const response = await fetch('/assets/common-research-guidance.pdf', { cache: 'force-cache' });
+    if (!response.ok) return '기본 연구 지도 PDF를 불러오지 못했습니다. 자료 파일을 확인해 주세요.';
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    await invokeMentorFunction({
+      action: 'bootstrap-guideline',
+      filename: '탐구결_AI_연구멘토_공통운영_및_연구지도지침.pdf',
+      mimeType: 'application/pdf',
+      data: btoa(binary)
+    });
+    return '';
+  } catch (error) {
+    console.warn('기본 연구 지도 자료 자동 등록은 실패했지만 교사 로그인을 계속합니다.', error);
+    const detail = String(error?.message || '');
+    if (/bucket|storage|저장소/i.test(detail)) return '로그인했습니다. 기본 지침 파일 저장소 설정이 끝나지 않아 자료만 등록하지 못했어요. 최신 supabase/schema.sql을 다시 실행해 주세요.';
+    return '로그인했습니다. 기본 연구 지도 자료 자동 등록에 실패했습니다. 공통 자료 화면에서 다시 시도해 주세요.';
+  }
 }
 
 async function loadTeacherDashboard(user) {
-  await ensureDefaultResearchGuidance(user);
+  const materialSetupWarning = await ensureDefaultResearchGuidance(user);
   const [projectResponse, classResponse, rosterResponse, teamResponse, accessResponse, activityResponse, messageResponse, materialResponse] = await Promise.all([
     supabase.from('projects').select('*').eq('owner_id', user.id).order('created_at', { ascending: false }),
     supabase.from('classes').select('*').order('created_at', { ascending: false }),
@@ -181,6 +189,7 @@ async function loadTeacherDashboard(user) {
       };
     })),
     recentActivities,
+    materialSetupWarning,
     metrics: {
       projects: projects.length, classes: classSummaries.length, teams: teamCards.length,
       pending: teamCards.filter((team) => team.status === 'pending').length,
