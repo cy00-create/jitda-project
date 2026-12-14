@@ -2315,12 +2315,53 @@ function bindStudents() {
     teacherSelection = { projectId: project.id, classId, teamId: '' };
     if (status) status.textContent = '새 학급을 오른쪽 목록에 표시했습니다. 서버 저장을 확인하고 있어요…';
     button.disabled = true;
-    renderView('students');
+    const classList = $('#managedClassList');
+    if (classList) {
+      $('.empty-state', classList)?.remove();
+      const row = document.createElement('article');
+      row.className = 'managed-class-row is-saving';
+      row.dataset.optimisticClass = classId;
+      const summary = document.createElement('div');
+      summary.className = 'managed-class-summary';
+      const detail = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = optimisticClass.name;
+      const badge = document.createElement('span');
+      badge.className = 'managed-class-saving';
+      badge.textContent = '저장 중';
+      name.append(badge);
+      const stats = document.createElement('small');
+      stats.textContent = '학생 0명 · 연구팀 0팀';
+      detail.append(name, stats);
+      summary.append(detail);
+      row.append(summary);
+      classList.prepend(row);
+    } else {
+      if (status) status.textContent = '오른쪽 학급 목록 영역을 찾지 못했습니다. 화면을 새로고침해 주세요.';
+      button.disabled = false;
+      return;
+    }
     toast(`${optimisticClass.name} 학급을 오른쪽 목록에 표시하고 저장 중입니다.`);
+    let classSaved = false;
     try {
       const result = await api('/api/teacher/classes', { method: 'POST', body: JSON.stringify({ ...form, id: classId }) });
       const createdClass = result.class;
       if (!createdClass?.id) throw new Error('저장 응답에 학급 ID가 없습니다. 다시 시도해 주세요.');
+      classSaved = true;
+      optimisticClass.saving = false;
+      const savedRow = $(`[data-optimistic-class="${CSS.escape(classId)}"]`);
+      if (savedRow) {
+        savedRow.classList.remove('is-saving');
+        $('.managed-class-saving', savedRow)?.remove();
+        const actions = document.createElement('div');
+        actions.className = 'managed-class-actions';
+        const edit = document.createElement('button');
+        edit.type = 'button'; edit.className = 'small-outline'; edit.dataset.classEdit = createdClass.id; edit.dataset.projectId = project.id; edit.textContent = '수정';
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'icon-quiet delete-quiet'; remove.dataset.classDelete = createdClass.id; remove.dataset.projectId = project.id; remove.setAttribute('aria-label', `${createdClass.name} 학급 삭제`); remove.textContent = '삭제';
+        actions.append(edit, remove);
+        $('.managed-class-summary', savedRow)?.append(actions);
+      }
       await refreshData();
       studentsData = await api('/api/teacher/students');
       teacherSelection = { projectId: form.projectId, classId: createdClass.id, teamId: '' };
@@ -2331,6 +2372,16 @@ function bindStudents() {
       $('#singleStudentForm [name="classId"]') && ($('#singleStudentForm [name="classId"]').value = createdClass.id);
       toast(`${createdClass.name} 학급을 저장하고 오른쪽 목록을 갱신했습니다.`);
     } catch (error) {
+      if (classSaved) {
+        optimisticClass.saving = false;
+        const savedRow = $(`[data-optimistic-class="${CSS.escape(classId)}"]`);
+        savedRow?.classList.remove('is-saving');
+        $('.managed-class-saving', savedRow || document)?.remove();
+        const refreshStatus = $('#classFormStatus');
+        if (refreshStatus) refreshStatus.textContent = `${optimisticClass.name} 학급은 서버에 저장됐지만 목록 새로고침이 실패했습니다. 화면을 다시 불러와 확인해 주세요.`;
+        toast(`${optimisticClass.name} 학급은 저장됐어요. 목록 새로고침에 실패해 화면에 임시 표시 중입니다.`);
+        return;
+      }
       project.classes = project.classes.filter((item) => item.id !== classId);
       teacherSelection = { projectId: project.id, classId: '', teamId: '' };
       renderView('students');
