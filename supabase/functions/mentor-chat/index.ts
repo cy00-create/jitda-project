@@ -616,6 +616,55 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   return fail(400, '지원하지 않는 자료 관리 요청입니다.');
 }
 
+async function adminResetTeamChatWithTopicReview(request: Request) {
+  const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return fail(401, '플랫폼 관리자 로그인이 필요합니다.');
+  const { data: { user }, error: authError } = await service.auth.getUser(token);
+  if (authError || !user || user.is_anonymous) return fail(401, '플랫폼 관리자 세션을 확인할 수 없습니다.');
+  const { data: profile, error: profileError } = await service.from('profiles').select('role, is_admin, approval_status, disabled').eq('id', user.id).maybeSingle();
+  if (profileError || !profile || profile.role !== 'admin' || !profile.is_admin || profile.approval_status !== 'approved' || profile.disabled) return fail(403, '플랫폼 관리자만 이 복구 작업을 실행할 수 있습니다.');
+
+  const { data: projects, error: projectError } = await service.from('projects').select('id, name, owner_id, metadata').eq('name', '학술제 눈꽃').limit(2);
+  if (projectError || projects?.length !== 1) return fail(404, '‘학술제 눈꽃’ 프로젝트를 정확히 하나 찾지 못했습니다. 데이터를 변경하지 않았습니다.');
+  const project = projects[0];
+  const { data: teams, error: teamError } = await service.from('teams').select('id, name, topic, research_type, metadata').eq('project_id', project.id).eq('name', '화학 1팀').limit(2);
+  if (teamError || teams?.length !== 1) return fail(404, '‘학술제 눈꽃’ 안에서 ‘화학 1팀’을 정확히 하나 찾지 못했습니다. 데이터를 변경하지 않았습니다.');
+  const team = teams[0];
+  const { data: students, error: studentError } = await service.from('student_roster').select('id, display_name, student_number').eq('project_id', project.id).eq('display_name', '박시후').eq('student_number', '10713').limit(2);
+  if (studentError || students?.length !== 1) return fail(404, '학번 10713 박시후 학생을 이 프로젝트에서 정확히 하나 찾지 못했습니다. 데이터를 변경하지 않았습니다.');
+  const { data: member, error: memberError } = await service.from('team_members').select('id, team_id').eq('team_id', team.id).eq('roster_id', students[0].id).maybeSingle();
+  if (memberError || !member) return fail(409, '박시후 학생이 화학 1팀에 연결되어 있지 않습니다. 데이터를 변경하지 않았습니다.');
+  const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
+  const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
+  if (credentialError || !credential?.api_key) return fail(400, '이 프로젝트 담당 교사의 AI 키가 설정되지 않았습니다. 기존 대화는 삭제하지 않았습니다.');
+  const normalizedType = normalizeResearchType(team.research_type || '');
+  if (!researchTypeOptions.includes(normalizedType) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(400, '팀 연구 유형과 5자 이상의 확정 주제가 필요합니다. 기존 대화는 삭제하지 않았습니다.');
+
+  const { data: materials, error: materialError } = await service.from('materials').select('name, scope, project_id, team_id, extracted_text').eq('owner_id', project.owner_id).neq('access', 'teacher').limit(40);
+  if (materialError) return fail(503, '연구 지도 헌장을 읽지 못했습니다. 기존 대화는 삭제하지 않았습니다.');
+  const charter = (materials || []).filter((item: any) => item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id))
+    .map((item: any) => `자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 6000)}`).join('\n\n').slice(0, 18000);
+  const system = `당신은 고등학교 과학 연구 지도 교사입니다. 지금은 학생이 연구 주제를 확정한 직후의 첫 주제 검토입니다. 연구 지도 헌장의 주제 평가 기준을 우선합니다. 다음 다섯 기준으로 평가하세요: (1) 탐구 가치와 선정 이유가 드러나는가, (2) 주제 범위가 구체적이고 연구 질문으로 좁힐 수 있는가, (3) 학교의 시간·장비·자료로 실행 가능한가, (4) 관찰·측정·비교할 수 있는 결과가 있는가, (5) 안전·윤리상 교사 확인이 필요한가. 학생이 제공하지 않은 선정 이유·실험 조건·결과는 추측하지 말고 '아직 확인되지 않음'이라고 구분합니다. 적합한 점을 먼저 말한 뒤 보완할 점을 명확히 설명합니다. 주제나 방법을 대신 새로 만들어 주지 말고, 마지막에 학생 스스로 다음에 답할 질문 하나를 제시하세요. 친절한 존댓말 5~8문장으로 답합니다. 바로 학생에게 보이는 내용만 작성하고, 일반적인 '연구 맥락을 먼저 알려 달라'는 템플릿은 쓰지 않습니다.\n\n[담당 교사의 연구 지도 헌장과 자료]\n${charter || '공통자료 본문을 읽을 수 없으면 위 다섯 기준만 사용하고, 헌장을 읽었다고 주장하지 않습니다.'}`;
+  let review: string;
+  try {
+    review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 박시후가 확정한 연구 유형은 ${normalizedType}, 주제는 “${team.topic}”입니다. 이 주제에 대한 첫 적합성 평가와 다음 점검 질문을 작성하세요.` }]);
+  } catch (error) {
+    return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
+  }
+
+  const now = new Date().toISOString();
+  const reviewId = crypto.randomUUID();
+  const { error: reviewInsertError } = await service.from('messages').insert({
+    id: reviewId, team_id: team.id, author_id: null, role: 'assistant', content: review,
+    metadata: { authorName: '탐구결 AI 연구 지도', topicReview: true, topic: team.topic, researchType: normalizedType, createdByAdminReset: user.id, conversationId: `${team.id}-team-chat` }, created_at: now
+  });
+  if (reviewInsertError) return fail(400, `새 주제 평가를 저장하지 못했습니다: ${reviewInsertError.message} 기존 대화는 유지했습니다.`);
+  const { data: removed, error: deleteError } = await service.from('messages').delete().eq('team_id', team.id).neq('id', reviewId).select('id');
+  if (deleteError) return fail(400, `새 평가를 저장했지만 이전 대화를 정리하지 못했습니다: ${deleteError.message}`);
+  await service.from('activities').insert({ project_id: project.id, class_id: null, team_id: team.id, actor_id: user.id, activity_type: 'topic-review-reset', message: '플랫폼 관리자가 기존 팀 대화를 초기화하고 확정 주제의 첫 지도 평가를 등록했습니다.' });
+  return response(200, { ok: true, project: project.name, team: team.name, student: students[0].display_name, deletedMessages: removed?.length || 0, reviewSaved: true });
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
   if (request.method !== 'POST') return fail(405, 'POST 요청만 허용됩니다.');
@@ -628,6 +677,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
+    if (body.action === 'admin-reset-team-topic-review') return await adminResetTeamChatWithTopicReview(request);
     if (body.action === 'review-saved-topic') {
       const { user, binding } = await authBinding(request);
       const [{ data: team, error: teamError }, { data: project, error: projectError }, { data: member }] = await Promise.all([

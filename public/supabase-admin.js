@@ -17,6 +17,11 @@ document.head.append(style);
 
 if (portal) portal.innerHTML = `<div class="cloud-admin"><header class="cloud-admin-head"><a class="cloud-admin-brand" href="/"><span style="font-size:30px">✦</span><span><b>탐구결</b><small>PLATFORM ADMIN</small></span></a><div class="cloud-admin-identity"><span id="platformAdminEmail"></span><button type="button" id="platformAdminLogout">로그아웃</button></div></header><main class="cloud-admin-main"><div class="cloud-admin-title"><span>PLATFORM OPERATIONS</span><h1>교사 가입 승인</h1><p>교사 가입 요청을 확인하고 플랫폼 이용을 승인하거나 거절합니다.</p></div><div id="platformAdminAlert" class="cloud-admin-alert" hidden></div><div class="cloud-admin-summary" id="platformAdminSummary"></div><section class="cloud-admin-card"><div class="cloud-admin-card-head"><h2>교사 계정 요청</h2><button type="button" class="cloud-admin-action" id="platformAdminRefresh">새로고침</button></div><div class="cloud-admin-table-wrap"><table><thead><tr><th>교사</th><th>이메일</th><th>신청 시각</th><th>상태</th><th>관리</th></tr></thead><tbody id="platformAdminRows"></tbody></table></div><div id="platformAdminEmpty" class="cloud-admin-message" hidden>표시할 교사 신청이 없습니다.</div></section></main></div>`;
 
+const maintenance = document.createElement('section');
+maintenance.className = 'cloud-admin-maintenance';
+maintenance.innerHTML = '<h2>박시후 학생 대화 재시작</h2><p>학술제 눈꽃 · 화학 1팀 · 박시후(10713)의 기존 팀 공용 대화를 팀원 모두에게서 삭제하고, 확정 주제를 연구 지도 기준으로 평가한 첫 의견 하나만 새 대화에 남깁니다. 이미 삭제 범위를 확인해 주셨으며, 실행 후 되돌릴 수 없습니다.</p><button type="button" class="cloud-admin-action" id="resetTopicReview">기존 대화 삭제 후 주제 검토 다시 시작</button>';
+document.querySelector('#platformAdminSummary')?.before(maintenance);
+
 const alertBox = document.querySelector('#platformAdminAlert');
 const showMessage = (text, error = false) => {
   alertBox.textContent = text;
@@ -86,6 +91,23 @@ function rowsToLogin() {
 }
 
 document.querySelector('#platformAdminRefresh').addEventListener('click', loadTeachers);
+document.querySelector('#resetTopicReview').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  if (!window.confirm('학술제 눈꽃 · 화학 1팀의 기존 공용 대화를 팀원 모두에게서 삭제하고 박시후(10713)의 주제 평가 하나만 남깁니다. 삭제를 실행할까요?')) return;
+  button.disabled = true;
+  showMessage('담당 교사의 AI 키와 연구 지도 자료를 확인하고 새 검토 의견을 준비하고 있습니다…');
+  try {
+    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review' } });
+    if (error) {
+      let message = error.message || '팀 대화를 초기화하지 못했습니다.';
+      try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
+      throw new Error(message);
+    }
+    showMessage(`완료: ${data.team} 기존 메시지 ${data.deletedMessages}건을 삭제하고 새 주제 평가를 등록했습니다. 같은 팀 학생 모두에게 반영됩니다.`);
+  } catch (error) {
+    showMessage(error.message || '작업에 실패했습니다. 기존 대화는 유지되었는지 확인해 주세요.', true);
+  } finally { button.disabled = false; }
+});
 document.querySelector('#platformAdminLogout').addEventListener('click', async () => {
   await supabase.auth.signOut();
   sessionStorage.removeItem('jitda-auth-portal');
