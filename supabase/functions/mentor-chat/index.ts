@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
-import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview } from '../_shared/topic-review-format.mjs';
+import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
 import {
   conciseOutOfScopeResponse,
   countQuestionsForStage,
@@ -743,7 +743,7 @@ ${charter || '추가 자료 없음'}`;
   let review: string;
   try {
     const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문과 마무리는 각각 세 문장 이내로, 답변 전체는 정중한 경어체로 작성해 주세요.` }]);
-    review = ensureTopicReviewHasSections(formatTopicReview(rawReview));
+    review = ensureTopicReviewHasSections(rawReview, student.display_name);
   } catch (error) {
     return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
   }
@@ -795,10 +795,10 @@ Deno.serve(async (request: Request) => {
       let currentFinalGuidance = '';
       try { currentFinalGuidance = await loadFinalGuidance(project.owner_id); }
       catch (error) { return fail(400, `${error instanceof Error ? error.message : '최종 지침 확인 실패'}`); }
-      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       const studentName = member.student_roster?.display_name || '학생';
+      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n학생 이름: ${studentName}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       let review: string;
-      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문과 마무리는 각각 세 문장 이내로, 전체는 정중한 경어체로 작성해 주세요.` }]))); }
+      try { review = ensureTopicReviewHasSections(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문에서 반드시 ${studentName} 학생이라고 부르고, 서문과 마무리는 각각 세 문장 이내로 작성해 주세요. 전체는 정중한 경어체로 작성해 주세요.` }]), studentName); }
       catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
@@ -920,15 +920,19 @@ Deno.serve(async (request: Request) => {
     let understandingLevel = '확인 중';
     let coachingStep = '학생이 직접 작성한 연구 내용과 다음 행동을 확인합니다.';
     let contextGate = guidanceOnly || isUnsafe;
+    const topicReviewRequest = isTopicReviewRequest(stage, content);
     if (isUnsafe) answer = fixedRefusal;
-    else if (outOfScope) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
-    else if (needsContext) answer = researchContextGuidance(content, { stage, topic: team.topic });
+    else if (outOfScope && !topicReviewRequest) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
+    else if (needsContext && !topicReviewRequest) answer = researchContextGuidance(content, { stage, topic: team.topic });
     else {
       const { data: teacherMaterials } = await service.from('materials').select('name, scope, project_id, team_id, access, metadata, extracted_text').eq('owner_id', project.owner_id).neq('access', 'teacher').limit(40);
       const applicableMaterials = (teacherMaterials || []).filter((material: any) => material.scope === 'global' || (material.scope === 'project' && material.project_id === project.id) || (material.scope === 'team' && material.team_id === team.id));
       const extraMaterials = applicableMaterials.filter((material: any) => !String(material.metadata?.builtInKey || '').startsWith('common-ai-mentor-guidance'));
       const extraMaterialText = extraMaterials.map((material: any) => `자료: ${material.name}\n${String(material.extracted_text || '').slice(0, 1500)}`).join('\n\n').slice(0, 6000);
       const recent = allMessages.slice(-24).map((message: any) => ({ role: message.role, content: message.role === 'user' ? `[${message.metadata?.authorName || '팀원'}의 질문] ${message.content}` : String(message.content || '') }));
+      const topicStageGuard = stage === '연구 주제 탐색'
+        ? `\n\n[주제 탐색 단계 전용 제한]\n‘아직 확인하지 못한 부분’이라는 표현이나 섹션을 절대 사용하지 마세요. 구체적인 실험 설계(변인 통제, 농도·첨가물, 가열·건조 시간, 반복 횟수·표본 수, 측정 방식·도구·단위, 균열 기록 기준, 재료 목록, 대조군·절차)를 먼저 나열하거나 질문하지 마세요. 이 단계에서는 주제의 가치, 범위, 근거, 학교에서 전반적으로 실행 가능한지만 논의하고, 세부 설계는 연구 계획 단계에서 다룹니다.${topicReviewRequest ? `\n\n[이번 질문은 주제 평가 요청입니다. 반드시 따를 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n학생 이름: ${displayName}` : ''}`
+        : '';
       const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다.
 
 [필수 기본 지침: 현재 교사 계정에 설치된 최종운영지침 PDF 전체 원문]
@@ -940,6 +944,7 @@ ${aiGuidance}
 연구 유형: ${normalizeResearchType(team.research_type || '') || '미정'}
 연구 주제: ${team.topic || '미정'}
 연구 단계: ${stage}
+${topicStageGuard}
 
 [요청 범위 안내]
 ${outOfScopePrompt}
@@ -959,6 +964,12 @@ ${extraMaterialText || '추가 자료 없음'}
       } else answer = raw;
       if (/(폭발물|폭탄|독가스|독극물|병원성\s*세균).{0,35}(제조|합성|배양|증식|투여)/i.test(answer)) { answer = fixedRefusal; contextGate = true; }
     }
+    if (stage === '연구 주제 탐색' && !isUnsafe) {
+      answer = topicReviewRequest
+        ? ensureTopicReviewHasSections(answer, displayName)
+        : sanitizeTopicExplorationAnswer(answer);
+    }
+    answer = removeUnconfirmedSection(answer);
 
     const assistantMessageId = crypto.randomUUID();
     const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], provider: aiProvider || null };

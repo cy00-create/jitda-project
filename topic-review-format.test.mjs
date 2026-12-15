@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview } from './supabase/functions/_shared/topic-review-format.mjs';
+import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -8,7 +8,7 @@ test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적
     fit: ['토양 수분량과 발아율의 관계를 비교할 수 있습니다.', '학교 환경에서 관찰 가능한 주제입니다.'],
     improvements: ['어떤 변화에 초점을 둘지 주제 문장에서 조금 더 분명히 하면 좋겠습니다.'],
     nextQuestions: ['토양 수분량에 따라 어떤 차이가 나타날 것으로 예상하시나요?'],
-    closing: '주제 문구를 다듬은 뒤 연구 계획 단계에서 측정 방법을 살펴보시면 좋겠습니다.'
+    closing: '주제 문구를 다듬은 뒤 다음 단계로 이어가시면 좋겠습니다.'
   }));
 
   assert.match(formatted, /^민지 학생,/);
@@ -21,6 +21,7 @@ test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적
   assert.equal(formatTopicReview(formatted), formatted);
   assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /최대 3문장/);
   assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /정중한 경어체/);
+  assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /이름 학생/);
 });
 
 test('서문과 마무리를 각각 세 문장으로 제한하고 이전 계획 세부사항은 걸러낸다', () => {
@@ -51,4 +52,28 @@ test('필수 영역이 비어도 읽기 쉬운 경어체 항목을 제공한다'
   assert.match(completed, /\*\*적합한 점\*\*\n•/);
   assert.match(completed, /\*\*보완이 필요한 점\*\*\n•/);
   assert.match(completed, /\*\*다음 점검 질문\*\*\n• 이 주제에서 가장 확인하고 싶은 점은 무엇인가요\?/);
+});
+
+test('이름 호칭을 서문에 유지하고 설계 세부사항과 미확인 섹션을 모두 제거한다', () => {
+  const oldStyle = `주제의 적합성이 높습니다.\n\n**적합한 점**\n- 주제의 비교 기준이 명확합니다.\n\n**보완이 필요한 점**\n- 전분 종류만 바꾸는지, 농도·물·글리세린·식초·가열·건조 시간을 모두 동일하게 유지할지 정해야 합니다.\n- 반복 실험과 표본 수가 필요합니다.\n\n**아직 확인하지 못한 부분(추정하지 않음)**\n- 인장 강도를 어떤 방식으로 측정할지\n- 균열을 어떻게 기록하고 비교할 기준\n- 제조 조건과 반복 제작 횟수\n- 학교에서 사용할 수 있는 측정 도구나 재료\n\n**다음 점검 질문**\n- 이 주제에서 가장 궁금한 점은 무엇인가요?\n\n주제를 다듬어 가시면 좋겠습니다.`;
+  const formatted = ensureTopicReviewHasSections(oldStyle, '민지');
+
+  assert.match(formatted, /^민지 학생,/);
+  assert.doesNotMatch(formatted, /아직 확인하지 못한 부분|전분 종류만 바꾸|글리세린|반복 실험|표본 수|인장 강도|균열|제조 조건|측정 도구|재료/);
+  assert.deepEqual([...formatted.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1]), ['적합한 점', '보완이 필요한 점', '다음 점검 질문']);
+});
+
+test('주제 평가 요청을 새 형식으로 분류하고 주제 탐색 답변의 옛 세부 항목을 제거한다', () => {
+  assert.equal(isTopicReviewRequest('연구 주제 탐색', '우리 주제의 현실성을 검토해 주세요.'), true);
+  assert.equal(isTopicReviewRequest('연구 주제 탐색', '제가 정한 연구 주제는 어떤지 의견을 알려주세요.'), true);
+  assert.equal(isTopicReviewRequest('연구 계획 수립', '우리 주제의 현실성을 검토해 주세요.'), false);
+  const cleaned = sanitizeTopicExplorationAnswer('학교에서 진행하기에 의미 있는 주제입니다.\n\n**아직 확인하지 못한 부분**\n- 반복 제작 횟수\n- 측정 도구\n\n다음 단계에서 범위를 다듬어 주세요.');
+  assert.doesNotMatch(cleaned, /아직 확인하지 못한 부분|반복 제작|측정 도구/);
+  assert.match(cleaned, /학교에서 진행하기에 의미 있는 주제입니다/);
+  assert.match(cleaned, /다음 단계에서 범위를 다듬어 주세요/);
+});
+
+test('모든 연구 단계 응답에서 미확인 섹션을 제거한다', () => {
+  const cleaned = removeUnconfirmedSection('현재 주제를 검토했습니다.\n\n**아직 확인하지 못한 부분(추정하지 않음)**\n- 측정 도구\n- 반복 횟수\n\n다음 단계의 자료를 살펴보겠습니다.');
+  assert.equal(cleaned, '현재 주제를 검토했습니다.\n\n다음 단계의 자료를 살펴보겠습니다.');
 });
