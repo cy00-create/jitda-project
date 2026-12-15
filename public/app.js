@@ -1218,8 +1218,9 @@ function renderStudentTeamsManagerUnified() {
   const teams = filterTeamsBySelection(data.teams);
   const students = filterStudentsBySelection(studentsData?.students || []);
   const targetProject = scope.project || data.projects.find((item) => item.id === scope.selectedTeam?.projectId) || data.projects.find((item) => item.id === scope.classProjectId) || null;
-  const selectedClass = scope.selectedClass || (scope.selectedTeam ? targetProject?.classes.find((item) => item.id === scope.selectedTeam.classId) : null);
-  const canCreateTeam = Boolean(targetProject && selectedClass && targetProject.type !== 'event' && !scope.teamId);
+  const hasSelectedClass = Boolean(scope.selectedClass || scope.selectedTeam?.classId);
+  const selectedClass = scope.selectedClass || (scope.selectedTeam ? targetProject?.classes.find((item) => item.id === scope.selectedTeam.classId) : null) || (targetProject?.type === 'event' ? { id: '', name: '전체 프로젝트', membersAllowed: 30, expectedTeams: 0 } : null);
+  const canCreateTeam = Boolean(targetProject && !scope.teamId);
   const unassigned = students.filter((student) => !student.teamId && !student.disabled);
   const sortedTeams = [...teams].sort((a, b) => {
     const [left, right] = teamRoomSortMode === 'name' ? [a.name, b.name] : teamRoomSortMode === 'stage' ? [a.stage?.current, b.stage?.current] : [a.topic, b.topic];
@@ -1227,7 +1228,7 @@ function renderStudentTeamsManagerUnified() {
     return (teamTopicSortDirection === 'desc' ? -byValue : byValue) || a.name.localeCompare(b.name, 'ko-KR', { numeric: true });
   });
   const summary = canCreateTeam
-    ? `<div class="class-detail-strip"><span>학급 학생 <strong>${students.length}명</strong></span><span>미배정 <strong>${unassigned.length}명</strong></span><span>팀 배정 <strong>${Math.max(0, students.length - unassigned.length)}명</strong></span><span>현재 연구팀 <strong>${teams.length}팀</strong></span><button type="button" class="primary-button team-unassign-class" data-unassign-class="${esc(selectedClass.id)}" ${students.length - unassigned.length ? '' : 'disabled'}>이 학급 자동 배정 모두 해제</button></div>`
+    ? `<div class="class-detail-strip">${hasSelectedClass ? `<span>학급 학생 <strong>${students.length}명</strong> · 미배정 <strong>${unassigned.length}명</strong></span><button type="button" class="primary-button team-unassign-class" data-unassign-class="${esc(selectedClass.id)}" ${students.length - unassigned.length ? '' : 'disabled'}>이 학급 자동 배정 모두 해제</button>` : '<span>학술제 프로젝트는 학급 없이 빈 팀을 편성합니다.</span>'}<span>현재 연구팀 <strong>${teams.length}팀</strong></span></div>`
     : `<p class="team-selection-guidance">${scope.teamId ? '선택 팀의 인원·입장 코드·배정 학생을 표시합니다.' : scope.allProjects ? '전체 프로젝트의 팀과 입장 코드를 통합해 표시합니다. 새 팀 편성은 상단에서 수업과 학급을 지정한 뒤 진행하세요.' : targetProject?.type === 'event' ? '학술제·프로젝트는 연구팀 단위로 운영됩니다. 팀을 선택하면 해당 팀 정보만 표시됩니다.' : '학급을 선택하면 학생 인원과 팀 편성 기능이 열립니다. 전체 학급 선택에서는 전체 팀 현황을 조회할 수 있습니다.'}</p>`;
   const batchFields = fieldOptions.map((field) => `<label class="team-batch-field"><span>${esc(field)}</span><span class="team-batch-count-control"><input type="number" name="teamCount_${esc(field)}" min="0" max="30" value="0" aria-label="${esc(field)} 팀 수"><small>팀</small></span></label>`).join('');
   const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">분야별 팀 수와 팀당 정원을 지정해 빈 팀과 입장 코드만 먼저 개설합니다. 학생은 아래 팀 목록의 ‘팀원 편성’에서 따로 배정하고, 팀 이름은 나중에 수정할 수 있습니다.</p>${summary}<form class="team-batch-form" id="teamBatchForm" data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><div class="team-batch-size-control"><label>팀당 최대 인원<input type="number" name="teamSize" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><p>미배정 학생 ${unassigned.length}명 · 팀만 개설되며 학생은 자동 배정하지 않습니다.</p></div><div class="team-batch-fields">${batchFields}</div><p class="team-batch-total" id="teamBatchTotal">개설 팀 0팀 · 학생 배정 없음</p><button type="submit" class="primary-button">분야별 빈 팀 개설 및 코드 발급</button><p class="team-batch-status" id="teamBatchStatus" role="status" aria-live="polite"></p></form><details class="team-create-details team-create-manual"><summary>팀 하나씩 직접 편성</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><label>팀명<input name="name" required placeholder="예: 화학 1팀"></label><label>연구 분야<select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select></label><label>팀당 최대 인원<input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><fieldset class="team-student-picker"><legend>팀원 선택 · 최대 ${selectedClass.membersAllowed || 12}명</legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="small-outline">팀 하나 개설</button></form></details></article>` : summary;
@@ -1261,7 +1262,7 @@ function teamMaterialsWorkspace(project, teams) {
 }
 
 function roomTeamCard(team) {
-  const students = (studentsData?.students || []).filter((student) => student.projectId === team.projectId && student.classId === team.classId && !student.disabled);
+  const students = (studentsData?.students || []).filter((student) => student.projectId === team.projectId && (!team.classId || student.classId === team.classId) && !student.disabled);
   const recentJoin = team.roomEntries?.at(-1);
   const members = (team.members || []).map((member) => member.name).filter(Boolean);
   const searchable = [team.name, team.topic, team.field, team.researchType, team.stage?.current, ...members].join(' ').toLocaleLowerCase();
@@ -2460,7 +2461,7 @@ function bindTeamAdmin() {
     if (team.members?.length && !actions.querySelector('[data-team-unassign-all]')) {
       const unassign = document.createElement('button');
       unassign.type = 'button'; unassign.className = 'small-outline team-unassign-one';
-      unassign.dataset.teamUnassignAll = team.id; unassign.textContent = '학생 배정 풀기';
+      unassign.dataset.teamUnassignAll = team.id; unassign.textContent = `학생 ${team.members.length}명 배정 해제`;
       unassign.addEventListener('click', async () => {
         if (!window.confirm(`「${team.name}」 팀에서 학생 ${team.members.length}명의 배정만 해제할까요? 팀과 입장 코드는 유지됩니다.`)) return;
         unassign.disabled = true;

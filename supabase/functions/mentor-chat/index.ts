@@ -390,12 +390,18 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     const classId = String(body.classId || '');
     const inputTeams = Array.isArray(body.teams) ? body.teams : [];
     if (!inputTeams.length || inputTeams.length > 30) return fail(400, '한 번에 1~30개 팀을 개설할 수 있습니다.');
-    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id, project_type').eq('id', projectId).maybeSingle();
     if (projectError || project?.owner_id !== user.id) return fail(403, '수업을 개설한 교사만 연구팀을 편성할 수 있습니다.');
-    const { data: classRow, error: classError } = await service.from('classes').select('id, metadata').eq('id', classId).eq('project_id', projectId).maybeSingle();
-    if (classError || !classRow) return fail(404, '수업에 속한 학급을 찾지 못했습니다.');
+    let classRow: any = null;
+    if (classId) {
+      const { data, error } = await service.from('classes').select('id, metadata').eq('id', classId).eq('project_id', projectId).maybeSingle();
+      if (error || !data) return fail(404, '수업에 속한 학급을 찾지 못했습니다.');
+      classRow = data;
+    } else if (project.project_type !== 'event') {
+      return fail(400, '일반 수업은 먼저 학급을 선택해 주세요. 학급 없는 프로젝트는 빈 연구팀으로 개설할 수 있습니다.');
+    }
     const allowedFields = ['물리', '화학', '생명', '지구과학', '정보', '융합', '환경', '기타'];
-    const capacityLimit = Math.max(1, Number(classRow.metadata?.membersAllowed) || 5);
+    const capacityLimit = Math.max(1, Number(classRow?.metadata?.membersAllowed) || 30);
     const specs = inputTeams.map((item: any) => ({
       name: String(item.name || '').trim().slice(0, 80),
       field: String(item.field || '기타'),
@@ -403,7 +409,9 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       studentIds: []
     }));
     if (specs.some((item) => !item.name || !allowedFields.includes(item.field))) return fail(400, '팀 이름과 분야를 확인해 주세요.');
-    const { data: existingTeams, error: existingError } = await service.from('teams').select('name').eq('project_id', projectId).eq('class_id', classId);
+    let existingQuery = service.from('teams').select('name').eq('project_id', projectId);
+    existingQuery = classId ? existingQuery.eq('class_id', classId) : existingQuery.is('class_id', null);
+    const { data: existingTeams, error: existingError } = await existingQuery;
     if (existingError) return fail(503, `기존 팀 이름을 확인하지 못했습니다: ${existingError.message}`);
     const existingNames = new Set((existingTeams || []).map((item) => item.name.toLocaleLowerCase()));
     const nextByField = new Map<string, number>();
@@ -428,7 +436,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       for (const spec of specs) {
         const now = new Date().toISOString();
         const { data: team, error: teamError } = await service.from('teams').insert({
-          project_id: projectId, class_id: classId, name: spec.name, topic: '미정', research_type: '미정', status: 'approved',
+          project_id: projectId, class_id: classId || null, name: spec.name, topic: '미정', research_type: '미정', status: 'approved',
           metadata: { field: spec.field, expectedCapacity: spec.capacity, profileSetupCompleted: false, stage: { current: '단계 확인 중', confidence: 0, reason: '대화와 연구 자료가 등록되면 연구 단계를 확인합니다.', updatedAt: now, source: 'ai' }, stageHistory: [], unresolved: '' }
         }).select('id, name').single();
         if (teamError || !team) throw new Error(`“${spec.name}” 팀 생성 실패: ${teamError?.message || '응답이 없습니다.'}`);
@@ -448,7 +456,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       if (createdIds.length) await service.from('teams').delete().in('id', createdIds);
       return fail(400, `일괄 개설을 완료하지 못했습니다. 이번 요청으로 만든 팀은 정리했습니다. ${error instanceof Error ? error.message : ''}`);
     }
-    for (const team of createdTeams) await service.from('activities').insert({ project_id: projectId, class_id: classId, team_id: team.id, actor_id: user.id, activity_type: 'team-created', message: `${team.name} 일괄 개설 · 팀원 ${team.memberCount}명 · 입장 코드 발급` });
+    for (const team of createdTeams) await service.from('activities').insert({ project_id: projectId, class_id: classId || null, team_id: team.id, actor_id: user.id, activity_type: 'team-created', message: `${team.name} 일괄 개설 · 빈 팀 · 입장 코드 발급` });
     return response(200, { teams: createdTeams, count: createdTeams.length });
   }
 

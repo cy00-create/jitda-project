@@ -959,11 +959,11 @@ export async function supabaseApi(path, options = {}) {
     const team = await teacherOwnedTeam(teamRoute[1], user.id);
     const wanted = [...new Set(body.studentIds.map(String))];
     const { data: current } = await supabase.from('team_members').select('id, roster_id').eq('team_id', team.id);
-    const { data: classRow } = await supabase.from('classes').select('metadata').eq('id', team.class_id).maybeSingle();
+    const { data: classRow } = team.class_id ? await supabase.from('classes').select('metadata').eq('id', team.class_id).maybeSingle() : { data: null };
     const capacity = Number(team.metadata?.expectedCapacity || classRow?.metadata?.membersAllowed || 12);
     if (wanted.length > capacity) throw fail(`연구팀 정원 ${capacity}명을 넘었습니다.`);
     const { data: selected } = wanted.length ? await supabase.from('student_roster').select('id, display_name, student_number, project_id, class_id, disabled').in('id', wanted) : { data: [] };
-    if ((selected || []).length !== wanted.length || selected.some((item) => item.project_id !== team.project_id || item.class_id !== team.class_id || item.disabled)) throw fail('선택 학생의 수업·학급 또는 상태를 확인해 주세요.', 409);
+    if ((selected || []).length !== wanted.length || selected.some((item) => item.project_id !== team.project_id || (team.class_id && item.class_id !== team.class_id) || item.disabled)) throw fail('선택 학생의 수업·학급 또는 상태를 확인해 주세요.', 409);
     const occupied = await supabase.from('team_members').select('roster_id, team_id').in('roster_id', wanted);
     if (occupied.data?.some((item) => item.team_id !== team.id)) throw fail('다른 연구팀에 이미 배정된 학생이 포함되어 있습니다.', 409);
     const oldIds = new Set((current || []).map((item) => item.roster_id).filter(Boolean));
