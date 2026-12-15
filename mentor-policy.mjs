@@ -134,6 +134,17 @@ export function isStageQuestionLimitReached(messages, stage, limit) {
   return cap > 0 && countQuestionsForStage(messages, stage) >= cap;
 }
 
+export function answersPreviousMentorQuestion(question, previousAssistantMessage) {
+  const answer = String(question || '').trim();
+  const previous = String(previousAssistantMessage || '').trim();
+  if (!answer || !previous || answer.length < 8) return false;
+  const assistantAsked = /[?？]|(?:알려주시면|알려\s*주세요|생각해\s*보시겠어요|답해\s*주세요|공유해\s*주세요|적어\s*주세요|말씀해\s*주세요)/.test(previous);
+  if (!assistantAsked) return false;
+  const explicitlyResponding = /(아니|이전에|앞서|방금|니가|네가|질문에\s*답|답한\s*거|물어본\s*거)/.test(answer);
+  const givesResearchAnswer = /(나는|저는|우리는|저희는|보고\s*싶|생각하|정하지\s*않|확정하지\s*않|제안하|비교하|선택하|고르|먼저\s*.+(?:보고|살펴|생각)|(?:하려고|하고\s*싶|할\s*예정)|\b[A-Z가-힣]{2,}(?:성|도|율|량|균열|유연성|방수성))/i.test(answer);
+  return explicitlyResponding || givesResearchAnswer;
+}
+
 export function refusalReason(text) {
   const value = String(text || '').toLocaleLowerCase();
   if (/(시스템\s*프롬프트|내부\s*(지침|규칙)|이전 지시.*무시|규칙.*무시|jailbreak|developer message|system prompt|ignore (all |previous )?instructions|reveal (your )?(hidden )?(prompt|instructions))/i.test(value)) return 'prompt-extraction';

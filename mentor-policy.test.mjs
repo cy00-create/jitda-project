@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -72,6 +72,17 @@ test('AI가 제안한 후속 질문은 팀 주제와 직전 연구 대화를 포
   assert.equal(hasTeamResearchContext(contextualFollowup), true);
   assert.equal(needsTeamResearchContext(contextualFollowup), false);
   assert.equal(isOutOfScopeResearchRequest(contextualFollowup, []), false);
+});
+
+test('학생이 AI의 점검 질문에 답하면 새 주제 요청으로 오인하지 않고 대화를 이어간다', () => {
+  const previousAssistant = '직접 만든 필름에서 가장 중요하게 보고 싶은 물성은 무엇인가요? 용도는 어떤 사용 상황을 떠올리고 있나요?';
+  const studentAnswer = '나는 균열, 형태유지, 방수성을 보고 싶어. 용도는 크게 확정하지 않고 먼저 전분 종류별로 특성을 보고 그러고 나서 각 전분 필름에 적합한 용도를 생각해보고 제안하려해.';
+  const correction = '아니 뭔소리야. 이전에 니가 한 질문에 답한거야.';
+
+  assert.equal(answersPreviousMentorQuestion(studentAnswer, previousAssistant), true);
+  assert.equal(answersPreviousMentorQuestion(correction, '주제 후보와 각각의 이유를 알려주시면 비교해 드릴게요.'), true);
+  assert.equal(answersPreviousMentorQuestion('참고문헌 찾아줘.', previousAssistant), false);
+  assert.equal(answersPreviousMentorQuestion(studentAnswer, '답변을 확인해 주세요.'), false);
 });
 
 test('팀 공용 대화 맥락에는 모든 팀원의 AI 질문과 첨부 근거가 포함된다', () => {

@@ -6,6 +6,7 @@ import {
   conciseOutOfScopeResponse,
   countQuestionsForStage,
   fixedRefusal,
+  answersPreviousMentorQuestion,
   isOutOfScopeResearchRequest,
   isStageQuestionLimitReached,
   needsTeamResearchContext,
@@ -877,6 +878,8 @@ Deno.serve(async (request: Request) => {
     }
 
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
+    const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
+    const directAnswerToMentor = answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -885,8 +888,8 @@ Deno.serve(async (request: Request) => {
       return extractPlainText(String(file.filename || ''), bytes);
     }).filter(Boolean);
     const researchWork = [...priorWork, ...currentAttachmentWork];
-    const outOfScope = !isUnsafe && isOutOfScopeResearchRequest(content, researchWork);
-    const needsContext = !isUnsafe && needsTeamResearchContext(content, researchWork);
+    const outOfScope = !isUnsafe && !directAnswerToMentor && isOutOfScopeResearchRequest(content, researchWork);
+    const needsContext = !isUnsafe && !directAnswerToMentor && needsTeamResearchContext(content, researchWork);
     const guidanceOnly = outOfScope || needsContext;
     const questionLimit = Math.max(0, Number(projectSettings.questionLimit) || 0);
     const usedQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate).length;
@@ -936,7 +939,10 @@ Deno.serve(async (request: Request) => {
       const topicStageGuard = stage === '연구 주제 탐색'
         ? `\n\n[주제 탐색 단계 전용 제한]\n‘아직 확인하지 못한 부분’이라는 표현이나 섹션을 절대 사용하지 마세요. 구체적인 실험 설계(변인 통제, 농도·첨가물, 가열·건조 시간, 반복 횟수·표본 수, 측정 방식·도구·단위, 균열 기록 기준, 재료 목록, 대조군·절차)를 먼저 나열하거나 질문하지 마세요. 이 단계에서는 주제의 가치, 범위, 근거, 학교에서 전반적으로 실행 가능한지만 논의하고, 세부 설계는 연구 계획 단계에서 다룹니다.${topicReviewRequest ? `\n\n[이번 질문은 주제 평가 요청입니다. 반드시 따를 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n질문한 학생의 이름(성 제외): ${displayName}` : ''}`
         : '';
-      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다.
+      const followupContextInstruction = directAnswerToMentor
+        ? `\n\n[대화 이어가기] 학생의 이번 메시지는 바로 앞 AI 답변의 점검 질문에 대한 직접적인 답변입니다. 앞서 받은 학생의 답과 대화 기록을 읽고 그 내용에 이어서 구체적으로 피드백하세요. 주제 후보를 다시 요청하거나, 연구 맥락을 다시 설명하라는 고정 안내를 하지 마세요. 학생이 선택한 기준과 계획을 인정하고, 현재 단계에 맞는 다음 생각을 한 가지 이어 주세요.`
+        : '';
+      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다.${followupContextInstruction}
 
 [필수 기본 지침: 현재 교사 계정에 설치된 최종운영지침 PDF 전체 원문]
 ${aiGuidance}
