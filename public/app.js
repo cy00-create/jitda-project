@@ -3488,7 +3488,11 @@ function bindMentor() {
     submitButton.disabled = true;
     const oldLabel = submitButton.textContent;
     submitButton.textContent = '저장 중…';
-    try { await api('/api/student/setup-topic', { method: 'PATCH', body: JSON.stringify({ topic: topic.trim(), researchType }) }); await refreshData(); renderView('mentor'); toast('연구 주제를 저장했습니다. 팀원과 교사 화면에도 반영됩니다.'); }
+    try {
+      const result = await api('/api/student/setup-topic', { method: 'PATCH', body: JSON.stringify({ topic: topic.trim(), researchType }) });
+      await refreshData(); renderView('mentor');
+      toast(result.reviewPending ? '연구 주제는 저장됐어요. 다만 AI의 주제 검토를 완료하지 못했습니다. 대화에서 다시 요청할 수 있어요.' : result.review ? '연구 주제를 저장하고, 지도 기준에 따른 첫 검토 의견을 팀 대화에 남겼어요.' : '연구 주제를 저장했습니다. 팀원과 교사 화면에도 반영됩니다.');
+    }
     catch (error) { submitButton.disabled = false; submitButton.textContent = oldLabel; toast(error.message); }
   });
   $('#fileInput').addEventListener('change', async (event) => {

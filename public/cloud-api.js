@@ -617,7 +617,16 @@ export async function supabaseApi(path, options = {}) {
       try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
       throw fail(message, error.context?.status || 400);
     }
-    return { handled: true, data: data || { ok: true } };
+    let review = null;
+    let reviewPending = false;
+    if (data?.reviewRequired) {
+      try {
+        const reviewResult = await withTimeout(supabase.functions.invoke('mentor-chat', { body: { action: 'review-saved-topic' } }), 65000, 'AI 주제 검토');
+        if (reviewResult.error) reviewPending = true;
+        else review = reviewResult.data?.review || null;
+      } catch { reviewPending = true; }
+    }
+    return { handled: true, data: { ...(data || { ok: true }), review, reviewPending } };
   }
   if (route === '/api/teacher/projects' && method === 'POST') {
     const user = await currentProfile();

@@ -628,6 +628,37 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
+    if (body.action === 'review-saved-topic') {
+      const { user, binding } = await authBinding(request);
+      const [{ data: team, error: teamError }, { data: project, error: projectError }, { data: member }] = await Promise.all([
+        service.from('teams').select('id, project_id, class_id, name, topic, research_type, metadata, status').eq('id', binding.team_id).maybeSingle(),
+        service.from('teams').select('project_id').eq('id', binding.team_id).maybeSingle().then(async ({ data }) => data ? service.from('projects').select('id, name, owner_id, metadata').eq('id', data.project_id).maybeSingle() : ({ data: null, error: new Error('팀 수업을 찾지 못했습니다.') })),
+        service.from('team_members').select('id, student_roster(display_name, student_number, disabled)').eq('id', binding.member_id).eq('team_id', binding.team_id).maybeSingle()
+      ]);
+      if (teamError || !team || projectError || !project || !member || member.student_roster?.disabled) return fail(403, '현재 연구팀과 학생 정보를 확인하지 못했습니다. 입장 코드를 다시 확인해 주세요.');
+      if (team.status !== 'approved') return fail(403, '교사가 연구팀 입장을 승인한 뒤 주제 검토를 받을 수 있습니다.');
+      const normalizedType = normalizeResearchType(team.research_type || '');
+      if (!researchTypeOptions.includes(normalizedType) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(400, '팀 연구 주제와 연구 유형을 먼저 저장해 주세요.');
+      const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
+      const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
+      if (credentialError || !credential?.api_key) return fail(400, '담당 교사가 Gemini 또는 Upstage API 키를 먼저 등록해야 주제 검토를 받을 수 있습니다.');
+      const ownerMaterialResult = await service.from('materials').select('name, scope, access, project_id, team_id, extracted_text').eq('owner_id', project.owner_id).neq('access', 'teacher').limit(40);
+      if (ownerMaterialResult.error) return fail(503, `연구 지도 기준 자료를 읽지 못했습니다: ${ownerMaterialResult.error.message}`);
+      const applicableMaterials = (ownerMaterialResult.data || []).filter((item: any) => item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id));
+      const charter = applicableMaterials.map((item: any) => `자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 6000)}`).join('\n\n').slice(0, 18000);
+      const system = `당신은 고등학교 과학 연구 지도 교사입니다. 학생이 연구 유형과 주제를 처음 확정했을 때, 연구 지도 헌장의 기준으로 그 주제 자체를 먼저 평가합니다. 이 작업은 방법이나 보고서를 대신 만드는 것이 아닙니다. 학생이 제출한 주제에 다음 기준을 적용합니다: (1) 탐구 가치와 이유가 분명한가, (2) 범위가 좁고 질문으로 구체화할 수 있는가, (3) 학교의 시간·장비·자료로 실제 확인/측정 가능한가, (4) 독립·종속·통제 변인을 설정하거나 문헌 비교 기준을 세울 수 있는가, (5) 안전·윤리상 우려를 교사와 확인해야 하는가. 주제 문구만 보고 확인되지 않은 장점이나 수행 사실을 만들지 않습니다. 판단마다 주어진 기준을 연결하고, 적합/보완 필요/교사 확인 필요를 구분합니다. 학생에게 친절한 존댓말, 4~6문장으로 답합니다. 좋은 점을 먼저 말하고, 부족한 점은 비난하지 말고 검증 가능한 질문으로 바꿉니다. 새 주제나 실험 절차를 대신 제안하지 않습니다. 마지막에는 학생이 스스로 정할 다음 질문 한 가지를 제시합니다. 아래 연구 지도 지침이 제공되면 그 기준을 우선 반영합니다.\n\n[담당 교사 연구 지도 지침]\n${charter || '별도 교사 지침 자료 없음. 위에 제시된 공통 주제 기준을 적용합니다.'}`;
+      const studentName = member.student_roster?.display_name || '학생';
+      let review: string;
+      try { review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n이 주제의 적합성을 위 기준에 따라 처음 검토해 주세요. 기준에 없는 구체적 사실은 추정하지 마세요.` }]); }
+      catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
+      const id = crypto.randomUUID();
+      const createdAt = new Date().toISOString();
+      const message = { id, team_id: team.id, author_id: null, role: 'assistant', content: review, metadata: { authorName: '탐구결 AI 멘토', conversationId: `${team.id}-team-chat`, topicReview: true, topic: team.topic, researchType: normalizedType, reviewingMemberId: binding.member_id, stage: '연구 주제 탐색' }, created_at: createdAt };
+      const { error: insertError } = await service.from('messages').insert(message);
+      if (insertError) return fail(400, `검토 의견은 생성됐지만 팀 대화에 저장하지 못했습니다: ${insertError.message}`);
+      const result = { id, role: 'assistant', content: review, authorName: '탐구결 AI 멘토', createdAt, conversationId: `${team.id}-team-chat`, topicReview: true };
+      return response(200, { review: result });
+    }
     if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-team-batch', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }

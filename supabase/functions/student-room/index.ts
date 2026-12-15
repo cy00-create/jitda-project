@@ -181,12 +181,15 @@ Deno.serve(async (request: Request) => {
       const { data: member, error: memberError } = await service.from('team_members')
         .select('id, representative, student_roster(disabled)').eq('id', binding.member_id).eq('team_id', binding.team_id).maybeSingle();
       if (memberError || !member || member.student_roster?.disabled) return fail(403, '현재 학생은 이 연구팀 정보를 수정할 수 없습니다. 입장 코드를 다시 확인해 주세요.');
-      const { data: team, error: teamError } = await service.from('teams').select('id, metadata').eq('id', binding.team_id).maybeSingle();
+      const { data: team, error: teamError } = await service.from('teams').select('id, topic, research_type, metadata').eq('id', binding.team_id).maybeSingle();
       if (teamError || !team) return fail(404, '연구팀을 찾지 못했습니다. 다시 입장해 주세요.');
+      const oldType = normalizeResearchType(team.research_type);
+      const wasReady = validResearchTypes.includes(oldType) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정';
+      const reviewRequired = !wasReady || team.topic !== topic || oldType !== selectedType;
       const metadata = { ...(team.metadata || {}), profileSetupCompleted: true };
       const { error: updateError } = await service.from('teams').update({ topic, research_type: selectedType, metadata, updated_at: new Date().toISOString() }).eq('id', binding.team_id);
       if (updateError) return fail(400, `연구 정보를 저장하지 못했습니다: ${updateError.message}`);
-      return response(200, { ok: true, topic, researchType: selectedType, updatedAt: new Date().toISOString() });
+      return response(200, { ok: true, topic, researchType: selectedType, reviewRequired, updatedAt: new Date().toISOString() });
     }
     return fail(400, '지원하지 않는 학생 입장 요청입니다.');
   } catch (error) {
