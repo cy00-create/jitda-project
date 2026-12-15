@@ -400,23 +400,9 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       name: String(item.name || '').trim().slice(0, 80),
       field: String(item.field || '기타'),
       capacity: Math.max(1, Math.min(capacityLimit, Number(item.capacity) || 1)),
-      studentIds: Array.isArray(item.studentIds) ? [...new Set(item.studentIds.map(String))] : []
+      studentIds: []
     }));
-    if (specs.some((item) => !item.name || !allowedFields.includes(item.field) || item.studentIds.length > item.capacity)) return fail(400, '팀 이름·분야·팀 정원을 확인해 주세요.');
-    const flattenedIds = specs.flatMap((item) => item.studentIds);
-    if (new Set(flattenedIds).size !== flattenedIds.length) return fail(409, '한 학생을 여러 팀에 배정하지 않습니다.');
-    const studentResult = flattenedIds.length
-      ? await service.from('student_roster').select('id, display_name, student_number, project_id, class_id, disabled').in('id', flattenedIds)
-      : { data: [], error: null };
-    const students = studentResult.data || [];
-    if (studentResult.error) return fail(503, `학생 목록을 확인하지 못했습니다: ${studentResult.error.message}`);
-    if (flattenedIds.length && students.length !== flattenedIds.length) return fail(409, '선택 학생 목록을 확인해 주세요.');
-    if (students.some((item) => item.project_id !== projectId || item.class_id !== classId || item.disabled)) return fail(409, '선택된 학생 중 학급이 다르거나 비활성 상태인 학생이 있습니다.');
-    if (flattenedIds.length) {
-      const { data: memberships, error: membershipError } = await service.from('team_members').select('roster_id').in('roster_id', flattenedIds);
-      if (membershipError) return fail(503, `기존 학생 배정을 확인하지 못했습니다: ${membershipError.message}`);
-      if (memberships?.length) return fail(409, '선택된 학생 중 이미 팀에 배정된 학생이 있습니다. 학생 목록을 새로고침해 주세요.');
-    }
+    if (specs.some((item) => !item.name || !allowedFields.includes(item.field))) return fail(400, '팀 이름과 분야를 확인해 주세요.');
     const { data: existingTeams, error: existingError } = await service.from('teams').select('name').eq('project_id', projectId).eq('class_id', classId);
     if (existingError) return fail(503, `기존 팀 이름을 확인하지 못했습니다: ${existingError.message}`);
     const existingNames = new Set((existingTeams || []).map((item) => item.name.toLocaleLowerCase()));
@@ -436,7 +422,6 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     }
     if (new Set(specs.map((item) => item.name.toLocaleLowerCase())).size !== specs.length) return fail(409, '생성할 팀 이름이 겹칩니다. 팀 수 입력을 다시 확인해 주세요.');
 
-    const studentsById = new Map(students.map((item) => [item.id, item]));
     const createdIds: string[] = [];
     const createdTeams: any[] = [];
     try {
@@ -457,15 +442,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
           if (!roomError) break;
         }
         if (roomError) throw new Error(`“${spec.name}” 입장 코드 발급 실패: ${roomError.message}`);
-        const members = spec.studentIds.map((id: string, index: number) => {
-          const student = studentsById.get(id)!;
-          return { team_id: team.id, roster_id: id, display_name: student.display_name, student_number: student.student_number, representative: index === 0 };
-        });
-        if (members.length) {
-          const { error: memberError } = await service.from('team_members').insert(members);
-          if (memberError) throw new Error(`“${spec.name}” 팀원 저장 실패: ${memberError.message}`);
-        }
-        createdTeams.push({ id: team.id, name: team.name, field: spec.field, roomCode, memberCount: members.length });
+        createdTeams.push({ id: team.id, name: team.name, field: spec.field, roomCode, memberCount: 0 });
       }
     } catch (error) {
       if (createdIds.length) await service.from('teams').delete().in('id', createdIds);
