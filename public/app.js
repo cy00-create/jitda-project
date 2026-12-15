@@ -3482,8 +3482,12 @@ function bindMentor() {
     const researchType = formData.get('researchType');
     if (!researchType) return toast('연구 유형을 선택해 주세요.');
     if (typeof topic !== 'string' || topic.trim().length < 5 || topic.trim() === '미정') return toast('팀에서 정한 연구 주제를 5자 이상 입력해 주세요.');
+    const submitButton = $('button[type="submit"]', event.currentTarget);
+    submitButton.disabled = true;
+    const oldLabel = submitButton.textContent;
+    submitButton.textContent = '저장 중…';
     try { await api('/api/student/setup-topic', { method: 'PATCH', body: JSON.stringify({ topic: topic.trim(), researchType }) }); await refreshData(); renderView('mentor'); toast('연구 주제를 저장했습니다. 팀원과 교사 화면에도 반영됩니다.'); }
-    catch (error) { toast(error.message); }
+    catch (error) { submitButton.disabled = false; submitButton.textContent = oldLabel; toast(error.message); }
   });
   $('#fileInput').addEventListener('change', async (event) => {
     for (const file of [...event.target.files]) {

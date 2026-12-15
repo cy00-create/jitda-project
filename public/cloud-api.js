@@ -611,15 +611,13 @@ export async function supabaseApi(path, options = {}) {
     const researchType = String(body.researchType || '').trim();
     const allowedResearchTypes = ['실험연구', '문헌연구', '기타연구'];
     if (topic.length < 5 || topic.length > 300 || !allowedResearchTypes.includes(researchType)) throw fail('연구 주제와 유형을 확인해 주세요.');
-    const { data: binding } = await supabase.from('student_room_sessions').select('team_id, member_id, expires_at').eq('auth_user_id', user.id).maybeSingle();
-    if (!binding || Date.parse(binding.expires_at) <= Date.now()) throw fail('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.', 401);
-    const { data: member } = await supabase.from('team_members').select('representative, student_roster(disabled)').eq('id', binding.member_id).eq('team_id', binding.team_id).maybeSingle();
-    if (!member || member.student_roster?.disabled) throw fail('현재 학생은 이 연구팀 정보를 수정할 수 없습니다.', 403);
-    const { data: team } = await supabase.from('teams').select('metadata').eq('id', binding.team_id).maybeSingle();
-    const metadata = { ...(team?.metadata || {}), field: team?.metadata?.field || '기타', profileSetupCompleted: true };
-    const { error } = await supabase.from('teams').update({ topic, research_type: researchType, metadata, updated_at: new Date().toISOString() }).eq('id', binding.team_id);
-    if (error) throw fail(error.message, 400);
-    return { handled: true, data: { ok: true } };
+    const { data, error } = await supabase.functions.invoke('student-room', { body: { action: 'setup-topic', topic, researchType } });
+    if (error) {
+      let message = error.message || '연구 정보를 저장하지 못했습니다.';
+      try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
+      throw fail(message, error.context?.status || 400);
+    }
+    return { handled: true, data: data || { ok: true } };
   }
   if (route === '/api/teacher/projects' && method === 'POST') {
     const user = await currentProfile();
