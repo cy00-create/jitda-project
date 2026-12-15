@@ -57,23 +57,34 @@ async function invokeMentorFunction(body, timeoutMs = 20000) {
 }
 
 async function ensureDefaultResearchGuidance(user) {
-  const key = 'common-ai-mentor-guidance';
+  const key = 'common-ai-mentor-guidance-final-v6';
   const { data: existing, error } = await supabase.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: key }).limit(1).maybeSingle();
   if (error) return '기본 연구 지도 자료를 불러오지 못했습니다. 최신 Supabase SQL이 적용됐는지 확인해 주세요.';
-  if (existing) return '';
   try {
-    const response = await fetch('/assets/common-research-guidance.pdf', { cache: 'force-cache' });
+    if (existing) {
+      await invokeMentorFunction({ action: 'bootstrap-guideline', builtInKey: key });
+      return '';
+    }
+    const response = await fetch('/assets/final-integrated-research-guidance.pdf', { cache: 'no-store' });
     if (!response.ok) return '기본 연구 지도 PDF를 불러오지 못했습니다. 자료 파일을 확인해 주세요.';
     const bytes = new Uint8Array(await response.arrayBuffer());
+    const textResponse = await fetch('/assets/final-integrated-research-guidance.txt', { cache: 'no-store' });
+    if (!textResponse.ok) return '최종 연구 지도 지침 본문 파일을 불러오지 못했습니다. 페이지를 다시 불러와 주세요.';
+    const guidanceText = (await textResponse.text()).trim();
+    if (guidanceText.length < 10000 || !guidanceText.includes('주제 선정 기준')) return '최종 연구 지도 지침 본문 검증에 실패했습니다. 자료를 적용하지 않았습니다.';
     let binary = '';
     const chunkSize = 0x8000;
     for (let offset = 0; offset < bytes.length; offset += chunkSize) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-    await invokeMentorFunction({
+    const result = await invokeMentorFunction({
       action: 'bootstrap-guideline',
-      filename: '탐구결_AI_연구멘토_공통운영_및_연구지도지침.pdf',
+      name: '탐구결 AI 연구멘토 통합 최종 운영지침',
+      filename: '탐구결_AI_연구멘토_통합_최종운영지침.pdf',
       mimeType: 'application/pdf',
+      builtInKey: key,
+      guidanceText,
       data: btoa(binary)
     });
+    if (result?.warning) return result.warning;
     return '';
   } catch (error) {
     console.warn('기본 연구 지도 자료 자동 등록은 실패했지만 교사 로그인을 계속합니다.', error);

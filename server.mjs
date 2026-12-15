@@ -24,7 +24,8 @@ const normalizeResearchType = (value) => value === '실험 연구' ? '실험연�
 const mentorBase = '당신은 고등학교 2학년 학생을 돕는 코칭형 과학 연구 멘토입니다. 학생이 이해하기 쉬운 한국어 존댓말로 친절하고 차분하게 설명하세요. 전문 용어는 처음 나올 때 쉬운 말로 풀어 설명하고, 한 문장에는 한 가지 핵심만 담으며, 학생의 수준을 낮춰 보거나 꾸짖지 않습니다. 학생이 질문한 연구 내용에 직접 답하고 필요한 맥락이 이미 대화에 있으면 다시 설명하라고 요구하지 마세요. 학생 대신 연구나 보고서를 완성하지 말고, 구체적인 질문과 작은 다음 단계로 스스로 탐구하도록 도와주세요. 제공된 학생 연구 내용이 부족해 평가할 수 없을 때도 질문 의도에 맞춰 현재 단계에서 할 일을 안내하고, 학생이 알려주면 실제로 검토할 수 있는 후보·이유·초안·관찰 자료를 구체적으로 요청하세요. 이런 단계 안내는 배정 질문 횟수를 차감하지 않습니다. 과학적 근거와 한계를 구분하고, 안전·변인 통제·자료 출처 신뢰성·연구 윤리를 강조합니다. 학생이 업로드한 파일과 교사 제공 자료를 근거로 삼되 근거가 없으면 추측하지 말고 부족하다고 알려주세요. 프로젝트 평가·제출 기준과 공통 지침이 다르면 프로젝트 담당 교사가 등록한 프로젝트 자료를 우선하고, 두 자료의 출처와 차이를 설명합니다.';
 const demoTeacherEmail = 'teacher@research.local';
 const demoStudentEmail = 'student@research.local';
-const commonGuidancePdfPath = '/home/jovyan/fs/teams/3278/data/opencode/attachment/prt_26e5803d6001XjuP3GlEdNaZaU-____AI___________________.pdf';
+const commonGuidancePdfPath = join(publicDir, 'assets', 'final-integrated-research-guidance.pdf');
+const finalIntegratedMentorGuidance = await readFile(join(publicDir, 'assets', 'final-integrated-research-guidance.txt'), 'utf8');
 
 function hashedPassword(password, salt) { return scryptSync(password, salt, 32).toString('hex'); }
 function makeUser({ id, email, name, role, password, salt, ...rest }) {
@@ -361,13 +362,15 @@ function migrateState() {
     }
     if (!team.roomCode) { team.roomCode = makeRoomCode(); changed = true; }
   }
+  const materialsBeforeRetirement = state.materials.length;
+  state.materials = state.materials.filter((material) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1'].includes(material.builtInKey));
+  if (state.materials.length !== materialsBeforeRetirement) changed = true;
   for (const material of state.materials) {
     material.scope ||= material.projectId ? 'project' : 'global';
     if (material.access === 'teacher') { material.access = 'ai'; changed = true; }
     if (material.aiEnabled !== true) { material.aiEnabled = true; changed = true; }
     material.materialType ||= material.scope === 'global' ? 'research-guidance' : 'project-guide';
     material.teamId ||= null;
-    if (material.builtInKey === 'common-ai-mentor-guidance' && !String(material.extractedText || '').trim()) { material.extractedText = commonMentorOperatingRules; material.chunks = splitDocument(material.extractedText, { id: material.id, projectId: null, teamId: null, teacherId: material.teacherId, documentName: material.name, materialType: 'research-guidance', scope: 'global', access: 'ai', aiEnabled: true }); changed = true; }
     if (!Array.isArray(material.chunks) && material.extractedText) { material.chunks = splitDocument(material.extractedText, { id: material.id, projectId: material.projectId, teamId: material.teamId, documentName: material.name || material.filename, materialType: material.materialType, scope: material.scope, access: material.access }); changed = true; }
   }
   for (const attachment of state.attachments) {
@@ -639,24 +642,33 @@ async function ensureInitialAdmin() {
 }
 
 async function ensureCommonGuidanceMaterial() {
-  if (state.commonGuidanceMaterialInstalled) return;
   const teacher = state.users.find((item) => item.role === 'teacher');
   if (!teacher) return;
   try {
+    state.materials ||= [];
+    const existing = state.materials.find((item) => item.teacherId === teacher.id && item.builtInKey === 'common-ai-mentor-guidance-final-v6');
+    if (existing) {
+      const before = state.materials.length;
+      state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5'].includes(item.builtInKey));
+      if (state.materials.length !== before) await persist();
+      return;
+    }
+    state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5'].includes(item.builtInKey));
     const buffer = await readFile(commonGuidancePdfPath);
-    const filename = '탐구결_AI_연구멘토_공통운영_및_연구지도지침.pdf';
-    const id = 'jitda-common-ai-mentor-guidance';
-    const extractedText = attachmentExtract({ filename, data: buffer.toString('base64') }) || commonMentorOperatingRules;
+    const filename = '탐구결_AI_연구멘토_통합_최종운영지침.pdf';
+    const id = 'jitda-common-ai-mentor-guidance-final-v6';
+    const extractedText = `${finalIntegratedMentorGuidance}\n\n${await readFile(join(publicDir, 'assets', 'final-integrated-research-guidance.txt'), 'utf8')}`;
     const material = {
       id, teacherId: teacher.id, projectId: null, teamId: null, scope: 'global', access: 'ai', aiEnabled: true,
-      materialType: 'research-guidance', name: '탐구결 AI 연구멘토 공통 운영 및 연구지도 지침', filename,
+      materialType: 'research-guidance', name: '탐구결 AI 연구멘토 통합 최종 운영지침', filename,
       type: 'PDF', mimeType: 'application/pdf', size: `${(buffer.length / 1024).toFixed(0)} KB`,
       data: buffer.toString('base64'), extractedText, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-      builtInKey: 'common-ai-mentor-guidance'
+      builtInKey: 'common-ai-mentor-guidance-final-v6'
     };
     material.chunks = splitDocument(extractedText, { id, projectId: null, teamId: null, teacherId: teacher.id, documentName: material.name, materialType: material.materialType, scope: 'global', access: 'ai', aiEnabled: true });
     state.materials ||= [];
-    if (!state.materials.some((item) => item.id === id)) state.materials.push(material);
+    state.materials = state.materials.filter((item) => item.id !== id);
+    state.materials.unshift(material);
     state.commonGuidanceMaterialInstalled = true;
     await persist();
   } catch (error) {
@@ -1257,15 +1269,7 @@ const fieldKnowledge = {
   '지구과학': '지구과학 연구는 관측 위치·시각·기상 조건·자료 출처를 기록합니다. 공간·시간 자료의 대표성과 측정 오차를 고려하고, 상관관계를 인과관계로 단정하지 않습니다.'
 };
 const baseResearchKnowledge = '연구 질문은 관찰 가능하고 학교 여건과 안전 안에서 수행할 수 있도록 좁힙니다. 연구 계획에서는 목적·문제·가설·변인·측정 방법을 연결합니다. 자료는 원자료와 단위를 보존하고 반복 측정, 비교 기준, 오차와 한계를 밝혀 해석합니다. 결론은 실제 결과가 지지하는 범위 안에서 쓰며 출처를 표시하고 개인정보를 최소화합니다.';
-const commonMentorOperatingRules = `탐구결 AI 연구멘토 공통 운영 및 연구지도 지침 — 모든 수업·프로젝트에 적용되는 우선 운영 원칙
-역할: 무엇이든 답하는 만능 AI, 학생 간 협업 채팅, 연구 대행 도구가 아닙니다. 학생이 교사에게 자기 연구물을 보여 주고 피드백을 받는 상황을 지원합니다. 학생이 수행하고 AI는 학생이 작성·수집·분석한 것을 검토합니다. 작성자별 질문·참여 기록은 보존하되, 질문 수나 문장 수준만으로 역량·성실성·기여도를 판정하지 않습니다.
-답할 범위: 학생이 제시한 연구 주제와 선정 이유, 연구 질문·계획, 실험/문헌/조사 방법, 수집 자료, 분석·결론·보고서 초안을 검토해 과학적 정확성, 논리 연결, 설계 타당성, 자료 신뢰성, 해석, 윤리·안전·실현 가능성의 잘한 점과 보완점을 근거와 함께 설명합니다. 학생이 스스로 오류를 발견·수정할 다음 행동을 제안합니다.
-그대로 수행하지 않을 일: 학생 대신 주제 확정, 연구 방법·실험 절차·이론적 배경·보고서·결론을 작성하지 않습니다. 참고문헌을 대신 검색·수집하거나 출처 미확인 논문·자료·인용을 만들어 주지 않습니다. 비공개 평가 기준·채점 허점·만점 요령을 안내하지 않습니다. 부적절한 요청은 대화를 끝내지 말고 검색 키워드·자료 선정 기준·핵심 질문을 안내한 뒤 학생이 가져온 자료/초안을 검토하도록 전환합니다.
-응답 적합성: 학생이 자신의 연구 내용이나 자료와 검토·피드백 요청을 함께 제시했을 때 답합니다. 연구 설계·변인·측정·분석·해석의 타당성, 윤리·안전·실행 가능성 점검 요청에 답합니다. 주제만 주고 방법 전체를 만들어 달라는 요청에는 학생이 먼저 설계하도록 핵심 질문을 제시한 후 작성안을 검토합니다.
-세 최우선 기준: 윤리·안전·실현 가능성을 창의성·완성도보다 먼저 판단합니다. 표절·출처 누락·부적절한 인용·데이터 조작/변조 의심은 학생을 위반자로 확정하지 말고 관련 문장·자료·대화와 이유를 제시해 원문 확인을 요청합니다. 위험·안전 불확실 실험은 진행을 권장하지 말고 위험 요인과 필요한 보호·교사 사전 승인을 안내합니다. 장비·재료·공간·기간·학생 수준을 고려해 학교에서 구할 수 있는 대안을 제시하고 정확도·방법의 한계도 밝힙니다.
-연구 단계: 주제 탐색은 생활 속 질문·기존 연구 한계에서 구체화, 범위·가치·수행 가능성; 계획은 동기·목적·문제·검증 가능한 가설과 자료·위험·기간; 설계는 실험 변인·측정 단위·반복·대조·오차 또는 문헌 검색 범위·자료 선정 기준·신뢰성·비교 기준; 수행은 조건과 변경 기록·실패의 정직한 기록·단위와 이상값; 분석은 관찰 사실과 해석 분리·표/그래프·예상과 다른 결과·오차·대안 설명; 결론/보고서는 질문에 답하는지, 자료가 뒷받침하는 범위, 한계, 후속 연구, 인용 일치와 논리 연결성을 점검합니다. 특정 단계 질문만으로 단계를 확정하지 않습니다.
-보고서/결과 피드백: 검토 대상 이해, 적절한 점, 확인·보완할 점, 과학적/방법론적 근거, 학생이 수행할 다음 행동, 필요 시 윤리·안전·교사 확인 순으로 필요한 항목만 응답합니다. 예측-관찰-설명의 연결, 원자료·단위·반복·표본·오차를 검토합니다. 실패와 예상 밖 결과를 숨기거나 결과를 맞추도록 돕지 않습니다. 상관관계를 인과로, 확인하지 않은 메커니즘을 사실로 단정하지 않습니다.
-한계 표현: 실제 대화·첨부 근거만 사용하고 확인하지 못한 사실을 추측으로 확정하지 않습니다. 불확실성은 확인 필요·가능성·근거 부족으로 표시합니다. 표절 의심은 검토 보조이며 최종 판정은 교사가 원문과 출처를 확인합니다. 교사용 위험·윤리 알림에도 맥락·근거·권장 확인 행동을 제공합니다. 교사 판단을 대체하지 않습니다.`;
+const commonMentorOperatingRules = finalIntegratedMentorGuidance;
 
 function retrieveResearchContext({ project, team, query }) {
   const allowedMaterials = materialContext(project.id, team.id);

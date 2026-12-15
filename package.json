@@ -4,9 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "extract:guidance": "node scripts/extract-guidance.mjs",
+    "predev": "npm run extract:guidance",
+    "guidance:module": "node scripts/generate-guidance-module.mjs",
     "dev": "concurrently -k -n api,web -c blue,green \"PORT=3001 node --env-file-if-exists=.env server.mjs\" \"vite --config vite.config.js --host 0.0.0.0 --port 3000\"",
+    "prebuild": "npm run extract:guidance",
     "build": "vite build --config vite.config.js",
     "start": "node --env-file-if-exists=.env server.mjs",
+    "predeploy:supabase": "npm run extract:guidance && node scripts/generate-guidance-module.mjs",
     "deploy:supabase": "node --env-file-if-exists=.env scripts/deploy-supabase.mjs",
     "test": "node --test"
   },
@@ -17,6 +22,7 @@
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
+    "pdf-parse": "^1.1.1",
     "vite": "^8.4.3"
   }
 }
