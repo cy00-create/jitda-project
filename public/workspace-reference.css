@@ -1993,6 +1993,9 @@ body:not(.student-mode) #appShell .team-create-manual{margin-top:14px;border-top
 body:not(.student-mode) #appShell .team-create-manual summary{color:#54708b;font-size:12px}
 body:not(.student-mode) #appShell .team-create-manual form{display:grid;gap:10px}
 body:not(.student-mode) #appShell .team-create-manual form>input,body:not(.student-mode) #appShell .team-create-manual form>select{min-height:40px;padding:8px 10px;border:1px solid #d4dfeb;border-radius:8px;background:#fff;color:#2d4d6c;font:inherit;font-size:13px}
+body:not(.student-mode) #appShell .team-unassign-class{margin-left:auto;min-height:34px;padding:0 10px;border-color:#e7d7c6;color:#825f38;font-size:11px;white-space:nowrap}
+body:not(.student-mode) #appShell .team-unassign-class:hover{background:#fff8ef;border-color:#d8bb98}
+body:not(.student-mode) #appShell .team-unassign-class:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){body:not(.student-mode) #appShell .team-batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.student-mode) #appShell .team-batch-size-control{align-items:stretch;flex-direction:column}}
 @media(max-width:600px){body:not(.student-mode) #appShell .course-list-section{margin-top:22px}body:not(.student-mode) #appShell .course-list-card{padding:14px}}
 

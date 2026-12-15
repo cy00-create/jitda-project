@@ -703,6 +703,22 @@ export async function supabaseApi(path, options = {}) {
     return { handled: true, data: result };
   }
   const classRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)$/);
+  const classUnassignRoute = route.match(/^\/api\/teacher\/classes\/([\w-]+)\/unassign-all$/);
+  if (classUnassignRoute && method === 'POST') {
+    const user = await currentProfile();
+    const classId = classUnassignRoute[1];
+    const { data: classRow, error: classError } = await supabase.from('classes').select('id, project_id, name').eq('id', classId).maybeSingle();
+    if (classError || !classRow) throw fail('학급을 찾지 못했습니다.', 404);
+    const { data: project, error: projectError } = await supabase.from('projects').select('id, owner_id').eq('id', classRow.project_id).maybeSingle();
+    if (projectError || project?.owner_id !== user.id) throw fail('이 학급의 팀원을 관리할 권한이 없습니다.', 403);
+    const { data: teams, error: teamsError } = await supabase.from('teams').select('id').eq('project_id', project.id).eq('class_id', classId);
+    if (teamsError) throw fail(`학급 팀 목록을 불러오지 못했습니다: ${teamsError.message}`, 503);
+    const teamIds = (teams || []).map((team) => team.id);
+    if (!teamIds.length) return { handled: true, data: { removed: 0 } };
+    const { data: removed, error: deleteError } = await supabase.from('team_members').delete().in('team_id', teamIds).select('id');
+    if (deleteError) throw fail(`팀원 배정을 해제하지 못했습니다: ${deleteError.message}`, 400);
+    return { handled: true, data: { removed: removed?.length || 0, className: classRow.name } };
+  }
   if (classRoute && ['PATCH', 'DELETE'].includes(method)) {
     const user = await currentProfile();
     const result = await invokeMentorFunction({ action: method === 'PATCH' ? 'update-class' : 'delete-class', classId: classRoute[1], projectId: body.projectId, ...body });
