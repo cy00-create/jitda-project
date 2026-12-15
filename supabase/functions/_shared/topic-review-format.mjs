@@ -1,4 +1,4 @@
-export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목까지 그대로 따르는 JSON 객체 하나만 출력합니다. intro와 closing은 각각 실제 학생 이름 뒤에 ‘학생,’을 붙여 부르고, 정중한 경어체로 최대 3문장만 작성합니다. 각 배열 항목은 각각 독립된 설명으로 작성하고, 서버가 항목 앞에 • 기호를 붙여 표시합니다. 제목 필드는 만들지 않습니다.
+export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목까지 그대로 따르는 JSON 객체 하나만 출력합니다. intro는 질문한 학생의 성을 제외한 이름 뒤에 ‘학생,’을 붙여 부르고, closing은 정중한 경어체로 작성합니다. intro와 closing은 각각 최대 3문장만 작성합니다. 각 배열 항목은 각각 독립된 설명으로 작성하고, 서버가 항목 앞에 • 기호를 붙여 표시합니다. 제목 필드는 만들지 않습니다.
 {
   "intro":"학생 이름을 부르며 주제 적합성을 평가하는 서문, 최대 3문장",
   "fit":["적합한 점과 근거를 담은 항목", "또 다른 강점과 근거"],
@@ -6,7 +6,7 @@ export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목�
   "nextQuestions":["학생이 답해 볼 우선 점검 질문"],
   "closing":"격려와 다음 단계 안내를 담은 마무리, 최대 3문장"
 }
-출력 순서는 서문, ‘적합한 점’, ‘보완이 필요한 점’, ‘다음 점검 질문’, 마무리입니다. 세 제목만 굵게 표시하며, 제목을 바꾸거나 다른 제목·중간 제목을 추가하지 않습니다. 모든 목록 항목은 각각 • 기호가 붙은 별도 항목으로 표시합니다. 모든 문장은 학생에게 직접 말하는 정중한 경어체로 작성하고, 서문에서는 반드시 ‘이름 학생,’으로 불러 주세요. 주제에서 확인되는 장점과 학교 환경에서의 전반적인 실행 가능성을 설명합니다. ‘아직 확인하지 못한 부분’ 문구나 섹션은 절대 만들지 않습니다. 주제 선정 단계에서는 구체적인 실험 설계를 논하지 않습니다. 변인 통제, 농도·첨가물, 물·글리세린·식초, 가열·건조 시간, 반복 실험·표본 수, 인장 강도 측정 방식, 균열 기록 기준, 구체적인 측정 도구·재료, 대조군, 절차는 언급하거나 질문하지 않습니다. 실행 가능성은 학교에서 진행할 수 있는 주제인지의 높은 수준에서만 다루고, 세부 설계는 학생이 연구 계획 단계에서 요청할 때 다룹니다.`;
+출력 순서는 서문, ‘적합한 점’, ‘보완이 필요한 점’, ‘다음 점검 질문’, 마무리입니다. 세 제목만 굵게 표시하며, 제목을 바꾸거나 다른 제목·중간 제목을 추가하지 않습니다. 모든 목록 항목은 각각 • 기호가 붙은 별도 항목으로 표시합니다. 모든 문장은 학생에게 직접 말하는 정중한 경어체로 작성하고, 서문에서는 질문한 학생을 성을 뺀 이름으로 ‘이름 학생,’처럼 불러 주세요. 주제에서 확인되는 장점과 학교 환경에서의 전반적인 실행 가능성을 설명합니다. ‘아직 확인하지 못한 부분’ 문구나 섹션은 절대 만들지 않습니다. 주제 선정 단계에서는 구체적인 실험 설계를 논하지 않습니다. 변인 통제, 농도·첨가물, 물·글리세린·식초, 가열·건조 시간, 반복 실험·표본 수, 인장 강도 측정 방식, 균열 기록 기준, 구체적인 측정 도구·재료, 대조군, 절차는 언급하거나 질문하지 않습니다. 실행 가능성은 학교에서 진행할 수 있는 주제인지의 높은 수준에서만 다루고, 세부 설계는 학생이 연구 계획 단계에서 요청할 때 다룹니다.`;
 
 const FUTURE_PLAN_DETAIL = /(변인\s*통제|통제\s*변인|조작\s*변인|종속\s*변인|농도|글리세린|식초|전분\s*종류만\s*바꾸|가열|건조\s*(시간|조건)|(?:구체적|구체적인|세부)?\s*측정\s*(도구|단위|간격|방법|방식)|측정\s*(인장\s*강도|강도|방식|방법)|인장\s*강도|균열.{0,16}(기록|비교|기준)|표본\s*수|반복\s*(실험|횟수|제작)|대조군|실험\s*절차|제작\s*조건|제조\s*조건|학교에서\s*(?:사용할|쓸)\s*(?:수\s*있는\s*)?(?:측정\s*)?(?:도구|재료))/i;
 
@@ -39,16 +39,32 @@ function section(title, items, fallback) {
   return `**${title}**\n${items.length ? items.map((item) => `• ${item}`).join('\n') : `• ${fallback}`}`;
 }
 
+function studentGivenName(value) {
+  const fullName = cleanText(value).replace(/\s*(?:학생|님)$/, '');
+  if (!fullName || fullName === '학생') return fullName;
+  const spacedName = fullName.match(/^[가-힣]{1,2}\s+([가-힣]{1,3})$/);
+  if (spacedName) return spacedName[1];
+  if (!/^[가-힣]{2,4}$/.test(fullName)) return fullName;
+  const compoundSurnames = ['남궁', '황보', '제갈', '선우', '사공', '독고', '동방', '서문', '어금'];
+  const compoundSurname = compoundSurnames.find((surname) => fullName.startsWith(surname) && fullName.length > surname.length);
+  return [...fullName].slice(compoundSurname ? compoundSurname.length : 1).join('');
+}
+
 function addressStudent(intro, studentName) {
-  const name = cleanText(studentName).replace(/\s*(?:학생|님)$/, '');
+  const fullName = cleanText(studentName).replace(/\s*(?:학생|님)$/, '');
+  const name = studentGivenName(fullName);
   let text = cleanText(intro);
   if (!name) return text;
-  if (name === '학생') return text.startsWith('학생,') || /^[가-힣]{2,4}\s*학생[,，]/.test(text) ? text : `학생, ${text}`;
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const alreadyNamed = new RegExp(`^${escaped}(?:\\s*학생)?(?:님)?(?:[,，\\s]|$)`);
-  if (alreadyNamed.test(text)) {
-    return text.replace(new RegExp(`^${escaped}(?:\\s*학생)?(?:님)?\\s*[,，]?\\s*`), `${name} 학생, `);
+  if (name === '학생') return text.startsWith('학생,') || /^[가-힣]{1,2}\s*[가-힣]{1,3}\s*학생[,，]/.test(text) ? text : `학생, ${text}`;
+  const knownNames = [...new Set([fullName, name].filter(Boolean))];
+  for (const knownName of knownNames) {
+    const escaped = knownName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const alreadyNamed = new RegExp(`^${escaped}(?:\\s*학생)?(?:님)?(?:[,，\\s]|$)`);
+    if (alreadyNamed.test(text)) {
+      return text.replace(new RegExp(`^${escaped}(?:\\s*학생)?(?:님)?\\s*[,，]?\\s*`), `${name} 학생, `);
+    }
   }
+  if (/^학생[,，]\s*/.test(text)) return `${name} 학생, ${text.replace(/^학생[,，]\s*/, '')}`;
   return `${name} 학생, ${text || '주제의 적합성과 탐구 가능성을 검토했습니다.'}`;
 }
 

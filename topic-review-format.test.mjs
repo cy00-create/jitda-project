@@ -56,7 +56,7 @@ test('필수 영역이 비어도 읽기 쉬운 경어체 항목을 제공한다'
 
 test('이름 호칭을 서문에 유지하고 설계 세부사항과 미확인 섹션을 모두 제거한다', () => {
   const oldStyle = `주제의 적합성이 높습니다.\n\n**적합한 점**\n- 주제의 비교 기준이 명확합니다.\n\n**보완이 필요한 점**\n- 전분 종류만 바꾸는지, 농도·물·글리세린·식초·가열·건조 시간을 모두 동일하게 유지할지 정해야 합니다.\n- 반복 실험과 표본 수가 필요합니다.\n\n**아직 확인하지 못한 부분(추정하지 않음)**\n- 인장 강도를 어떤 방식으로 측정할지\n- 균열을 어떻게 기록하고 비교할 기준\n- 제조 조건과 반복 제작 횟수\n- 학교에서 사용할 수 있는 측정 도구나 재료\n\n**다음 점검 질문**\n- 이 주제에서 가장 궁금한 점은 무엇인가요?\n\n주제를 다듬어 가시면 좋겠습니다.`;
-  const formatted = ensureTopicReviewHasSections(oldStyle, '민지');
+  const formatted = ensureTopicReviewHasSections(oldStyle, '김민지');
 
   assert.match(formatted, /^민지 학생,/);
   assert.doesNotMatch(formatted, /아직 확인하지 못한 부분|전분 종류만 바꾸|글리세린|반복 실험|표본 수|인장 강도|균열|제조 조건|측정 도구|재료/);
@@ -79,10 +79,32 @@ test('모든 연구 단계 응답에서 미확인 섹션을 제거한다', () =>
 });
 
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {
-  const recovered = ensureTopicReviewHasSections('**적합한 점**\n\n**보완이 필요한 점**\n\n**다음 점검 질문(우선 1~2개부터 답해 주세요)**', '민지');
+  const recovered = ensureTopicReviewHasSections('**적합한 점**\n\n**보완이 필요한 점**\n\n**다음 점검 질문(우선 1~2개부터 답해 주세요)**', '김민지');
   assert.match(recovered, /^민지 학생,/);
   assert.match(recovered, /\*\*적합한 점\*\*\n•/);
   assert.match(recovered, /\*\*보완이 필요한 점\*\*\n•/);
   assert.match(recovered, /\*\*다음 점검 질문\*\*\n•/);
   assert.doesNotMatch(recovered, /다음 점검 질문\(/);
+});
+
+test('서문에서는 성을 빼고 학생의 이름만 친근하게 부른다', () => {
+  const fullNameIntro = formatTopicReview(JSON.stringify({
+    intro: '김민지 학생, 이 주제는 탐구 가치가 있습니다.',
+    fit: ['비교 기준이 분명합니다.'],
+    improvements: ['주제 범위를 조금 더 좁히시면 좋겠습니다.'],
+    nextQuestions: ['무엇이 가장 궁금하신가요?'],
+    closing: '차근차근 구체화해 보시면 좋겠습니다.'
+  }), '김민지');
+  const bareIntro = formatTopicReview(JSON.stringify({
+    intro: '주제의 적합성이 높습니다.', fit: [], improvements: [], nextQuestions: [], closing: ''
+  }), '김민지');
+  const compoundSurname = formatTopicReview(JSON.stringify({
+    intro: '남궁민지 학생, 주제의 적합성을 검토했습니다.', fit: [], improvements: [], nextQuestions: [], closing: ''
+  }), '남궁민지');
+
+  assert.match(fullNameIntro, /^민지 학생,/);
+  assert.match(bareIntro, /^민지 학생,/);
+  assert.match(compoundSurname, /^민지 학생,/);
+  assert.doesNotMatch(fullNameIntro, /^김민지 학생,/);
+  assert.doesNotMatch(compoundSurname, /^남궁민지 학생,/);
 });
