@@ -1550,6 +1550,7 @@ body.student-mode #appShell .topic-setup-inline .topic-editor-actions{grid-colum
 /* Keep both topic labels and values on one line; balance message font sizes. */
 body.student-mode #appShell .mentor-topic-line{align-items:center!important;gap:16px!important}
 body.student-mode #appShell .mentor-topic-category,body.student-mode #appShell .mentor-topic-current{display:flex!important;align-items:baseline!important;gap:8px!important}
+body.student-mode #appShell .mentor-topic-current .mentor-topic-edit{margin-left:auto;align-self:center}
 body.student-mode #appShell .mentor-topic-category{flex:none;padding-right:14px!important}
 body.student-mode #appShell .mentor-topic-category>span,body.student-mode #appShell .mentor-topic-current>span{flex:none;font-size:12px!important}
 body.student-mode #appShell .mentor-topic-category>strong{font-size:15px!important}

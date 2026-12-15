@@ -942,6 +942,8 @@ function bindMentorTopicEditor() {
   const editor = $('#topicSetupForm');
   const open = $('[data-topic-edit-toggle]');
   const cancel = $('[data-topic-edit-cancel]');
+  const topicCurrent = $('.mentor-topic-current');
+  if (open && topicCurrent && open.parentElement !== topicCurrent) topicCurrent.append(open);
   const topicInput = $('input[name="topic"]', editor || document);
   const typeSelect = $('select[name="researchType"]', editor || document);
   open?.addEventListener('click', () => {
