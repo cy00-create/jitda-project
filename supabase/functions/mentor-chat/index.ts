@@ -742,7 +742,7 @@ ${finalGuidance}
 ${charter || '추가 자료 없음'}`;
   let review: string;
   try {
-    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 주제의 좋은 점과 적합성 평가를 유지해 주세요. 각 설명은 별도 단락으로 나누고, 모든 단락에 내용에 맞는 짧은 제목을 붙여 주세요. 답변 전체를 학생에게 말하는 정중한 경어체로 작성해 주세요.` }]);
+    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문과 마무리는 각각 세 문장 이내로, 답변 전체는 정중한 경어체로 작성해 주세요.` }]);
     review = ensureTopicReviewHasSections(formatTopicReview(rawReview));
   } catch (error) {
     return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
@@ -798,7 +798,7 @@ Deno.serve(async (request: Request) => {
       const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       const studentName = member.student_roster?.display_name || '학생';
       let review: string;
-      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n각 단락에 내용에 맞는 짧은 제목을 붙이고 단락 사이를 구분해 주세요. 전체 답변은 학생에게 말하는 정중한 경어체로 작성해 주세요.` }]))); }
+      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문과 마무리는 각각 세 문장 이내로, 전체는 정중한 경어체로 작성해 주세요.` }]))); }
       catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
