@@ -1227,7 +1227,7 @@ function renderStudentTeamsManagerUnified() {
     return (teamTopicSortDirection === 'desc' ? -byValue : byValue) || a.name.localeCompare(b.name, 'ko-KR', { numeric: true });
   });
   const summary = canCreateTeam
-    ? `<div class="class-detail-strip"><span>학급 학생 <strong>${students.length}명</strong></span><span>미배정 <strong>${unassigned.length}명</strong></span><span>현재 연구팀 <strong>${teams.length}팀</strong></span><button type="button" class="small-outline team-unassign-class" data-unassign-class="${esc(selectedClass.id)}" ${students.length - unassigned.length ? '' : 'disabled'}>이 학급 팀원 배정 모두 해제</button></div>`
+    ? `<div class="class-detail-strip"><span>학급 학생 <strong>${students.length}명</strong></span><span>미배정 <strong>${unassigned.length}명</strong></span><span>팀 배정 <strong>${Math.max(0, students.length - unassigned.length)}명</strong></span><span>현재 연구팀 <strong>${teams.length}팀</strong></span><button type="button" class="primary-button team-unassign-class" data-unassign-class="${esc(selectedClass.id)}" ${students.length - unassigned.length ? '' : 'disabled'}>이 학급 자동 배정 모두 해제</button></div>`
     : `<p class="team-selection-guidance">${scope.teamId ? '선택 팀의 인원·입장 코드·배정 학생을 표시합니다.' : scope.allProjects ? '전체 프로젝트의 팀과 입장 코드를 통합해 표시합니다. 새 팀 편성은 상단에서 수업과 학급을 지정한 뒤 진행하세요.' : targetProject?.type === 'event' ? '학술제·프로젝트는 연구팀 단위로 운영됩니다. 팀을 선택하면 해당 팀 정보만 표시됩니다.' : '학급을 선택하면 학생 인원과 팀 편성 기능이 열립니다. 전체 학급 선택에서는 전체 팀 현황을 조회할 수 있습니다.'}</p>`;
   const batchFields = fieldOptions.map((field) => `<label class="team-batch-field"><span>${esc(field)}</span><span class="team-batch-count-control"><input type="number" name="teamCount_${esc(field)}" min="0" max="30" value="0" aria-label="${esc(field)} 팀 수"><small>팀</small></span></label>`).join('');
   const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">분야별 팀 수와 팀당 정원을 지정해 빈 팀과 입장 코드만 먼저 개설합니다. 학생은 아래 팀 목록의 ‘팀원 편성’에서 따로 배정하고, 팀 이름은 나중에 수정할 수 있습니다.</p>${summary}<form class="team-batch-form" id="teamBatchForm" data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><div class="team-batch-size-control"><label>팀당 최대 인원<input type="number" name="teamSize" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><p>미배정 학생 ${unassigned.length}명 · 팀만 개설되며 학생은 자동 배정하지 않습니다.</p></div><div class="team-batch-fields">${batchFields}</div><p class="team-batch-total" id="teamBatchTotal">개설 팀 0팀 · 학생 배정 없음</p><button type="submit" class="primary-button">분야별 빈 팀 개설 및 코드 발급</button><p class="team-batch-status" id="teamBatchStatus" role="status" aria-live="polite"></p></form><details class="team-create-details team-create-manual"><summary>팀 하나씩 직접 편성</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><label>팀명<input name="name" required placeholder="예: 화학 1팀"></label><label>연구 분야<select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select></label><label>팀당 최대 인원<input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><fieldset class="team-student-picker"><legend>팀원 선택 · 최대 ${selectedClass.membersAllowed || 12}명</legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="small-outline">팀 하나 개설</button></form></details></article>` : summary;
@@ -2430,6 +2430,8 @@ function bindStudents() {
 
 function bindTeamAdmin() {
   bindTeamDeleteActions();
+  // Hide the legacy create-and-assign form; assignments happen only after empty teams exist.
+  $$('.team-create-manual').forEach((form) => form.remove());
   $$('.team-student-option small').forEach((node) => node.remove());
   $$('[data-unassign-class]').forEach((button) => button.addEventListener('click', async () => {
     const classId = button.dataset.unassignClass;
@@ -2437,14 +2439,14 @@ function bindTeamAdmin() {
     const className = scope.selectedClass?.name || '선택한 학급';
     const teamCount = data.teams.filter((team) => team.classId === classId).length;
     if (!teamCount) return;
-    if (!window.confirm(`‘${className}’ 학급의 모든 연구팀에서 학생 배정만 해제할까요? 팀과 입장 코드는 유지됩니다.`)) return;
+    if (!window.confirm(`‘${className}’ 학급의 기존 학생 배정을 전부 해제할까요? 팀과 입장 코드는 유지되고 학생만 미배정 상태로 돌아갑니다.`)) return;
     button.disabled = true;
     try {
       const result = await api(`/api/teacher/classes/${encodeURIComponent(classId)}/unassign-all`, { method: 'POST', body: '{}' });
       await refreshData();
       studentsData = await api('/api/teacher/students');
       renderView('students');
-      toast(`${result.removed || 0}명의 팀 배정을 해제했습니다. 팀과 입장 코드는 유지했습니다.`);
+      toast(`${result.removed || 0}명의 기존 팀 배정을 해제해 미배정으로 바꿨습니다. 팀과 입장 코드는 유지했습니다.`);
     } catch (error) { button.disabled = false; toast(error.message || '팀원 배정을 해제하지 못했습니다.'); }
   }));
   $$('.team-room-card').forEach((card) => {

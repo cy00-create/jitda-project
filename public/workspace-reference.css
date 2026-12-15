@@ -1993,7 +1993,7 @@ body:not(.student-mode) #appShell .team-create-manual{margin-top:14px;border-top
 body:not(.student-mode) #appShell .team-create-manual summary{color:#54708b;font-size:12px}
 body:not(.student-mode) #appShell .team-create-manual form{display:grid;gap:10px}
 body:not(.student-mode) #appShell .team-create-manual form>input,body:not(.student-mode) #appShell .team-create-manual form>select{min-height:40px;padding:8px 10px;border:1px solid #d4dfeb;border-radius:8px;background:#fff;color:#2d4d6c;font:inherit;font-size:13px}
-body:not(.student-mode) #appShell .team-unassign-class{margin-left:auto;min-height:34px;padding:0 10px;border-color:#e7d7c6;color:#825f38;font-size:11px;white-space:nowrap}
+body:not(.student-mode) #appShell .team-unassign-class{margin-left:auto;min-height:38px;padding:0 12px;border-color:#d8bd9d;background:#fff7ed;color:#785326;font-size:11px;font-weight:750;white-space:nowrap}
 body:not(.student-mode) #appShell .team-unassign-toolbar{margin-left:0;min-height:38px;padding:0 12px;border-color:#dfc19d;background:#fff9f0;color:#795329;font-size:11px;font-weight:750}
 body:not(.student-mode) #appShell .team-unassign-one{min-height:38px;padding:0 11px;border-color:#e2cfb7;background:#fffaf4;color:#805c34;font-size:11px}
 body:not(.student-mode) #appShell .team-unassign-one:hover{border-color:#cfae80;background:#fff3e5}
