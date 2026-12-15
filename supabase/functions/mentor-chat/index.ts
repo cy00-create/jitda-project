@@ -122,6 +122,10 @@ async function providerAnswer(provider: string, apiKey: string, system: string, 
   return answer;
 }
 
+function conciseTopicReviewSystem(system: string) {
+  return `${system}\n\n[주제 확정 첫 답변의 간결성·단계 구분 규칙 — 위 지침의 장황한 세부 점검 나열보다 이 규칙을 우선 적용]\n주제 적합성 검토의 장점과 핵심 의견은 유지하되 답변은 3~4문장으로 간결하게 씁니다. 이 단계에서는 주제의 탐구 가치·구체성·탐구 가능성·학교 내 실행 가능성을 판단합니다. 아직 확인하지 못한 변인, 측정 도구·단위·간격, 표본 수, 반복 횟수, 대조군, 세부 절차를 길게 나열하거나 지금 모두 답하라고 요구하지 않습니다. 주제 적합성을 좌우하는 핵심 보완점이 있으면 한 가지만 짚고, 나머지 미확인 세부사항은 ‘연구 계획 수립 단계에서 확인할 내용’이라고 짧게 안내합니다. 마지막 질문은 학생이 다음 단계로 생각할 핵심 질문 하나만 제시합니다. 이미 확인한 정보나 예시를 다시 요구하지 않습니다.`;
+}
+
 function decodeXml(value: string) {
   return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 }
@@ -729,7 +733,8 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
   if (materialError) return fail(503, '연구 지도 헌장을 읽지 못했습니다. 기존 대화는 삭제하지 않았습니다.');
   const charter = (materials || []).filter((item: any) => !String(item.metadata?.builtInKey || '').startsWith('common-ai-mentor-guidance') && (item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id)))
     .map((item: any) => `추가 자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 2500)}`).join('\n\n').slice(0, 10000);
-  const system = `선택된 연구팀에서 이미 확정된 주제의 첫 AI 검토 답변만 최신 운영지침으로 다시 작성합니다. 다음 지침 원문을 유일한 기본 지침으로 적용하고, 이전 답변의 문장을 재사용하지 않습니다. 학생이 제공하지 않은 동기·실험 조건·수행 사실은 추정하지 않습니다. 적합한 점과 보완할 점을 지침의 기준에 연결해 학생에게 직접 설명하고, 다음에 생각할 질문 하나를 제시합니다. 5~8문장, 존댓말로 답합니다.\n\n[새 최종운영지침 전체 원문]\n${finalGuidance}\n\n[프로젝트별 보충 자료]\n${charter || '추가 자료 없음'}`;
+  const topicReviewConciseness = '첫 주제 검토는 3~4문장으로 간결하게 씁니다. 연구 주제의 탐구 가치·구체성·탐구 가능성·학교 환경에서의 실행 가능성에 대한 적합성 의견과 장점은 유지합니다. 아직 확인하지 않은 변인·측정 도구와 단위·표본 수·반복 횟수·대조군·세부 절차는 지금 길게 나열하거나 답하라고 요구하지 않습니다. 이런 세부 항목은 연구 계획 수립 단계에서 확인한다고 한 문장으로 분리하고, 주제 자체의 핵심 보완점만 최대 한 가지 덧붙입니다. 다음 생각 질문도 하나만 제시합니다.';
+  const system = `선택된 연구팀의 기존 첫 AI 주제 검토만 새 지침에 맞게 교체합니다. 이전 답변 문장은 재사용하지 않습니다. 학생이 제공하지 않은 동기·실험 조건·수행 사실은 추정하지 않습니다.\n\n[이번 요청의 단계별 응답 형식]\n${topicReviewConciseness}\n\n[새 최종운영지침 전체 원문]\n${finalGuidance}\n\n[프로젝트별 보충 자료]\n${charter || '추가 자료 없음'}`;
   let review: string;
   try {
     review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number})가 확정한 연구 유형은 ${normalizedType}, 주제는 “${team.topic}”입니다. 이 주제에 대한 첫 적합성 평가와 다음 점검 질문을 작성하세요.` }]);
@@ -784,7 +789,8 @@ Deno.serve(async (request: Request) => {
       let currentFinalGuidance = '';
       try { currentFinalGuidance = await loadFinalGuidance(project.owner_id); }
       catch (error) { return fail(400, `${error instanceof Error ? error.message : '최종 지침 확인 실패'}`); }
-      const system = `학생이 확정한 연구 주제를 처음 검토하는 교사형 연구 멘토입니다. 반드시 아래 업로드된 통합 최종 운영지침 원문을 유일한 기본 기준으로 적용합니다. 확정 주제에 대해 흥미·선정 이유, 구체성, 탐구·자료 수집 가능성, 과학적 설명 가능성, 비교·분석·검증 가능성, 학교 환경에서의 실현 가능성, 기존 연구와의 차별성, 실용적 가치를 기준으로 판단합니다. 학생이 말하지 않은 동기나 수행을 추정하지 않습니다. 적합한 점과 보완할 점을 근거와 함께 직접 설명하고, 학생이 다음에 생각할 질문 하나를 제시합니다. 일반적인 주제 탐색 안내를 반복하지 않습니다. 존댓말 5~8문장으로 작성합니다.\n\n[현재 적용 중인 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
+      const topicReviewConciseness = '첫 주제 검토는 3~4문장으로 간결하게 씁니다. 연구 주제의 탐구 가치·구체성·탐구 가능성·학교 환경에서의 실행 가능성에 대한 적합성 의견과 장점은 유지합니다. 아직 확인하지 않은 변인·측정 도구와 단위·표본 수·반복 횟수·대조군·세부 절차는 지금 길게 나열하거나 답하라고 요구하지 않습니다. 이런 세부 항목은 연구 계획 수립 단계에서 확인한다고 한 문장으로 분리하고, 주제 자체의 핵심 보완점만 최대 한 가지 덧붙입니다. 다음 생각 질문도 하나만 제시합니다.';
+      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 말하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[이 주제 검토 답변의 길이와 단계 범위]\n${topicReviewConciseness}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       const studentName = member.student_roster?.display_name || '학생';
       let review: string;
       try { review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n이 주제의 적합성을 위 기준에 따라 처음 검토해 주세요. 기준에 없는 구체적 사실은 추정하지 마세요.` }]); }
