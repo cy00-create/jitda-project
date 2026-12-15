@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
+import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview } from '../_shared/topic-review-format.mjs';
 import {
   conciseOutOfScopeResponse,
   countQuestionsForStage,
@@ -260,57 +261,6 @@ function parseNeisXlsx(bytes: Uint8Array) {
   }
   if (!output.length) throw new Error('출석부에서 학생을 찾지 못했습니다. 10행 이후 D열 학년·G열 반·H열 번호·I열 이름을 확인해 주세요.');
   return { rows: output, headerVerified };
-}
-
-const TOPIC_REVIEW_RESPONSE_FORMAT = `학생 이름을 부르는 자연스럽고 따뜻한 서문 2~3문장으로 확정 주제의 적합성과 장점을 먼저 설명한 뒤, 아래 JSON 객체 하나만 출력합니다. 서버가 예시처럼 소제목과 글머리표를 붙여 보여줍니다.
-{"intro":"학생에게 직접 말하는 서문 2~3문장","fit":["적합한 점과 주제의 장점 1~3개"],"improvements":["현재 주제 자체의 보완점을 근거와 함께 충분히 설명. 필요한 만큼 항목 작성"],"nextQuestions":["학생이 답할 우선 질문 1~2개"],"planningHandoff":"후속 세부 설계를 연구 계획 수립 단계에서 다룬다는 짧은 연결 문장"}
-보완점과 미확인 사항을 별도 섹션으로 중복하지 않습니다. ‘아직 확인하지 못한 부분’ 필드와 섹션은 만들지 않습니다. 지금 단계 너머의 변인 통제, 농도·첨가물, 가열·건조 조건, 측정 도구·단위·간격, 표본 수, 반복 횟수, 대조군, 세부 절차를 주제 탐색 단계에서 질문하거나 나열하지 말고 계획 단계에서 다룬다고만 연결합니다. 현재 단계의 적합성과 좋은 점은 유지하고, 예시처럼 항목별 설명을 충분히 제공하며 전체를 3~4문장으로 제한하지 않습니다.`;
-const TOPIC_FUTURE_PLAN_DETAIL = /(변인\s*통제|통제\s*변인|조작\s*변인|종속\s*변인|농도|글리세린|식초|가열|건조\s*(시간|조건)|측정\s*(도구|단위|간격|방법)|표본\s*수|반복\s*(실험|횟수)|대조군|실험\s*절차|제작\s*조건)/i;
-
-function formatTopicReview(raw: string) {
-  const text = String(raw || '').trim();
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) return text;
-  try {
-    const parsed = JSON.parse(text.slice(start, end + 1));
-    const items = (value: unknown, max: number) => (Array.isArray(value) ? value : [value]).filter(Boolean).map((item) => String(item).trim()).filter(Boolean).slice(0, max);
-    const intro = String(parsed.intro || '').trim();
-    const fit = items(parsed.fit, 3);
-    const improvements = items(parsed.improvements, 3);
-    const questions = items(parsed.nextQuestions, 2);
-    const lines = [intro || '주제를 검토했어요.'];
-    if (fit.length) lines.push('', '적합한 점', ...fit.map((item) => `- ${item}`));
-    const planningImprovements = improvements.filter((item) => !TOPIC_FUTURE_PLAN_DETAIL.test(item));
-    if (planningImprovements.length) lines.push('', '보완이 필요한 점', ...planningImprovements.map((item) => `- ${item}`));
-    if (questions.length) lines.push('', '다음 점검 질문', ...questions.map((item, index) => `${index + 1}. ${item}`));
-    const handoff = String(parsed.planningHandoff || '').trim();
-    if (handoff) lines.push('', handoff);
-    return lines.join('\n');
-  } catch { return text; }
-}
-
-function ensureTopicReviewHasSections(review: string) {
-  let output = String(review || '').trim();
-  if (!/적합한 점/.test(output)) output += '\n\n적합한 점\n- 확정한 주제의 탐구 가치와 구체성을 운영지침 기준으로 검토했습니다.';
-  if (!/보완이 필요한 점/.test(output)) output += '\n\n보완이 필요한 점\n- 현재 주제 설명에서 추가 보완이 꼭 필요한 항목은 확인되지 않았습니다.';
-  const improvementSection = output.split('보완이 필요한 점')[1]?.split(/아직 확인하지 못한 부분|다음 점검 질문|연구 계획 수립 단계에서 확인/)[0] || '';
-  const unknownSection = output.split('아직 확인하지 못한 부분')[1]?.split(/다음 점검 질문|연구 계획 수립 단계에서 확인/)[0] || '';
-  if (unknownSection.trim()) {
-    output = output.replace(/\n*아직 확인하지 못한 부분[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, '');
-  }
-  if (unknownSection.trim() && improvementSection.trim()) {
-    const normalize = (value: string) => value.toLowerCase().replace(/[-*•\s·.,!?。]/g, '').replace(/(?:해야|필요|확인|정해야|정함|측정|반복|표본|대조군|변인)/g, '');
-    const improved = normalize(improvementSection);
-    const unknownItems = unknownSection.split('\n').filter((line) => /^\s*[-*•]/.test(line));
-    const deduped = unknownItems.filter((line) => {
-      const item = normalize(line);
-      return item.length > 8 && !TOPIC_FUTURE_PLAN_DETAIL.test(line) && !improved.includes(item) && !item.split('').some((_, index) => index > 8 && improved.includes(item.slice(index, index + 12)));
-    });
-    if (!deduped.length) output = output.replace(/\n*아직 확인하지 못한 부분[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, '');
-    else output = output.replace(/(아직 확인하지 못한 부분\n)[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, `$1${deduped.join('\n')}`);
-  }
-  return output;
 }
 
 async function teacherMaterialAction(request: Request, body: any, action: string) {
@@ -792,7 +742,7 @@ ${finalGuidance}
 ${charter || '추가 자료 없음'}`;
   let review: string;
   try {
-    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 주제의 좋은 점과 적합성 평가를 유지하고 지정된 항목형 응답으로 검토를 작성하세요.` }]);
+    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 주제의 좋은 점과 적합성 평가를 유지해 주세요. 각 설명은 별도 단락으로 나누고, 모든 단락에 내용에 맞는 짧은 제목을 붙여 주세요. 답변 전체를 학생에게 말하는 정중한 경어체로 작성해 주세요.` }]);
     review = ensureTopicReviewHasSections(formatTopicReview(rawReview));
   } catch (error) {
     return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
@@ -848,7 +798,7 @@ Deno.serve(async (request: Request) => {
       const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       const studentName = member.student_roster?.display_name || '학생';
       let review: string;
-      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n서문과 지정된 항목형 소제목을 갖춘 JSON 형식으로 첫 검토를 작성해 주세요.` }]))); }
+      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n각 단락에 내용에 맞는 짧은 제목을 붙이고 단락 사이를 구분해 주세요. 전체 답변은 학생에게 말하는 정중한 경어체로 작성해 주세요.` }]))); }
       catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
