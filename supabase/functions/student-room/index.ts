@@ -63,7 +63,7 @@ async function requireBoundStudent(request: Request) {
 async function studentWorkspace(request: Request) {
   const { user, binding } = await requireBoundStudent(request);
   const [{ data: team, error: teamError }, { data: member }, { data: messages, error: messageError }] = await Promise.all([
-    service.from('teams').select('id, project_id, class_id, name, field, research_type, topic, metadata, status').eq('id', binding.team_id).maybeSingle(),
+    service.from('teams').select('id, project_id, class_id, name, research_type, topic, metadata, status').eq('id', binding.team_id).maybeSingle(),
     service.from('team_members').select('id, team_id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('id', binding.member_id).maybeSingle(),
     service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', binding.team_id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500)
   ]);
