@@ -15,7 +15,8 @@ import {
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const service = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const stageNames = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
-const researchTypeOptions = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
+const researchTypeOptions = ['실험연구', '문헌연구', '기타연구'];
+const normalizeResearchType = (value: string) => value === '실험 연구' ? '실험연구' : value === '문헌 연구' ? '문헌연구' : researchTypeOptions.includes(value) ? value : '기타연구';
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -275,7 +276,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: user.id });
     const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
     if (credentialError || !credential?.api_key) return fail(400, 'AI 진단 전에 수업 설정에서 Gemini 또는 Upstage API 키를 등록해 주세요.');
-    const diagnosed = [];
+      const diagnosed = [];
     for (const team of approvedTeams) {
       const [messageResult, fileResult, memberResult, classResult] = await Promise.all([
         service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', team.id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(120),
@@ -645,7 +646,7 @@ Deno.serve(async (request: Request) => {
     ]);
     if (memberError || !member || member.student_roster?.disabled) return fail(403, '현재 학생은 이 연구팀에 입장할 수 없습니다.');
     if (projectError || !project) return fail(403, '수업 정보를 확인하지 못했습니다.');
-    if (!team.metadata?.profileSetupCompleted || !researchTypeOptions.includes(team.research_type) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(409, '질문을 시작하기 전에 팀에서 연구 주제와 연구 유형을 먼저 등록해 주세요.');
+    if (!team.metadata?.profileSetupCompleted || !researchTypeOptions.includes(normalizeResearchType(team.research_type || '')) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(409, '질문을 시작하기 전에 팀에서 연구 주제와 연구 유형을 먼저 등록해 주세요.');
     const displayName = member.student_roster?.display_name || member.display_name || '학생';
     const studentNumber = member.student_roster?.student_number || member.student_number || '';
     const { data: memberMessages, error: messageError } = await service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', team.id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500);

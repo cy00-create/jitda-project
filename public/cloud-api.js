@@ -5,6 +5,12 @@ const fail = (message, status = 400) => {
   error.status = status;
   return error;
 };
+const normalizeResearchType = (value) => {
+  const type = String(value || '').trim();
+  if (type === '실험 연구' || type === '실험연구') return '실험연구';
+  if (type === '문헌 연구' || type === '문헌연구') return '문헌연구';
+  return type ? '기타연구' : '';
+};
 const withTimeout = (promise, milliseconds, label) => Promise.race([
   promise,
   new Promise((_, reject) => setTimeout(() => reject(fail(`${label}: ${Math.round(milliseconds / 1000)}초 안에 응답이 없어 중단했습니다. 인터넷 연결과 Supabase 프로젝트 상태를 확인한 뒤 다시 시도해 주세요.`, 504)), milliseconds))
@@ -149,7 +155,7 @@ async function loadTeacherDashboard(user) {
     return {
       id: team.id, projectId: team.project_id, projectName: project?.name || '', classId: team.class_id,
       className: classItem?.name || '', expectedCapacity: metadata.expectedCapacity || classItem?.metadata?.membersAllowed || 0,
-      name: team.name, field: metadata.field || '기타', researchType: team.research_type || '', topic: team.topic,
+      name: team.name, field: metadata.field || '기타', researchType: normalizeResearchType(team.research_type), topic: team.topic,
       profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status, demo: false,
       members: teamMembers, memberCount: teamMembers.length, stage,
       diagnostic: metadata.diagnostic || null,
@@ -603,7 +609,7 @@ export async function supabaseApi(path, options = {}) {
     if (user.role !== 'student') throw fail('학생 입장이 필요합니다.', 403);
     const topic = String(body.topic || '').trim();
     const researchType = String(body.researchType || '').trim();
-    const allowedResearchTypes = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
+    const allowedResearchTypes = ['실험연구', '문헌연구', '기타연구'];
     if (topic.length < 5 || topic.length > 300 || !allowedResearchTypes.includes(researchType)) throw fail('연구 주제와 유형을 확인해 주세요.');
     const { data: binding } = await supabase.from('student_room_sessions').select('team_id, member_id, expires_at').eq('auth_user_id', user.id).maybeSingle();
     if (!binding || Date.parse(binding.expires_at) <= Date.now()) throw fail('학생 입장 세션이 만료됐습니다. 입장 코드를 다시 입력해 주세요.', 401);
@@ -934,7 +940,7 @@ export async function supabaseApi(path, options = {}) {
     const update = { metadata, updated_at: new Date().toISOString() };
     if (body.name !== undefined) update.name = String(body.name).trim().slice(0, 80);
     if (body.topic !== undefined) update.topic = String(body.topic).trim().slice(0, 300);
-    if (body.researchType !== undefined) update.research_type = String(body.researchType).trim().slice(0, 80);
+    if (body.researchType !== undefined) update.research_type = normalizeResearchType(body.researchType);
     if (body.field !== undefined) metadata.field = String(body.field).trim().slice(0, 80);
     const { error } = await supabase.from('teams').update(update).eq('id', team.id);
     if (error) throw fail(error.message, 400);

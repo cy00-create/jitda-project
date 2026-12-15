@@ -19,7 +19,8 @@ const hasInitialAdminPassword = String(process.env.INITIAL_ADMIN_PASSWORD || '')
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 const stageNames = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
 const fields = ['화학', '물리', '생명과학', '지구과학', '융합', '기타'];
-const researchTypeOptions = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
+const researchTypeOptions = ['실험연구', '문헌연구', '기타연구'];
+const normalizeResearchType = (value) => value === '실험 연구' ? '실험연구' : value === '문헌 연구' ? '문헌연구' : researchTypeOptions.includes(value) ? value : '기타연구';
 const mentorBase = '당신은 고등학교 2학년 학생을 돕는 코칭형 과학 연구 멘토입니다. 학생이 이해하기 쉬운 한국어 존댓말로 친절하고 차분하게 설명하세요. 전문 용어는 처음 나올 때 쉬운 말로 풀어 설명하고, 한 문장에는 한 가지 핵심만 담으며, 학생의 수준을 낮춰 보거나 꾸짖지 않습니다. 학생이 질문한 연구 내용에 직접 답하고 필요한 맥락이 이미 대화에 있으면 다시 설명하라고 요구하지 마세요. 학생 대신 연구나 보고서를 완성하지 말고, 구체적인 질문과 작은 다음 단계로 스스로 탐구하도록 도와주세요. 제공된 학생 연구 내용이 부족해 평가할 수 없을 때도 질문 의도에 맞춰 현재 단계에서 할 일을 안내하고, 학생이 알려주면 실제로 검토할 수 있는 후보·이유·초안·관찰 자료를 구체적으로 요청하세요. 이런 단계 안내는 배정 질문 횟수를 차감하지 않습니다. 과학적 근거와 한계를 구분하고, 안전·변인 통제·자료 출처 신뢰성·연구 윤리를 강조합니다. 학생이 업로드한 파일과 교사 제공 자료를 근거로 삼되 근거가 없으면 추측하지 말고 부족하다고 알려주세요. 프로젝트 평가·제출 기준과 공통 지침이 다르면 프로젝트 담당 교사가 등록한 프로젝트 자료를 우선하고, 두 자료의 출처와 차이를 설명합니다.';
 const demoTeacherEmail = 'teacher@research.local';
 const demoStudentEmail = 'student@research.local';
@@ -317,6 +318,10 @@ function migrateState() {
     const historyLengthBefore = team.stageHistory?.length || 0;
     const historyNeedsMigration = (team.stageHistory || []).some((entry) => !entry.id || !entry.projectId || !entry.teamId || !entry.classId || !entry.changedBy || !entry.evidenceMessageIds);
     team.members ||= []; team.stageHistory ||= []; team.stage ||= { current: '단계 확인 중', confidence: 0, reason: '기록이 없어 확인 중입니다.', evidence: '', source: 'ai' };
+    if (team.researchType) {
+      const normalizedResearchType = normalizeResearchType(team.researchType);
+      if (team.researchType !== normalizedResearchType) { team.researchType = normalizedResearchType; changed = true; }
+    }
     if (fields.includes(team.researchType)) { team.researchType = '실험 연구'; changed = true; }
     const seenStageChanges = new Set();
     team.stageHistory = team.stageHistory.filter((entry, index) => {
@@ -1415,7 +1420,7 @@ async function handleStudentChat(req, res, user) {
   const team = studentTeam(user);
   if (!user.registrationComplete || !team) return sendJson(res, 409, { error: '먼저 연구팀 정보를 등록해 주세요.' });
   if (team.status !== 'approved') return sendJson(res, 403, { error: '연구팀 정보가 교사 확인 중입니다. 승인 후 대화를 시작할 수 있습니다.' });
-    if (!isTeamResearchSetupComplete(team, researchTypeOptions)) return sendJson(res, 409, { error: '질문을 시작하기 전에 팀원 중 한 명이 연구 주제와 연구 유형을 먼저 등록해야 합니다.' });
+    if (!isTeamResearchSetupComplete({ ...team, researchType: normalizeResearchType(team.researchType) }, researchTypeOptions)) return sendJson(res, 409, { error: '질문을 시작하기 전에 팀원 중 한 명이 연구 주제와 연구 유형을 먼저 등록해야 합니다.' });
   const conversationId = `${team.id}-team-chat`;
   const unansweredBefore = getUnansweredTeamQuestions(teamMessages(team.id), { projectId: project.id, teamId: team.id, conversationId });
   if (unansweredBefore.length) {
@@ -1955,7 +1960,7 @@ async function handler(req, res) {
     if (!currentMember) return sendJson(res, 403, { error: '이 연구팀의 등록된 학생만 팀 연구 정보를 입력할 수 있습니다.' });
     let body; try { body = await readBody(req, 5000); } catch (error) { return sendJson(res, error.status || 400, { error: error.message }); }
     if (typeof body.topic !== 'string' || body.topic.trim().length < 5 || body.topic.trim().length > 180 || body.topic.trim() === '미정') return sendJson(res, 400, { error: '팀에서 정한 연구 주제를 5~180자로 입력해 주세요.' });
-    if (!researchTypeOptions.includes(body.researchType)) return sendJson(res, 400, { error: '목록에서 연구 유형을 선택해 주세요.' });
+    if (!researchTypeOptions.includes(normalizeResearchType(body.researchType))) return sendJson(res, 400, { error: '목록에서 실험연구, 문헌연구, 기타연구 중 하나를 선택해 주세요.' });
     const isFirstProfileSetup = !team.profileSetupCompleted;
     team.topic = body.topic.trim(); team.updatedAt = new Date().toISOString();
     team.researchType = body.researchType;
@@ -1980,7 +1985,7 @@ async function handler(req, res) {
     if (!project || !classItem) return sendJson(res, 400, { error: '수업에서 개설한 학급을 선택해 주세요.' });
     const name = String(body.name || '').trim().slice(0, 60);
     const field = fields.includes(body.field) ? body.field : '기타';
-    const researchType = String(body.researchType || '실험 연구').slice(0, 60);
+    const researchType = normalizeResearchType(String(body.researchType || '실험연구').slice(0, 60));
     const topic = String(body.topic || '연구 주제 미정').trim().slice(0, 180) || '연구 주제 미정';
     const members = Array.isArray(body.members) ? body.members.slice(0, 8).map((member, index) => ({ id: randomUUID(), name: String(member.name || '').trim().slice(0, 50), studentNumber: String(member.studentNumber || '').trim().slice(0, 30), representative: String(body.representative || '') === String(index) })) : [];
     if (!name || members.length < 1 || members.some((member) => !member.name || !member.studentNumber)) return sendJson(res, 400, { error: '연구팀명과 팀원 이름·학번을 입력해 주세요.' });

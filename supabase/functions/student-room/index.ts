@@ -14,6 +14,12 @@ const headers = {
 const response = (status: number, payload: Record<string, unknown>) => new Response(JSON.stringify(payload), { status, headers });
 const fail = (status: number, message: string) => response(status, { error: message });
 const safeCode = (input: unknown) => String(input || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const normalizeResearchType = (input: unknown) => {
+  const value = String(input || '').trim();
+  if (value === '실험 연구' || value === '실험연구') return '실험연구';
+  if (value === '문헌 연구' || value === '문헌연구') return '문헌연구';
+  return value ? '기타연구' : '';
+};
 const recentPreviewAttempts = new Map<string, number[]>();
 
 function previewRateLimited(request: Request) {
@@ -108,8 +114,8 @@ async function studentWorkspace(request: Request) {
     project: { id: team.project_id, name: project?.name || '', year: project?.metadata?.year || '', settings: projectSettings },
     class: classItem ? { id: classItem.id, name: classItem.name } : null,
     team: {
-      id: team.id, name: team.name, field: team.field || metadata.field || '', researchType: team.research_type,
-      topic: team.topic, profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status,
+      id: team.id, name: team.name, field: metadata.field || '',
+      topic: team.topic, researchType: normalizeResearchType(team.research_type), profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status,
       members: memberList, currentMemberId: binding.member_id,
       currentMemberName: rosterMember.display_name || member.display_name,
       currentMemberIsRepresentative: Boolean(member.representative), stage: metadata.stage || { current: '단계 확인 중' },

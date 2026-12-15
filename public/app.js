@@ -73,7 +73,7 @@ let pendingFiles = [];
 let toastTimer;
 const stages = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
 const fieldOptions = ['물리', '화학', '생명', '지구과학', '정보', '융합', '환경', '기타'];
-const researchTypeOptions = ['실험 연구', '문헌 연구', '조사 연구', '관찰 연구', '제작·공학 연구'];
+const researchTypeOptions = ['실험연구', '문헌연구', '기타연구'];
 const icons = {
   dashboard: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>',
   users: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-7.8a4 4 0 0 1 0 7.6m2 4.2a4 4 0 0 1 2 3.5V21"/></svg>',
@@ -848,7 +848,7 @@ function renderStudentOrientationStep() {
   const canSetProfile = Boolean(team?.currentMemberId);
   const steps = [
     { title: canSetProfile ? '먼저 연구 주제를 입력해 주세요' : '팀원이 연구 주제를 입력해요', body: '팀원 중 한 명이 팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' },
-    { title: '연구 유형도 선택해 주세요', body: '연구 유형 선택 칸에서 실험·문헌·조사 등 팀 연구에 맞는 유형을 골라주세요.\n팀원 중 한 명이 주제와 유형을 확정하면 팀 전체에 반영됩니다.' },
+    { title: '연구 유형도 선택해 주세요', body: '연구 유형 선택 칸에서 실험연구·문헌연구·기타연구 중 팀 연구에 맞는 유형을 골라주세요.\n팀원 중 한 명이 주제와 유형을 확정하면 팀 전체에 반영됩니다.' },
     { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요.\nAI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다.\n연구를 대신 수행하지는 않아요.', placement: 'above' },
     { title: '질문 사용량을 확인해요', body: `새 질문은 단계별 배정 횟수에서 차감됩니다.\n질문 횟수가 제한되어 있으니 신중하게 사용해 주세요.\n같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.\n각 연구 단계를 눌러 그 단계에서 나눈 대화로 이동할 수 있어요.` }
   ];
