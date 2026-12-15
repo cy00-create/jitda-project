@@ -258,7 +258,12 @@ function renderView(target) {
     return;
   }
   const titles = { dashboard: '대시보드', students: '학생 관리', courses: '수업 및 프로젝트', process: '연구 과정 관리', growth: '학생 성장 분석' };
-  $('#breadcrumbTitle').textContent = titles[target]; $('#breadcrumbProject').textContent = data.projects[0]?.name || '담당 수업';
+  const breadcrumbScope = selectedScope();
+  const selectedProjectName = breadcrumbScope.allProjects
+    ? '전체 수업 및 프로젝트'
+    : breadcrumbScope.project?.name || data.projects[0]?.name || '담당 수업';
+  $('#breadcrumbTitle').textContent = titles[target];
+  $('#breadcrumbProject').textContent = selectedProjectName;
   if (target === 'dashboard') {
     if (!teacherSelection.projectId) teacherSelection.projectId = ALL_PROJECTS;
     $('#viewRoot').innerHTML = renderDashboardUnified();
