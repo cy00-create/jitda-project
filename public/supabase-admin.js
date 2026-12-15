@@ -5,6 +5,7 @@ const portal = document.querySelector('.admin-portal');
 const style = document.createElement('style');
 style.textContent = `
   .cloud-admin{min-height:100vh;background:#f3f7fb;color:#183454;font-family:inherit;padding:36px clamp(18px,5vw,72px)}
+  .topic-review-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding:14px;border:1px solid #d9e5f0;border-radius:10px;background:#f7faff;color:#3d5875;font-size:13px}.topic-review-confirm[hidden]{display:none}.topic-review-confirm p{flex-basis:100%;margin:0}.topic-review-confirm button{border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#2b4d70;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}.topic-review-confirm button:first-of-type{border-color:#c5e6d1;background:#edf8f1;color:#267148}
   .platform-admin-login-card{max-width:560px;margin:32px auto}.platform-admin-login-form{display:grid;gap:14px;padding:22px}.platform-admin-login-form label{display:grid;gap:6px;color:#49627c;font-size:12px;font-weight:700}.platform-admin-login-form input{height:44px;padding:0 12px;border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#243f5d;font:inherit;font-size:14px}.platform-admin-login-form .cloud-admin-alert{margin:0}.platform-admin-login-form button{justify-self:start;min-width:110px}.platform-admin-login-card[hidden],.cloud-admin-title[hidden],.cloud-admin-summary[hidden],.cloud-admin-card[hidden],.cloud-admin-maintenance[hidden]{display:none!important}
   .cloud-admin *{box-sizing:border-box}.cloud-admin-head{max-width:1120px;margin:0 auto 30px;display:flex;align-items:center;justify-content:space-between;gap:20px}
   .cloud-admin-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#183454}.cloud-admin-brand b{font-size:20px}.cloud-admin-brand small{display:block;margin-top:3px;color:#68809a;font-size:10px;letter-spacing:.12em}
@@ -35,12 +36,14 @@ setAdminAuthorizedView(false);
 
 const maintenance = document.createElement('section');
 maintenance.className = 'cloud-admin-maintenance';
-maintenance.innerHTML = '<h2>팀 대화 초기화 및 주제 재검토</h2><p>프로젝트·팀·학생을 직접 선택합니다. 선택한 팀의 공용 대화가 팀원 모두에게서 삭제되고, 그 학생의 확정 주제를 연구 지도 기준으로 평가한 AI 의견 하나가 새 대화에 등록됩니다. 되돌릴 수 없습니다.</p><div class="form-two"><label>프로젝트<select id="resetReviewProject"></select></label><label>연구팀<select id="resetReviewTeam" disabled></select></label><label>학생<select id="resetReviewStudent" disabled></select></label></div><button type="button" class="cloud-admin-action" id="resetTopicReview" disabled>선택한 대화 삭제 후 검토 재시작</button>';
+maintenance.innerHTML = '<h2>첫 주제 검토 답변 교체</h2><p>프로젝트와 연구팀만 선택하면 기존 첫 AI 주제 검토 답변을 새 운영지침·항목형으로 교체합니다. 팀 공용 대화의 일반 질문과 답변은 유지됩니다.</p><div class="form-two"><label>프로젝트<select id="resetReviewProject"></select></label><label>연구팀<select id="resetReviewTeam" disabled></select></label></div><button type="button" class="cloud-admin-action" id="resetTopicReview" disabled>선택 팀의 첫 검토 답변 교체</button><div class="topic-review-confirm" id="resetTopicReviewConfirm" role="group" aria-label="주제 검토 답변 교체 확인" hidden><p id="resetTopicReviewConfirmText"></p><button type="button" id="confirmResetTopicReview">확인 후 교체</button><button type="button" id="cancelResetTopicReview">취소</button></div>';
 guardedAdminContent.push(maintenance);
 maintenance.hidden = true;
 document.querySelector('#platformAdminSummary')?.before(maintenance);
 
 const alertBox = document.querySelector('#platformAdminAlert');
+alertBox?.setAttribute('role', 'status');
+alertBox?.setAttribute('aria-live', 'polite');
 const showMessage = (text, error = false) => {
   alertBox.textContent = text;
   alertBox.classList.toggle('error', error);
@@ -110,54 +113,37 @@ async function start() {
 async function loadResetTargets() {
   const projectSelect = document.querySelector('#resetReviewProject');
   const teamSelect = document.querySelector('#resetReviewTeam');
-  const studentSelect = document.querySelector('#resetReviewStudent');
   const resetButton = document.querySelector('#resetTopicReview');
   projectSelect.innerHTML = '<option value="">프로젝트 선택</option>';
   teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
-  studentSelect.innerHTML = '<option value="">학생 선택</option>';
-  teamSelect.disabled = true; studentSelect.disabled = true; resetButton.disabled = true;
+  teamSelect.disabled = true; resetButton.disabled = true;
   const { data: projects, error } = await supabase.from('projects').select('id, name').order('name');
   if (error) { showMessage(`복구 대상 프로젝트를 불러오지 못했습니다: ${error.message}`, true); return; }
   for (const project of projects || []) {
     const option = document.createElement('option'); option.value = project.id; option.textContent = project.name; projectSelect.append(option);
   }
-  showMessage(projects?.length ? '프로젝트, 연구팀, 학생을 차례로 선택하면 복구 버튼이 활성화됩니다.' : '관리할 프로젝트가 없습니다.', !projects?.length);
+  showMessage(projects?.length ? '프로젝트와 연구팀을 차례로 선택하면 복구 버튼이 활성화됩니다.' : '관리할 프로젝트가 없습니다.', !projects?.length);
 }
 
 document.querySelector('#resetReviewProject').addEventListener('change', async (event) => {
+  resetConfirm.hidden = true;
   const projectId = event.currentTarget.value;
   const teamSelect = document.querySelector('#resetReviewTeam');
-  const studentSelect = document.querySelector('#resetReviewStudent');
   teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
-  studentSelect.innerHTML = '<option value="">학생 선택</option>';
-  teamSelect.disabled = true; studentSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
+  teamSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
   if (!projectId) return;
   const { data, error } = await supabase.from('teams').select('id, name, class_id').eq('project_id', projectId).order('name');
   if (error) { showMessage(`연구팀 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
   for (const team of data || []) { const option = document.createElement('option'); option.value = team.id; option.textContent = team.name; option.dataset.classId = team.class_id || ''; teamSelect.append(option); }
   teamSelect.disabled = false;
-  showMessage(data?.length ? '연구팀을 선택한 뒤 학생을 선택해 주세요.' : '선택한 프로젝트에 연구팀이 없습니다.', !data?.length);
+  showMessage(data?.length ? '교체할 연구팀을 선택해 주세요.' : '선택한 프로젝트에 연구팀이 없습니다.', !data?.length);
 });
 
-document.querySelector('#resetReviewTeam').addEventListener('change', async (event) => {
-  const teamId = event.currentTarget.value;
-  const studentSelect = document.querySelector('#resetReviewStudent');
-  studentSelect.innerHTML = '<option value="">학생 선택</option>';
-  studentSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
-  if (!teamId) return;
-  const { data, error } = await supabase.from('team_members').select('roster_id, student_roster(display_name, student_number, disabled)').eq('team_id', teamId);
-  if (error) { showMessage(`팀 학생 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
-  for (const member of data || []) if (member.roster_id && member.student_roster?.disabled !== true) {
-    const option = document.createElement('option'); option.value = member.roster_id; option.textContent = `${member.student_roster?.student_number || ''} · ${member.student_roster?.display_name || '학생'}`; studentSelect.append(option);
-  }
-  studentSelect.disabled = false;
-  showMessage(studentSelect.options.length > 1 ? '학생을 선택하면 대상이 연결된 복구 버튼이 활성화됩니다.' : '선택한 팀에 활성 배정 학생이 없습니다.', studentSelect.options.length <= 1);
-});
-
-document.querySelector('#resetReviewStudent').addEventListener('change', (event) => {
+document.querySelector('#resetReviewTeam').addEventListener('change', (event) => {
+  resetConfirm.hidden = true;
   const selected = Boolean(event.currentTarget.value);
   document.querySelector('#resetTopicReview').disabled = !selected;
-  if (selected) showMessage('대상이 선택됐습니다. 버튼을 누르면 새 주제 검토를 먼저 만든 다음 이전 주제 검토 답변만 교체합니다. 학생 질문과 일반 대화는 보존됩니다.');
+  if (selected) showMessage('선택한 팀의 첫 AI 주제 검토 답변만 교체합니다. 일반 대화는 유지됩니다.');
 });
 
 function rowsToLogin() {
@@ -189,37 +175,50 @@ document.querySelector('#platformAdminLoginForm').addEventListener('submit', asy
     errorNode.hidden = false;
   } finally { button.disabled = false; form.querySelector('[name="password"]').value = ''; }
 });
-let resetReviewConfirmArmed = false;
-document.querySelector('#resetTopicReview').addEventListener('click', async (event) => {
+const resetConfirm = document.querySelector('#resetTopicReviewConfirm');
+document.querySelector('#resetTopicReview').addEventListener('click', () => {
+  const projectId = document.querySelector('#resetReviewProject').value;
+  const teamId = document.querySelector('#resetReviewTeam').value;
+  const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
+  const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
+  if (!projectId || !teamId) { showMessage('프로젝트와 연구팀을 선택해 주세요.', true); return; }
+  document.querySelector('#resetTopicReviewConfirmText').textContent = `${projectName} · ${teamName}의 첫 AI 주제 검토 답변을 새 지침으로 교체할까요? 학생 질문과 일반 팀 대화는 유지됩니다.`;
+  resetConfirm.hidden = false;
+  document.querySelector('#confirmResetTopicReview').focus();
+});
+document.querySelector('#cancelResetTopicReview').addEventListener('click', () => { resetConfirm.hidden = true; });
+document.querySelector('#confirmResetTopicReview').addEventListener('click', async (event) => {
   const button = event.currentTarget;
   const projectId = document.querySelector('#resetReviewProject').value;
   const teamId = document.querySelector('#resetReviewTeam').value;
-  const rosterId = document.querySelector('#resetReviewStudent').value;
   const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
   const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
-  const studentName = document.querySelector('#resetReviewStudent').selectedOptions[0]?.textContent;
-  if (!projectId || !teamId || !rosterId) { showMessage('프로젝트·연구팀·학생을 모두 선택해 주세요.', true); return; }
-  if (!resetReviewConfirmArmed) {
-    resetReviewConfirmArmed = true;
-    button.textContent = '한 번 더 눌러 검토 답변 교체';
-    showMessage(`${projectName} · ${teamName} · ${studentName}: 학생 질문과 일반 대화는 유지하고, 첫 AI 주제 검토 답변만 교체합니다. 실행하려면 버튼을 한 번 더 누르세요.`);
-    return;
-  }
-  resetReviewConfirmArmed = false;
+  if (!projectId || !teamId) { resetConfirm.hidden = true; showMessage('프로젝트와 연구팀을 선택해 주세요.', true); return; }
+  resetConfirm.hidden = true;
   button.disabled = true;
-  button.textContent = 'AI 응답 생성 중…';
-  showMessage('최종 지침과 담당 교사 AI 키를 확인하고 새 답변을 생성하고 있습니다. 완료될 때까지 화면을 닫지 마세요.');
+  const triggerButton = document.querySelector('#resetTopicReview');
+  triggerButton.disabled = true;
+  triggerButton.textContent = '새 검토 답변 생성 중…';
+  showMessage(`${projectName} · ${teamName}: 새 운영지침으로 검토 답변을 생성하고 있습니다. 성공 응답이 확인될 때까지 기존 메시지는 유지됩니다.`);
   try {
-    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review', projectId, teamId, rosterId } });
+    const request = supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review', projectId, teamId } });
+    const { data, error } = await Promise.race([
+      request,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('70초 안에 서버 응답이 오지 않았습니다. 기존 메시지는 유지됩니다. 담당 교사 AI 키와 Edge Function 상태를 확인해 주세요.')), 70000))
+    ]);
     if (error) {
       let message = error.message || '팀 대화를 초기화하지 못했습니다.';
       try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
       throw new Error(message);
     }
-    showMessage(`완료: ${data.project} · ${data.team} · ${data.student}의 첫 주제 검토 답변을 교체했습니다. 이전 검토 ${data.replacedTopicReviews}건만 삭제했고, 학생 질문과 일반 대화는 유지했습니다.`);
+    showMessage(`완료: ${data.project} · ${data.team}의 첫 주제 검토 답변을 새 항목형으로 교체했습니다. 이전 검토 ${data.replacedTopicReviews}건만 정리하고 학생 질문과 일반 대화는 보존했습니다.`);
   } catch (error) {
     showMessage(error.message || '작업에 실패했습니다. 기존 대화는 유지되었는지 확인해 주세요.', true);
-  } finally { button.disabled = false; button.textContent = '선택한 대화 삭제 후 검토 재시작'; }
+  } finally {
+    button.disabled = false;
+    triggerButton.disabled = !document.querySelector('#resetReviewTeam').value;
+    triggerButton.textContent = '선택한 팀의 첫 검토 답변 교체';
+  }
 });
 document.querySelector('#platformAdminLogout').addEventListener('click', async () => {
   await supabase.auth.signOut();

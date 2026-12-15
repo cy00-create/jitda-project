@@ -46,7 +46,7 @@ const fail = (status: number, message: string) => response(status, { error: mess
 
 async function removeRetiredDefaultGuidance(ownerId: string) {
   const oldRows: any[] = [];
-  for (const key of ['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6']) {
+  for (const key of ['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6', 'common-ai-mentor-guidance-final-v7']) {
     const { data, error } = await service.from('materials').select('id, storage_path').eq('owner_id', ownerId).contains('metadata', { builtInKey: key });
     if (error) throw new Error(`이전 기본 지침 확인 실패: ${error.message}`);
     oldRows.push(...(data || []));
@@ -120,10 +120,6 @@ async function providerAnswer(provider: string, apiKey: string, system: string, 
     : payload.choices?.[0]?.message?.content || '').trim();
   if (!answer) throw Object.assign(new Error(`${isGemini ? 'Gemini' : 'Upstage'} 응답이 비어 있습니다. 키의 사용 한도와 권한을 확인해 주세요.`), { status: 503 });
   return answer;
-}
-
-function conciseTopicReviewSystem(system: string) {
-  return `${system}\n\n[주제 확정 첫 답변의 간결성·단계 구분 규칙 — 위 지침의 장황한 세부 점검 나열보다 이 규칙을 우선 적용]\n주제 적합성 검토의 장점과 핵심 의견은 유지하되 답변은 3~4문장으로 간결하게 씁니다. 이 단계에서는 주제의 탐구 가치·구체성·탐구 가능성·학교 내 실행 가능성을 판단합니다. 아직 확인하지 못한 변인, 측정 도구·단위·간격, 표본 수, 반복 횟수, 대조군, 세부 절차를 길게 나열하거나 지금 모두 답하라고 요구하지 않습니다. 주제 적합성을 좌우하는 핵심 보완점이 있으면 한 가지만 짚고, 나머지 미확인 세부사항은 ‘연구 계획 수립 단계에서 확인할 내용’이라고 짧게 안내합니다. 마지막 질문은 학생이 다음 단계로 생각할 핵심 질문 하나만 제시합니다. 이미 확인한 정보나 예시를 다시 요구하지 않습니다.`;
 }
 
 function decodeXml(value: string) {
@@ -264,6 +260,57 @@ function parseNeisXlsx(bytes: Uint8Array) {
   }
   if (!output.length) throw new Error('출석부에서 학생을 찾지 못했습니다. 10행 이후 D열 학년·G열 반·H열 번호·I열 이름을 확인해 주세요.');
   return { rows: output, headerVerified };
+}
+
+const TOPIC_REVIEW_RESPONSE_FORMAT = `학생 이름을 부르는 자연스럽고 따뜻한 서문 2~3문장으로 확정 주제의 적합성과 장점을 먼저 설명한 뒤, 아래 JSON 객체 하나만 출력합니다. 서버가 예시처럼 소제목과 글머리표를 붙여 보여줍니다.
+{"intro":"학생에게 직접 말하는 서문 2~3문장","fit":["적합한 점과 주제의 장점 1~3개"],"improvements":["현재 주제 자체의 보완점을 근거와 함께 충분히 설명. 필요한 만큼 항목 작성"],"nextQuestions":["학생이 답할 우선 질문 1~2개"],"planningHandoff":"후속 세부 설계를 연구 계획 수립 단계에서 다룬다는 짧은 연결 문장"}
+보완점과 미확인 사항을 별도 섹션으로 중복하지 않습니다. ‘아직 확인하지 못한 부분’ 필드와 섹션은 만들지 않습니다. 지금 단계 너머의 변인 통제, 농도·첨가물, 가열·건조 조건, 측정 도구·단위·간격, 표본 수, 반복 횟수, 대조군, 세부 절차를 주제 탐색 단계에서 질문하거나 나열하지 말고 계획 단계에서 다룬다고만 연결합니다. 현재 단계의 적합성과 좋은 점은 유지하고, 예시처럼 항목별 설명을 충분히 제공하며 전체를 3~4문장으로 제한하지 않습니다.`;
+const TOPIC_FUTURE_PLAN_DETAIL = /(변인\s*통제|통제\s*변인|조작\s*변인|종속\s*변인|농도|글리세린|식초|가열|건조\s*(시간|조건)|측정\s*(도구|단위|간격|방법)|표본\s*수|반복\s*(실험|횟수)|대조군|실험\s*절차|제작\s*조건)/i;
+
+function formatTopicReview(raw: string) {
+  const text = String(raw || '').trim();
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return text;
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1));
+    const items = (value: unknown, max: number) => (Array.isArray(value) ? value : [value]).filter(Boolean).map((item) => String(item).trim()).filter(Boolean).slice(0, max);
+    const intro = String(parsed.intro || '').trim();
+    const fit = items(parsed.fit, 3);
+    const improvements = items(parsed.improvements, 3);
+    const questions = items(parsed.nextQuestions, 2);
+    const lines = [intro || '주제를 검토했어요.'];
+    if (fit.length) lines.push('', '적합한 점', ...fit.map((item) => `- ${item}`));
+    const planningImprovements = improvements.filter((item) => !TOPIC_FUTURE_PLAN_DETAIL.test(item));
+    if (planningImprovements.length) lines.push('', '보완이 필요한 점', ...planningImprovements.map((item) => `- ${item}`));
+    if (questions.length) lines.push('', '다음 점검 질문', ...questions.map((item, index) => `${index + 1}. ${item}`));
+    const handoff = String(parsed.planningHandoff || '').trim();
+    if (handoff) lines.push('', handoff);
+    return lines.join('\n');
+  } catch { return text; }
+}
+
+function ensureTopicReviewHasSections(review: string) {
+  let output = String(review || '').trim();
+  if (!/적합한 점/.test(output)) output += '\n\n적합한 점\n- 확정한 주제의 탐구 가치와 구체성을 운영지침 기준으로 검토했습니다.';
+  if (!/보완이 필요한 점/.test(output)) output += '\n\n보완이 필요한 점\n- 현재 주제 설명에서 추가 보완이 꼭 필요한 항목은 확인되지 않았습니다.';
+  const improvementSection = output.split('보완이 필요한 점')[1]?.split(/아직 확인하지 못한 부분|다음 점검 질문|연구 계획 수립 단계에서 확인/)[0] || '';
+  const unknownSection = output.split('아직 확인하지 못한 부분')[1]?.split(/다음 점검 질문|연구 계획 수립 단계에서 확인/)[0] || '';
+  if (unknownSection.trim()) {
+    output = output.replace(/\n*아직 확인하지 못한 부분[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, '');
+  }
+  if (unknownSection.trim() && improvementSection.trim()) {
+    const normalize = (value: string) => value.toLowerCase().replace(/[-*•\s·.,!?。]/g, '').replace(/(?:해야|필요|확인|정해야|정함|측정|반복|표본|대조군|변인)/g, '');
+    const improved = normalize(improvementSection);
+    const unknownItems = unknownSection.split('\n').filter((line) => /^\s*[-*•]/.test(line));
+    const deduped = unknownItems.filter((line) => {
+      const item = normalize(line);
+      return item.length > 8 && !TOPIC_FUTURE_PLAN_DETAIL.test(line) && !improved.includes(item) && !item.split('').some((_, index) => index > 8 && improved.includes(item.slice(index, index + 12)));
+    });
+    if (!deduped.length) output = output.replace(/\n*아직 확인하지 못한 부분[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, '');
+    else output = output.replace(/(아직 확인하지 못한 부분\n)[\s\S]*?(?=\n(?:다음 점검 질문|연구 계획 수립 단계에서 확인)|$)/, `$1${deduped.join('\n')}`);
+  }
+  return output;
 }
 
 async function teacherMaterialAction(request: Request, body: any, action: string) {
@@ -563,7 +610,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   }
 
   if (action === 'bootstrap-guideline') {
-    const finalKey = 'common-ai-mentor-guidance-final-v7';
+    const finalKey = 'common-ai-mentor-guidance-final-v8';
     const { data: existing, error } = await service.from('materials').select('*').eq('owner_id', user.id).contains('metadata', { builtInKey: finalKey }).limit(1).maybeSingle();
     if (error) return fail(503, `최종 운영 지침 상태를 확인하지 못했습니다: ${error.message}`);
     if (existing) {
@@ -610,10 +657,10 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     const mimeType = String(body.mimeType || 'application/octet-stream').slice(0, 100);
     const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
     if (uploadError) return fail(400, `자료 파일 업로드 실패: ${uploadError.message}`);
-    const extractedText = body.builtInKey === 'common-ai-mentor-guidance-final-v7'
+    const extractedText = body.builtInKey === 'common-ai-mentor-guidance-final-v8'
       ? String(body.guidanceText || '').trim().slice(0, 28000)
       : extractPlainText(filename, bytes);
-    if (body.builtInKey === 'common-ai-mentor-guidance-final-v7' && (extractedText.length < 10000 || !extractedText.includes('주제 선정 기준') || !extractedText.includes('연구 안전 확보'))) {
+    if (body.builtInKey === 'common-ai-mentor-guidance-final-v8' && (extractedText.length < 10000 || !extractedText.includes('주제 선정 기준') || !extractedText.includes('연구 안전 확보'))) {
       await service.storage.from('research-files').remove([storagePath]);
       return fail(400, '최종운영지침 본문을 확인하지 못해 기본 지침으로 적용하지 않았습니다.');
     }
@@ -633,7 +680,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       if (body.builtInKey && insertError.code === '23505') return response(200, { installed: true, alreadyPresent: true });
       return fail(400, `자료 정보 저장 실패: ${insertError.message}`);
     }
-    if (body.builtInKey === 'common-ai-mentor-guidance-final-v7') {
+    if (body.builtInKey === 'common-ai-mentor-guidance-final-v8') {
       try { await retirePreviousGuidanceForOwner(user.id); }
       catch (cleanupError) { return response(200, { installed: true, material: { id, name, filename, scope, builtInKey: metadata.builtInKey }, warning: cleanupError instanceof Error ? cleanupError.message : '새 지침은 적용했지만 이전 지침 파일 정리에 실패했습니다.' }); }
     }
@@ -648,7 +695,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       const { error: storageError } = await service.storage.from('research-files').remove([material.storage_path]);
       if (storageError) return fail(400, '자료 원본 파일을 안전하게 삭제하지 못했습니다.');
     }
-    if (['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6', 'common-ai-mentor-guidance-final-v7'].includes(material.metadata?.builtInKey)) {
+    if (['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6', 'common-ai-mentor-guidance-final-v7', 'common-ai-mentor-guidance-final-v8'].includes(material.metadata?.builtInKey)) {
       const { error } = await service.from('materials').update({ scope: 'disabled', access: 'teacher', storage_path: null, extracted_text: '', metadata: { ...material.metadata, dismissedByTeacher: true, dismissedAt: new Date().toISOString() }, updated_at: new Date().toISOString() }).eq('id', material.id);
       if (error) return fail(400, '기본 지침을 숨기지 못했습니다.');
     } else {
@@ -733,11 +780,20 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
   if (materialError) return fail(503, '연구 지도 헌장을 읽지 못했습니다. 기존 대화는 삭제하지 않았습니다.');
   const charter = (materials || []).filter((item: any) => !String(item.metadata?.builtInKey || '').startsWith('common-ai-mentor-guidance') && (item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id)))
     .map((item: any) => `추가 자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 2500)}`).join('\n\n').slice(0, 10000);
-  const topicReviewConciseness = '첫 주제 검토는 3~4문장으로 간결하게 씁니다. 연구 주제의 탐구 가치·구체성·탐구 가능성·학교 환경에서의 실행 가능성에 대한 적합성 의견과 장점은 유지합니다. 아직 확인하지 않은 변인·측정 도구와 단위·표본 수·반복 횟수·대조군·세부 절차는 지금 길게 나열하거나 답하라고 요구하지 않습니다. 이런 세부 항목은 연구 계획 수립 단계에서 확인한다고 한 문장으로 분리하고, 주제 자체의 핵심 보완점만 최대 한 가지 덧붙입니다. 다음 생각 질문도 하나만 제시합니다.';
-  const system = `선택된 연구팀의 기존 첫 AI 주제 검토만 새 지침에 맞게 교체합니다. 이전 답변 문장은 재사용하지 않습니다. 학생이 제공하지 않은 동기·실험 조건·수행 사실은 추정하지 않습니다.\n\n[이번 요청의 단계별 응답 형식]\n${topicReviewConciseness}\n\n[새 최종운영지침 전체 원문]\n${finalGuidance}\n\n[프로젝트별 보충 자료]\n${charter || '추가 자료 없음'}`;
+   const system = `선택한 연구팀의 첫 주제 검토 답변을 새 운영지침에 따라 교체합니다. 기존 답변 문장을 재사용하지 않습니다.
+
+ [반드시 따를 첫 주제 검토의 항목형 답변 형식]
+${TOPIC_REVIEW_RESPONSE_FORMAT}
+
+[새 최종운영지침 전체 원문]
+${finalGuidance}
+
+[프로젝트별 보충 자료]
+${charter || '추가 자료 없음'}`;
   let review: string;
   try {
-    review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number})가 확정한 연구 유형은 ${normalizedType}, 주제는 “${team.topic}”입니다. 이 주제에 대한 첫 적합성 평가와 다음 점검 질문을 작성하세요.` }]);
+    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 주제의 좋은 점과 적합성 평가를 유지하고 지정된 항목형 응답으로 검토를 작성하세요.` }]);
+    review = ensureTopicReviewHasSections(formatTopicReview(rawReview));
   } catch (error) {
     return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
   }
@@ -789,11 +845,10 @@ Deno.serve(async (request: Request) => {
       let currentFinalGuidance = '';
       try { currentFinalGuidance = await loadFinalGuidance(project.owner_id); }
       catch (error) { return fail(400, `${error instanceof Error ? error.message : '최종 지침 확인 실패'}`); }
-      const topicReviewConciseness = '첫 주제 검토는 3~4문장으로 간결하게 씁니다. 연구 주제의 탐구 가치·구체성·탐구 가능성·학교 환경에서의 실행 가능성에 대한 적합성 의견과 장점은 유지합니다. 아직 확인하지 않은 변인·측정 도구와 단위·표본 수·반복 횟수·대조군·세부 절차는 지금 길게 나열하거나 답하라고 요구하지 않습니다. 이런 세부 항목은 연구 계획 수립 단계에서 확인한다고 한 문장으로 분리하고, 주제 자체의 핵심 보완점만 최대 한 가지 덧붙입니다. 다음 생각 질문도 하나만 제시합니다.';
-      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 말하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[이 주제 검토 답변의 길이와 단계 범위]\n${topicReviewConciseness}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
+      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       const studentName = member.student_roster?.display_name || '학생';
       let review: string;
-      try { review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n이 주제의 적합성을 위 기준에 따라 처음 검토해 주세요. 기준에 없는 구체적 사실은 추정하지 마세요.` }]); }
+      try { review = ensureTopicReviewHasSections(formatTopicReview(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n서문과 지정된 항목형 소제목을 갖춘 JSON 형식으로 첫 검토를 작성해 주세요.` }]))); }
       catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
