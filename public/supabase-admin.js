@@ -5,6 +5,7 @@ const portal = document.querySelector('.admin-portal');
 const style = document.createElement('style');
 style.textContent = `
   .cloud-admin{min-height:100vh;background:#f3f7fb;color:#183454;font-family:inherit;padding:36px clamp(18px,5vw,72px)}
+  .platform-admin-login-card{max-width:560px;margin:32px auto}.platform-admin-login-form{display:grid;gap:14px;padding:22px}.platform-admin-login-form label{display:grid;gap:6px;color:#49627c;font-size:12px;font-weight:700}.platform-admin-login-form input{height:44px;padding:0 12px;border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#243f5d;font:inherit;font-size:14px}.platform-admin-login-form .cloud-admin-alert{margin:0}.platform-admin-login-form button{justify-self:start;min-width:110px}.platform-admin-login-card[hidden],.cloud-admin-title[hidden],.cloud-admin-summary[hidden],.cloud-admin-card[hidden],.cloud-admin-maintenance[hidden]{display:none!important}
   .cloud-admin *{box-sizing:border-box}.cloud-admin-head{max-width:1120px;margin:0 auto 30px;display:flex;align-items:center;justify-content:space-between;gap:20px}
   .cloud-admin-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#183454}.cloud-admin-brand b{font-size:20px}.cloud-admin-brand small{display:block;margin-top:3px;color:#68809a;font-size:10px;letter-spacing:.12em}
   .cloud-admin-identity{display:flex;align-items:center;gap:12px;color:#3f5d7b;font-size:13px}.cloud-admin-identity button,.cloud-admin-action{border:1px solid #d7e2ef;border-radius:9px;background:#fff;color:#2b4d70;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
@@ -17,9 +18,26 @@ document.head.append(style);
 
 if (portal) portal.innerHTML = `<div class="cloud-admin"><header class="cloud-admin-head"><a class="cloud-admin-brand" href="/"><span style="font-size:30px">✦</span><span><b>탐구결</b><small>PLATFORM ADMIN</small></span></a><div class="cloud-admin-identity"><span id="platformAdminEmail"></span><button type="button" id="platformAdminLogout">로그아웃</button></div></header><main class="cloud-admin-main"><div class="cloud-admin-title"><span>PLATFORM OPERATIONS</span><h1>교사 가입 승인</h1><p>교사 가입 요청을 확인하고 플랫폼 이용을 승인하거나 거절합니다.</p></div><div id="platformAdminAlert" class="cloud-admin-alert" hidden></div><div class="cloud-admin-summary" id="platformAdminSummary"></div><section class="cloud-admin-card"><div class="cloud-admin-card-head"><h2>교사 계정 요청</h2><button type="button" class="cloud-admin-action" id="platformAdminRefresh">새로고침</button></div><div class="cloud-admin-table-wrap"><table><thead><tr><th>교사</th><th>이메일</th><th>신청 시각</th><th>상태</th><th>관리</th></tr></thead><tbody id="platformAdminRows"></tbody></table></div><div id="platformAdminEmpty" class="cloud-admin-message" hidden>표시할 교사 신청이 없습니다.</div></section></main></div>`;
 
+const adminMain = document.querySelector('.cloud-admin-main');
+const adminTitle = document.querySelector('.cloud-admin-title');
+const guardedAdminContent = [adminTitle, document.querySelector('.cloud-admin-maintenance'), document.querySelector('#platformAdminSummary'), document.querySelector('.cloud-admin-card')].filter(Boolean);
+const loginCard = document.createElement('section');
+loginCard.className = 'cloud-admin-card platform-admin-login-card';
+loginCard.innerHTML = `<div class="cloud-admin-card-head"><h2>플랫폼 관리자 로그인</h2></div><form id="platformAdminLoginForm" class="platform-admin-login-form"><label>Supabase 관리자 이메일<input name="email" type="email" autocomplete="username" required placeholder="관리자 이메일"></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required placeholder="Supabase 비밀번호"></label><p id="platformAdminLoginError" class="cloud-admin-alert error" role="alert" hidden></p><button type="submit" class="cloud-admin-action approve">로그인</button></form></section>`;
+adminMain?.prepend(loginCard);
+const setAdminAuthorizedView = (authorized) => {
+  loginCard.hidden = authorized;
+  guardedAdminContent.forEach((node) => { node.hidden = !authorized; });
+  document.querySelector('#platformAdminLogout').hidden = !authorized;
+  document.querySelector('#platformAdminEmail').hidden = !authorized;
+};
+setAdminAuthorizedView(false);
+
 const maintenance = document.createElement('section');
 maintenance.className = 'cloud-admin-maintenance';
-maintenance.innerHTML = '<h2>박시후 학생 대화 재시작</h2><p>학술제 눈꽃 · 화학 1팀 · 박시후(10713)의 기존 팀 공용 대화를 팀원 모두에게서 삭제하고, 확정 주제를 연구 지도 기준으로 평가한 첫 의견 하나만 새 대화에 남깁니다. 이미 삭제 범위를 확인해 주셨으며, 실행 후 되돌릴 수 없습니다.</p><button type="button" class="cloud-admin-action" id="resetTopicReview">기존 대화 삭제 후 주제 검토 다시 시작</button>';
+maintenance.innerHTML = '<h2>팀 대화 초기화 및 주제 재검토</h2><p>프로젝트·팀·학생을 직접 선택합니다. 선택한 팀의 공용 대화가 팀원 모두에게서 삭제되고, 그 학생의 확정 주제를 연구 지도 기준으로 평가한 AI 의견 하나가 새 대화에 등록됩니다. 되돌릴 수 없습니다.</p><div class="form-two"><label>프로젝트<select id="resetReviewProject"></select></label><label>연구팀<select id="resetReviewTeam" disabled></select></label><label>학생<select id="resetReviewStudent" disabled></select></label></div><button type="button" class="cloud-admin-action" id="resetTopicReview" disabled>선택한 대화 삭제 후 검토 재시작</button>';
+guardedAdminContent.push(maintenance);
+maintenance.hidden = true;
 document.querySelector('#platformAdminSummary')?.before(maintenance);
 
 const alertBox = document.querySelector('#platformAdminAlert');
@@ -72,12 +90,68 @@ function escapeHtml(value) {
 
 async function start() {
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) { showMessage('Supabase 관리자 로그인이 필요합니다. 일반 로그인 화면에서 관리자 계정으로 로그인해 주세요.', true); rowsToLogin(); return; }
+  if (error || !user) { setAdminAuthorizedView(false); return; }
   const { data: profile, error: profileError } = await supabase.from('profiles').select('role, is_admin, disabled, approval_status').eq('id', user.id).maybeSingle();
-  if (profileError || !profile || !(profile.is_admin || profile.role === 'admin') || profile.disabled) { showMessage('이 Supabase 계정에는 플랫폼 관리자 권한이 없습니다. SQL Editor에서 bootstrap-admin.sql 실행 상태를 확인해 주세요.', true); rowsToLogin(); return; }
+  if (profileError || !profile || !(profile.is_admin || profile.role === 'admin') || profile.disabled || profile.approval_status !== 'approved') {
+    await supabase.auth.signOut();
+    setAdminAuthorizedView(false);
+    const loginError = document.querySelector('#platformAdminLoginError');
+    loginError.textContent = '이 Supabase 계정에는 승인된 플랫폼 관리자 권한이 없습니다.';
+    loginError.hidden = false;
+    return;
+  }
+  setAdminAuthorizedView(true);
+  document.querySelector('#platformAdminLoginError').hidden = true;
   document.querySelector('#platformAdminEmail').textContent = user.email || '';
+  await loadResetTargets();
   await loadTeachers();
 }
+
+async function loadResetTargets() {
+  const projectSelect = document.querySelector('#resetReviewProject');
+  const teamSelect = document.querySelector('#resetReviewTeam');
+  const studentSelect = document.querySelector('#resetReviewStudent');
+  const resetButton = document.querySelector('#resetTopicReview');
+  projectSelect.innerHTML = '<option value="">프로젝트 선택</option>';
+  teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
+  studentSelect.innerHTML = '<option value="">학생 선택</option>';
+  teamSelect.disabled = true; studentSelect.disabled = true; resetButton.disabled = true;
+  const { data: projects, error } = await supabase.from('projects').select('id, name').order('name');
+  if (error) { showMessage(`복구 대상 프로젝트를 불러오지 못했습니다: ${error.message}`, true); return; }
+  for (const project of projects || []) {
+    const option = document.createElement('option'); option.value = project.id; option.textContent = project.name; projectSelect.append(option);
+  }
+}
+
+document.querySelector('#resetReviewProject').addEventListener('change', async (event) => {
+  const projectId = event.currentTarget.value;
+  const teamSelect = document.querySelector('#resetReviewTeam');
+  const studentSelect = document.querySelector('#resetReviewStudent');
+  teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
+  studentSelect.innerHTML = '<option value="">학생 선택</option>';
+  teamSelect.disabled = true; studentSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
+  if (!projectId) return;
+  const { data, error } = await supabase.from('teams').select('id, name, class_id').eq('project_id', projectId).order('name');
+  if (error) { showMessage(`연구팀 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
+  for (const team of data || []) { const option = document.createElement('option'); option.value = team.id; option.textContent = team.name; option.dataset.classId = team.class_id || ''; teamSelect.append(option); }
+  teamSelect.disabled = false;
+});
+
+document.querySelector('#resetReviewTeam').addEventListener('change', async (event) => {
+  const teamId = event.currentTarget.value;
+  const studentSelect = document.querySelector('#resetReviewStudent');
+  studentSelect.innerHTML = '<option value="">학생 선택</option>';
+  studentSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
+  if (!teamId) return;
+  const { data, error } = await supabase.from('team_members').select('roster_id, student_roster(display_name, student_number, disabled)').eq('team_id', teamId);
+  if (error) { showMessage(`팀 학생 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
+  for (const member of data || []) if (member.roster_id && member.student_roster?.disabled !== true) {
+    const option = document.createElement('option'); option.value = member.roster_id; option.textContent = `${member.student_roster?.student_number || ''} · ${member.student_roster?.display_name || '학생'}`; studentSelect.append(option);
+  }
+  studentSelect.disabled = false;
+});
+
+document.querySelector('#resetReviewStudent').addEventListener('change', (event) => { document.querySelector('#resetTopicReview').disabled = !event.currentTarget.value; });
 
 function rowsToLogin() {
   document.querySelector('#platformAdminSummary').innerHTML = '';
@@ -91,13 +165,36 @@ function rowsToLogin() {
 }
 
 document.querySelector('#platformAdminRefresh').addEventListener('click', loadTeachers);
+document.querySelector('#platformAdminLoginForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const errorNode = document.querySelector('#platformAdminLoginError');
+  const fields = Object.fromEntries(new FormData(form));
+  errorNode.hidden = true;
+  button.disabled = true;
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email: String(fields.email || '').trim().toLowerCase(), password: String(fields.password || '') });
+    if (error) throw new Error('이메일 또는 비밀번호를 확인해 주세요.');
+    await start();
+  } catch (error) {
+    errorNode.textContent = error.message || '로그인하지 못했습니다.';
+    errorNode.hidden = false;
+  } finally { button.disabled = false; form.querySelector('[name="password"]').value = ''; }
+});
 document.querySelector('#resetTopicReview').addEventListener('click', async (event) => {
   const button = event.currentTarget;
-  if (!window.confirm('학술제 눈꽃 · 화학 1팀의 기존 공용 대화를 팀원 모두에게서 삭제하고 박시후(10713)의 주제 평가 하나만 남깁니다. 삭제를 실행할까요?')) return;
+  const projectId = document.querySelector('#resetReviewProject').value;
+  const teamId = document.querySelector('#resetReviewTeam').value;
+  const rosterId = document.querySelector('#resetReviewStudent').value;
+  const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
+  const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
+  const studentName = document.querySelector('#resetReviewStudent').selectedOptions[0]?.textContent;
+  if (!window.confirm(`${projectName} · ${teamName} · ${studentName}이 포함된 팀의 기존 대화를 팀원 모두에게서 삭제하고 선택 학생의 주제 평가만 새로 남깁니다. 되돌릴 수 없습니다. 계속할까요?`)) return;
   button.disabled = true;
   showMessage('담당 교사의 AI 키와 연구 지도 자료를 확인하고 새 검토 의견을 준비하고 있습니다…');
   try {
-    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review' } });
+    const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review', projectId, teamId, rosterId } });
     if (error) {
       let message = error.message || '팀 대화를 초기화하지 못했습니다.';
       try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
