@@ -2187,12 +2187,11 @@ function renderRosterPreviewPanel() {
   if (!rosterPreview) { panel.hidden = true; panel.innerHTML = ''; return; }
 
   const classSelect = $('[name="classId"]', bulkForm);
-  const sourceKey = rosterPreview.selectedClassId || '__all_preview__';
-  const allSelected = sourceKey === '__all_preview__';
-  const sourceGroup = rosterPreview.classes.find((group) => group.classKey === sourceKey);
-  const visibleRows = allSelected ? rosterPreview.rows : rosterPreview.rows.filter((row) => row.classKey === sourceKey);
-  const targetClassId = rosterPreview.targetClassId || rosterPreview.defaultTargetClassId || sourceGroup?.classId || classSelect?.value || '';
+  const sourceKey = '__all_preview__';
+  const allSelected = true;
   rosterPreview.selectedClassId = sourceKey;
+  const visibleRows = rosterPreview.rows;
+  const targetClassId = rosterPreview.targetClassId || rosterPreview.defaultTargetClassId || classSelect?.value || '';
   rosterPreview.targetClassId = targetClassId;
   const targetClass = (rosterPreview.targetClasses || []).find((item) => item.id === targetClassId);
   const importRows = visibleRows.filter((row) => row.studentNumber && row.name);
@@ -2200,12 +2199,25 @@ function renderRosterPreviewPanel() {
   panel.hidden = false;
   panel.innerHTML = `<div class="roster-preview-heading"><div><span class="card-kicker">ROSTER PREVIEW · 원본 ${rosterPreview.total}명</span><h3>${esc(rosterPreview.project.name)} 학생 미리보기</h3><p>수업을 진행하는 학급과 학생의 원반은 별도로 관리합니다. 여러 원반 학생을 한꺼번에 골라 같은 수업 운영 학급에 등록할 수 있으며, 원반 정보는 학생 명단에 보존됩니다.</p></div><button type="button" class="icon-quiet" id="cancelRosterPreview">취소</button></div><div class="roster-preview-summary"><span>파일 학생 행 ${rosterPreview.total}명</span><span>학생 원반 그룹 ${rosterPreview.classes.length}개</span><span>${allSelected ? `전체 원반 ${visibleRows.length}명 선택` : `선택 원반 ${importRows.length}명 선택`}</span>${rosterPreview.headerVerified ? '<span>9행 머리글 확인</span>' : '<span class="roster-preview-warning">9행 머리글 미확인 · 고정 열에서 데이터 판독</span>'}</div><label class="roster-preview-class-picker">가져올 학생 원반<select id="rosterPreviewClass"><option value="__all_preview__" ${allSelected ? 'selected' : ''}>모든 원반 · 전체 ${rosterPreview.total}명</option>${rosterPreview.classes.map((group) => `<option value="${esc(group.classKey)}" ${group.classKey === sourceKey ? 'selected' : ''}>${esc(group.className)} · ${group.count}명</option>`).join('')}</select></label><label class="roster-preview-class-picker">수업을 진행할 학급<select id="rosterPreviewTargetClass">${classOptions || '<option value="">등록 가능한 학급이 없습니다</option>'}</select></label><div class="roster-preview-table-wrap"><table class="roster-preview-table"><thead><tr><th>엑셀 위치</th><th>이름</th><th>학년</th><th>원반</th><th>번호</th><th>수업 운영 학급</th></tr></thead><tbody>${visibleRows.slice(0, 100).map((row) => `<tr><td>${esc(row.sheet)} · ${row.row}행</td><td>${esc(row.name)}</td><td>${esc(row.grade || '—')}</td><td>${esc(row.homeClassName || row.classLabel || '미기록')}</td><td>${esc(row.studentNumber)}</td><td>${esc(targetClass?.name || '학급을 선택해 주세요')}</td></tr>`).join('') || '<tr><td colspan="6">미리볼 학생 행이 없습니다.</td></tr>'}</tbody></table>${visibleRows.length > 100 ? `<small>첫 100명을 표시합니다. 현재 보기 ${visibleRows.length}명입니다.</small>` : ''}</div><div class="roster-preview-footer"><span>${allSelected ? `모든 원반 · ${esc(targetClass?.name || '수업 운영 학급 미선택')}에 ${importRows.length}명 등록 예정` : `${esc(sourceGroup?.className || '선택 원반')} → ${esc(targetClass?.name || '수업 운영 학급 미선택')} · ${importRows.length}명 등록 예정`}</span><button type="button" class="primary-button" id="confirmRosterImport" ${importRows.length && targetClassId ? '' : 'disabled'}>확인 후 ${importRows.length}명 등록</button></div>`;
 
+  const previewSummary = $('.roster-preview-summary', panel);
+  if (previewSummary) previewSummary.innerHTML = `<span>확인할 학생 ${importRows.length}명</span>`;
+  $('#rosterPreviewClass', panel)?.closest('label')?.remove();
+  const previewTable = $('.roster-preview-table', panel);
+  if (previewTable) {
+    const header = $('thead tr', previewTable);
+    if (header) header.innerHTML = '<th>학번</th><th>이름</th>';
+    $$('tbody tr', previewTable).forEach((row) => {
+      const cells = $$('td', row);
+      if (cells.length >= 6) row.replaceChildren(cells[4], cells[1]);
+      else row.innerHTML = '<td colspan="2">미리볼 학생 행이 없습니다.</td>';
+    });
+  }
   $('#rosterPreviewClass', panel)?.addEventListener('change', (event) => { rosterPreview.selectedClassId = event.target.value; renderRosterPreviewPanel(); });
   $('#rosterPreviewTargetClass', panel)?.addEventListener('change', (event) => { rosterPreview.targetClassId = event.target.value; if (classSelect) classSelect.value = event.target.value; renderRosterPreviewPanel(); });
   $('#cancelRosterPreview', panel)?.addEventListener('click', () => { rosterPreview = null; $('#rosterFile').value = ''; renderRosterPreviewPanel(); });
   $('#confirmRosterImport', panel)?.addEventListener('click', async (event) => {
     const button = event.currentTarget;
-    const chosen = rosterPreview.rows.filter((row) => (rosterPreview.selectedClassId === '__all_preview__' || row.classKey === rosterPreview.selectedClassId) && row.studentNumber && row.name);
+    const chosen = rosterPreview.rows.filter((row) => row.studentNumber && row.name);
     if (!chosen.length || !rosterPreview.targetClassId) return;
     button.disabled = true; button.textContent = '학생을 등록하고 있어요…';
     try {
