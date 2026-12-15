@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const service = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const validResearchTypes = ['실험연구', '문헌연구', '기타연구'];
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -115,7 +116,9 @@ async function studentWorkspace(request: Request) {
     class: classItem ? { id: classItem.id, name: classItem.name } : null,
     team: {
       id: team.id, name: team.name, field: metadata.field || '',
-      topic: team.topic, researchType: normalizeResearchType(team.research_type), profileSetupCompleted: Boolean(metadata.profileSetupCompleted), status: team.status,
+      topic: team.topic, researchType: normalizeResearchType(team.research_type), profileSetupCompleted: Boolean(
+        validResearchTypes.includes(normalizeResearchType(team.research_type)) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정'
+      ), status: team.status,
       members: memberList, currentMemberId: binding.member_id,
       currentMemberName: rosterMember.display_name || member.display_name,
       currentMemberIsRepresentative: Boolean(member.representative), stage: metadata.stage || { current: '단계 확인 중' },

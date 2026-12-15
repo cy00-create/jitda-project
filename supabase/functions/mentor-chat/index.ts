@@ -646,7 +646,9 @@ Deno.serve(async (request: Request) => {
     ]);
     if (memberError || !member || member.student_roster?.disabled) return fail(403, '현재 학생은 이 연구팀에 입장할 수 없습니다.');
     if (projectError || !project) return fail(403, '수업 정보를 확인하지 못했습니다.');
-    if (!team.metadata?.profileSetupCompleted || !researchTypeOptions.includes(normalizeResearchType(team.research_type || '')) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(409, '질문을 시작하기 전에 팀에서 연구 주제와 연구 유형을 먼저 등록해 주세요.');
+    const normalizedTeamResearchType = normalizeResearchType(team.research_type || '');
+    const hasSavedResearchProfile = researchTypeOptions.includes(normalizedTeamResearchType) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정';
+    if (!hasSavedResearchProfile) return fail(409, '질문을 시작하기 전에 팀에서 연구 주제와 연구 유형을 먼저 등록해 주세요.');
     const displayName = member.student_roster?.display_name || member.display_name || '학생';
     const studentNumber = member.student_roster?.student_number || member.student_number || '';
     const { data: memberMessages, error: messageError } = await service.from('messages').select('id, role, content, author_id, metadata, created_at').eq('team_id', team.id).in('role', ['user', 'assistant']).order('created_at', { ascending: true }).limit(500);
