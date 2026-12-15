@@ -1219,7 +1219,7 @@ function renderStudentTeamsManagerUnified() {
   const students = filterStudentsBySelection(studentsData?.students || []);
   const targetProject = scope.project || data.projects.find((item) => item.id === scope.selectedTeam?.projectId) || data.projects.find((item) => item.id === scope.classProjectId) || null;
   const hasSelectedClass = Boolean(scope.selectedClass || scope.selectedTeam?.classId);
-  const selectedClass = scope.selectedClass || (scope.selectedTeam ? targetProject?.classes.find((item) => item.id === scope.selectedTeam.classId) : null) || (targetProject?.type === 'event' ? { id: '', name: '전체 프로젝트', membersAllowed: 30, expectedTeams: 0 } : null);
+  const selectedClass = scope.selectedClass || (scope.selectedTeam?.classId ? targetProject?.classes.find((item) => item.id === scope.selectedTeam.classId) : null) || (targetProject?.type === 'event' ? { id: '', name: '전체 프로젝트', membersAllowed: 30, expectedTeams: 0 } : null);
   const canCreateTeam = Boolean(targetProject && !scope.teamId);
   const unassigned = students.filter((student) => !student.teamId && !student.disabled);
   const sortedTeams = [...teams].sort((a, b) => {
@@ -1409,7 +1409,7 @@ function selectedScope() {
   if (!allProjects) classProjectId = projectId;
   const project = !allProjects ? data.projects.find((item) => item.id === projectId) : null;
   const selectedTeam = teacherSelection.teamId ? data.teams.find((team) => team.id === teacherSelection.teamId) : null;
-  const selectedClass = project?.type === 'event' ? null : classId ? data.projects.find((item) => item.id === classProjectId)?.classes.find((item) => item.id === classId) : null;
+  const selectedClass = classId ? data.projects.find((item) => item.id === classProjectId)?.classes.find((item) => item.id === classId) : null;
   return { projectId, allProjects, classProjectId, classId, project, selectedClass, selectedTeam, teamId: teacherSelection.teamId || '' };
 }
 
@@ -1430,7 +1430,7 @@ function renderUnifiedAnalyticsSelectors(kind, sourceTeams = data.teams, visible
   const classes = scopedProjects.flatMap((project) => project.classes.map((classItem) => ({ ...classItem, projectId: project.id, projectName: project.name, projectType: project.type })));
   const eventProjects = scopedProjects.filter((project) => project.type === 'event');
   const eventGroups = scope.allProjects ? eventProjects.map((project) => ({ projectId: project.id, projectName: project.name, id: `event::${project.id}`, name: '등록 연구팀 전체', projectType: 'event-group' })) : [];
-  const classChoices = [...classes.filter((item) => item.projectType !== 'event'), ...eventGroups];
+  const classChoices = [...classes, ...eventGroups];
   const teams = sourceTeams.filter((team) => (!scope.allProjects ? team.projectId === scope.projectId : true)
     && (!scope.classId || (team.classId === scope.classId && (!scope.classProjectId || team.projectId === scope.classProjectId))));
   const selectedClassValue = scope.classId ? (scope.allProjects ? `${scope.classProjectId}::${scope.classId}` : scope.classId) : scope.allProjects && scope.classProjectId && data.projects.find((item) => item.id === scope.classProjectId)?.type === 'event' ? `event::${scope.classProjectId}` : '';
@@ -1440,9 +1440,10 @@ function renderUnifiedAnalyticsSelectors(kind, sourceTeams = data.teams, visible
     return `<option value="${esc(value)}" ${value === selectedClassValue ? 'selected' : ''}>${scope.allProjects ? `${esc(item.projectName)} · ` : ''}${esc(item.name)}</option>`;
   }).join('');
   const scopedEvent = scope.project?.type === 'event';
+  const scopedEventHasClasses = scopedEvent && classes.some((item) => item.projectId === scope.projectId);
   const growthStudents = kind === 'growth' ? filterTeamsBySelection((growthData?.teams || []).filter((team) => team.members?.length)).flatMap((team) => team.members.map((member) => ({ ...member, teamId: team.id, teamName: team.name }))) : [];
   const growthStudentFilter = kind === 'growth' ? `<label>학생<select id="growthStudentSelect"><option value="">선택 범위의 전체 학생</option>${growthStudents.map((student) => { const value = `${student.teamId}::${student.id}`; return `<option value="${esc(value)}" ${value === growthSelectedStudentId ? 'selected' : ''}>${esc(student.name)}${student.studentNumber ? ` · ${esc(student.studentNumber)}` : ''} · ${esc(student.teamName)}</option>`; }).join('')}</select></label>` : '';
-  return `<div class="dashboard-filter-bar unified-analytics-filter" data-unified-filter="${kind}"><label>수업 / 프로젝트<select id="${kind}ProjectSelect">${projectOptions}</select></label><label>${scope.allProjects ? '학급 / 프로젝트 연구팀' : scopedEvent ? '프로젝트 연구팀' : '학급'}<select id="${kind}ClassSelect"><option value="">${scope.allProjects ? '전체 프로젝트 · 모든 학급 / 등록 연구팀' : scopedEvent ? '프로젝트에 등록된 전체 연구팀' : '전체 학급 · 모든 연구 주제'}</option>${classOptions}</select></label><label>연구팀<select id="${kind}TeamSelect"><option value="">선택 범위의 전체 연구팀</option>${teams.map((team) => `<option value="${esc(team.id)}" ${team.id === scope.teamId ? 'selected' : ''}>${scope.allProjects ? `${esc(team.projectName)} · ` : ''}${esc(team.className || classes.find((item) => item.id === team.classId)?.name || '')} · ${esc(team.name)} · ${esc(team.topic || '주제 미정')}</option>`).join('')}</select></label>${growthStudentFilter}<span class="filter-result-count">표시 ${visibleCount ?? filterTeamsBySelection(sourceTeams).length}팀</span></div>`;
+  return `<div class="dashboard-filter-bar unified-analytics-filter" data-unified-filter="${kind}"><label>수업 / 프로젝트<select id="${kind}ProjectSelect">${projectOptions}</select></label><label>${scope.allProjects ? '학급 / 프로젝트 연구팀' : scopedEvent ? '학술제 학급 / 연구팀' : '학급'}<select id="${kind}ClassSelect"><option value="">${scope.allProjects ? '전체 프로젝트 · 모든 학급 / 등록 연구팀' : scopedEvent ? (scopedEventHasClasses ? '학술제 전체 학급 / 연구팀' : '프로젝트에 등록된 전체 연구팀') : '전체 학급 · 모든 연구 주제'}</option>${classOptions}</select></label><label>연구팀<select id="${kind}TeamSelect"><option value="">선택 범위의 전체 연구팀</option>${teams.map((team) => `<option value="${esc(team.id)}" ${team.id === scope.teamId ? 'selected' : ''}>${scope.allProjects ? `${esc(team.projectName)} · ` : ''}${esc(team.className || classes.find((item) => item.id === team.classId)?.name || '')} · ${esc(team.name)} · ${esc(team.topic || '주제 미정')}</option>`).join('')}</select></label>${growthStudentFilter}<span class="filter-result-count">표시 ${visibleCount ?? filterTeamsBySelection(sourceTeams).length}팀</span></div>`;
 }
 
 function renderScopeTabs() {
