@@ -1887,6 +1887,11 @@ body:not(.student-mode) #appShell .roster-card .roster-actions button.icon-quiet
 body:not(.student-mode) #appShell .roster-card .roster-actions button.icon-quiet:hover{border-color:#95b3d9;background:#f2f7fd;color:#155eef}
 body:not(.student-mode) #appShell .roster-card .roster-actions button.icon-quiet.delete-quiet{border-color:#e7d4d5;color:#9a5055}
 body:not(.student-mode) #appShell .roster-card .roster-actions button.icon-quiet.delete-quiet:hover{border-color:#d99da2;background:#fff6f6;color:#aa3e46}
+body:not(.student-mode) #appShell .roster-card table th,
+body:not(.student-mode) #appShell .roster-card table td{text-align:center!important;vertical-align:middle}
+body:not(.student-mode) #appShell .roster-card table th .roster-sort-button{justify-content:center;text-align:center}
+body:not(.student-mode) #appShell .roster-card table td .table-sub{text-align:center}
+body:not(.student-mode) #appShell .roster-card table td .roster-actions{justify-content:center}
 
 /* Rectangular stage buttons keep labels readable and show team density below. */
 body:not(.student-mode) #appShell .dashboard-stage-timeline:before{display:none}
