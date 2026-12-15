@@ -1994,6 +1994,7 @@ body:not(.student-mode) #appShell .team-create-manual summary{color:#54708b;font
 body:not(.student-mode) #appShell .team-create-manual form{display:grid;gap:10px}
 body:not(.student-mode) #appShell .team-create-manual form>input,body:not(.student-mode) #appShell .team-create-manual form>select{min-height:40px;padding:8px 10px;border:1px solid #d4dfeb;border-radius:8px;background:#fff;color:#2d4d6c;font:inherit;font-size:13px}
 body:not(.student-mode) #appShell .team-unassign-class{margin-left:auto;min-height:34px;padding:0 10px;border-color:#e7d7c6;color:#825f38;font-size:11px;white-space:nowrap}
+body:not(.student-mode) #appShell .team-unassign-toolbar{margin-left:0;min-height:38px;padding:0 12px;border-color:#dfc19d;background:#fff9f0;color:#795329;font-size:11px;font-weight:750}
 body:not(.student-mode) #appShell .team-unassign-class:hover{background:#fff8ef;border-color:#d8bb98}
 body:not(.student-mode) #appShell .team-unassign-class:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){body:not(.student-mode) #appShell .team-batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.student-mode) #appShell .team-batch-size-control{align-items:stretch;flex-direction:column}}
