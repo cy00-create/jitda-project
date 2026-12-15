@@ -140,6 +140,78 @@ function extractPlainText(filename: string, bytes: Uint8Array) {
   return '';
 }
 
+function parseNeisXlsx(bytes: Uint8Array) {
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(bytes); } catch { throw new Error('엑셀 파일이 손상되었거나 암호화되어 열 수 없습니다.'); }
+  const decoder = new TextDecoder();
+  const xml = (path: string) => files[path] ? decoder.decode(files[path]) : '';
+  const unescape = (value: string) => value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const sharedFile = Object.keys(files).find((path) => /(^|\/)sharedStrings\.xml$/i.test(path));
+  const shared = [...xml(sharedFile || 'xl/sharedStrings.xml').matchAll(/<(?:[\w.-]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?si>/g)].map((item) => [...item[1].matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map((part) => unescape(part[1])).join(''));
+  const relationships = new Map([...xml('xl/_rels/workbook.xml.rels').matchAll(/<(?:[\w.-]+:)?Relationship\b([^>]*)\/?\s*>/g)].map((match) => [match[1].match(/\bId="([^"]+)"/)?.[1], match[1].match(/\bTarget="([^"]+)"/)?.[1]]).filter(([id, target]) => id && target));
+  const resolvePath = (target: string) => {
+    let value = target.replace(/\\/g, '/');
+    if (value.startsWith('/')) value = value.slice(1); else if (!value.startsWith('xl/')) value = `xl/${value}`;
+    const parts: string[] = [];
+    for (const part of value.split('/')) { if (!part || part === '.') continue; if (part === '..') parts.pop(); else parts.push(part); }
+    return parts.join('/');
+  };
+  let sheets = [...xml('xl/workbook.xml').matchAll(/<(?:[\w.-]+:)?sheet\b([^>]*)\/?\s*>/g)].map((match) => {
+    const name = unescape(match[1].match(/\bname="([^"]+)"/)?.[1] || 'Sheet');
+    const rel = match[1].match(/\br:id="([^"]+)"/)?.[1] || '';
+    return { name, path: resolvePath(String(relationships.get(rel) || '')) };
+  }).filter((sheet) => files[sheet.path]);
+  if (!sheets.length) sheets = Object.keys(files).filter((path) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(path)).sort().map((path) => ({ name: path.split('/').pop() || 'Sheet', path }));
+  const columnIndex = (letters: string) => [...letters].reduce((number, letter) => number * 26 + letter.toUpperCase().charCodeAt(0) - 64, 0) - 1;
+  const output: any[] = [];
+  let headerVerified = true;
+  for (const sheet of sheets) {
+    const rows: any[] = [];
+    let ordinal = 0;
+    for (const rowMatch of xml(sheet.path).matchAll(/<(?:[\w.-]+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?row>)/g)) {
+      ordinal += 1;
+      const rowNumber = Number(rowMatch[1].match(/\br="(\d+)"/)?.[1]) || ordinal;
+      const cells: string[] = [];
+      let nextColumn = 0;
+      for (const cellMatch of (rowMatch[2] || '').matchAll(/<(?:[\w.-]+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?c>)/g)) {
+        const letters = cellMatch[1].match(/\br="([A-Z]+)\d+"/i)?.[1];
+        const index = letters ? columnIndex(letters) : nextColumn;
+        nextColumn = index + 1;
+        const type = cellMatch[1].match(/\bt="([^"]+)"/)?.[1];
+        const body = cellMatch[2] || '';
+        const value = body.match(/<(?:[\w.-]+:)?v\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?v>/)?.[1] || '';
+        const inline = [...body.matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map((item) => unescape(item[1])).join('');
+        cells[index] = String(type === 's' ? shared[Number(value)] || '' : type === 'inlineStr' ? inline : unescape(value || inline)).trim();
+      }
+      if (cells.some(Boolean)) rows.push({ rowNumber, cells });
+    }
+    const header = rows.find((row) => row.rowNumber === 9)?.cells || [];
+    const sheetHeaderVerified = /(학년|grade)/i.test(header[3] || '') && /(반|class)/i.test(header[6] || '') && /(번호|학번|no)/i.test(header[7] || '') && /(성명|이름|name)/i.test(header[8] || '');
+    headerVerified &&= sheetHeaderVerified;
+    let gradeCarry = ''; let classCarry = '';
+    for (const row of rows) {
+      if (row.rowNumber < 10) continue;
+      const cells = row.cells;
+      let grade = String(cells[3] || '').trim();
+      let classPart = String(cells[6] || '').trim();
+      const studentNumber = String(cells[7] || '').trim().replace(/\.0+$/, '');
+      const name = String(cells[8] || '').trim();
+      if (/^(학년|학급|번호|출석번호|이름|성명|계)$/i.test(grade.replace(/[\s_().·-]/g, '')) || !studentNumber || !name || !/\d/.test(studentNumber)) continue;
+      if (grade) gradeCarry = grade;
+      if (classPart) classCarry = classPart;
+      grade ||= gradeCarry; classPart ||= classCarry;
+      const gradeNum = grade.match(/\d+/)?.[0] || '';
+      const classNum = classPart.match(/\d+/)?.[0] || '';
+      const gradeLabel = /학년/.test(grade) ? grade : gradeNum ? `${Number(gradeNum)}학년` : '';
+      const classLabel = /반/.test(classPart) ? classPart.replace(/\d+/, String(Number(classNum || 0))) : classNum ? `${Number(classNum)}반` : '';
+      const homeClassName = [gradeLabel, classLabel].filter(Boolean).join(' ').trim();
+      output.push({ row: row.rowNumber, sheet: sheet.name, grade: gradeNum, classLabel: homeClassName, homeClassName, className: homeClassName || '원반 미확인', studentNumber, name, matched: Boolean(homeClassName) });
+    }
+  }
+  if (!output.length) throw new Error('출석부에서 학생을 찾지 못했습니다. 10행 이후 D열 학년·G열 반·H열 번호·I열 이름을 확인해 주세요.');
+  return { rows: output, headerVerified };
+}
+
 async function teacherMaterialAction(request: Request, body: any, action: string) {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return fail(401, '교사 로그인이 필요합니다.');
@@ -151,6 +223,40 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     || (profile.role === 'admin' && profile.is_admin && profile.teacher_access && profile.approval_status === 'approved')
   );
   if (profileError || !canTeach) return fail(403, '승인된 교사만 연구 지도 자료를 관리할 수 있습니다.');
+
+  if (action === 'preview-xlsx-roster') {
+    const projectId = String(body.projectId || '');
+    const encoded = String(body.data || '');
+    if (!encoded || encoded.length > 7_000_000) return fail(400, '엑셀 파일은 5MB 이하로 선택해 주세요.');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id, name').eq('id', projectId).maybeSingle();
+    if (projectError || !project || project.owner_id !== user.id) return fail(403, '출석부에 적용할 담당 수업을 찾지 못했습니다.');
+    let parsed: { rows: any[]; headerVerified: boolean };
+    try { parsed = parseNeisXlsx(Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))); }
+    catch (error) { return fail(400, error instanceof Error ? error.message : '엑셀 파일을 읽지 못했습니다.'); }
+    const normalizeClass = (value: string) => {
+      const text = String(value || '').normalize('NFKC').trim();
+      const grade = text.match(/(\d+)\s*학년/)?.[1] || '';
+      const room = text.match(/(\d+)\s*반/)?.[1] || '';
+      if (grade || room) return `${grade ? Number(grade) : ''}:${room ? Number(room) : ''}`;
+      const nums = text.match(/\d+/g) || [];
+      return nums.length > 1 ? `${Number(nums[0])}:${Number(nums[1])}` : text.replace(/[\s·_-]/g, '').toLowerCase();
+    };
+    const rows = parsed.rows.map((row) => ({ ...row, classKey: `home:${normalizeClass(row.homeClassName) || 'unspecified'}`, projectId }));
+    const groups = new Map<string, any>();
+    for (const row of rows) {
+      const group = groups.get(row.classKey) || { classKey: row.classKey, className: row.className, count: 0, selectable: true };
+      group.count += 1;
+      groups.set(row.classKey, group);
+    }
+    const { data: targetClasses, error: classesError } = await service.from('classes').select('id, name').eq('project_id', projectId);
+    if (classesError) return fail(503, `수업 학급 목록을 불러오지 못했습니다: ${classesError.message}`);
+    return response(200, {
+      rows, classes: [...groups.values()], total: rows.length, headerVerified: parsed.headerVerified,
+      unmatched: rows.filter((row) => !row.matched).length, message: '', project: { id: project.id, name: project.name },
+      targetClasses: (targetClasses || []).map((item) => ({ id: item.id, name: item.name })),
+      defaultTargetClassId: String(body.classId || targetClasses?.[0]?.id || '')
+    });
+  }
 
   if (action === 'teacher-diagnostics') {
     const projectId = String(body.projectId || '');
@@ -444,7 +550,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (['teacher-diagnostics', 'generate-growth', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+    if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }
     const { user, binding } = await authBinding(request);

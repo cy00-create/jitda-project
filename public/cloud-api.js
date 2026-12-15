@@ -799,7 +799,12 @@ export async function supabaseApi(path, options = {}) {
     }
     return { handled: true, data: { count: inserted } };
   }
-  if (route === '/api/teacher/students/bulk/preview' && method === 'POST') throw fail('Supabase 정적 화면에서는 XLSX 미리보기를 아직 지원하지 않습니다. 출석부를 CSV 또는 탭 구분 텍스트로 저장한 뒤 명단 입력창에 붙여 넣어 주세요.', 501);
+  if (route === '/api/teacher/students/bulk/preview' && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const result = await invokeMentorFunction({ action: 'preview-xlsx-roster', projectId: body.projectId, classId: body.classId, data: body.data }, 30000);
+    return { handled: true, data: result };
+  }
   const studentRoute = route.match(/^\/api\/teacher\/students\/([\w-]+)$/);
   if (studentRoute && method === 'PATCH') {
     const user = await currentProfile();
