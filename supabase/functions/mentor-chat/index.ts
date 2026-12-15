@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
+import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import {
   conciseOutOfScopeResponse,
   countQuestionsForStage,
@@ -45,7 +46,7 @@ const fail = (status: number, message: string) => response(status, { error: mess
 
 async function removeRetiredDefaultGuidance(ownerId: string) {
   const oldRows: any[] = [];
-  for (const key of ['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5']) {
+  for (const key of ['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6']) {
     const { data, error } = await service.from('materials').select('id, storage_path').eq('owner_id', ownerId).contains('metadata', { builtInKey: key });
     if (error) throw new Error(`이전 기본 지침 확인 실패: ${error.message}`);
     oldRows.push(...(data || []));
@@ -66,10 +67,9 @@ async function retirePreviousGuidanceForOwner(ownerId: string) {
 }
 
 async function loadFinalGuidance(ownerId: string) {
-  const { data, error } = await service.from('materials').select('name, extracted_text').eq('owner_id', ownerId).contains('metadata', { builtInKey: 'common-ai-mentor-guidance-final-v6' }).maybeSingle();
-  if (error) throw new Error(`최종 운영 지침 자료 조회 실패: ${error.message}`);
-  const text = String(data?.extracted_text || '').trim();
-  if (text.length < 10000 || !text.includes('주제 선정 기준') || !text.includes('연구 안전 확보')) throw new Error('교사 계정에 최신 최종운영지침이 설치되지 않았습니다. 교사 화면을 다시 열어 기본 지침을 설치한 뒤 다시 시도해 주세요.');
+  void ownerId;
+  const text = String(FINAL_RESEARCH_GUIDANCE || '').trim();
+  if (text.length < 10000 || !text.includes('주제 선정 기준') || !text.includes('연구 안전 확보')) throw new Error('배포된 최종운영지침 원문 검증에 실패했습니다. AI 요청을 중단했습니다.');
   return text;
 }
 
@@ -559,7 +559,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   }
 
   if (action === 'bootstrap-guideline') {
-    const finalKey = 'common-ai-mentor-guidance-final-v6';
+    const finalKey = 'common-ai-mentor-guidance-final-v7';
     const { data: existing, error } = await service.from('materials').select('*').eq('owner_id', user.id).contains('metadata', { builtInKey: finalKey }).limit(1).maybeSingle();
     if (error) return fail(503, `최종 운영 지침 상태를 확인하지 못했습니다: ${error.message}`);
     if (existing) {
@@ -606,10 +606,10 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     const mimeType = String(body.mimeType || 'application/octet-stream').slice(0, 100);
     const { error: uploadError } = await service.storage.from('research-files').upload(storagePath, bytes, { contentType: mimeType, upsert: false });
     if (uploadError) return fail(400, `자료 파일 업로드 실패: ${uploadError.message}`);
-    const extractedText = body.builtInKey === 'common-ai-mentor-guidance-final-v6'
+    const extractedText = body.builtInKey === 'common-ai-mentor-guidance-final-v7'
       ? String(body.guidanceText || '').trim().slice(0, 28000)
       : extractPlainText(filename, bytes);
-    if (body.builtInKey === 'common-ai-mentor-guidance-final-v6' && (extractedText.length < 10000 || !extractedText.includes('주제 선정 기준') || !extractedText.includes('연구 안전 확보'))) {
+    if (body.builtInKey === 'common-ai-mentor-guidance-final-v7' && (extractedText.length < 10000 || !extractedText.includes('주제 선정 기준') || !extractedText.includes('연구 안전 확보'))) {
       await service.storage.from('research-files').remove([storagePath]);
       return fail(400, '최종운영지침 본문을 확인하지 못해 기본 지침으로 적용하지 않았습니다.');
     }
@@ -629,7 +629,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       if (body.builtInKey && insertError.code === '23505') return response(200, { installed: true, alreadyPresent: true });
       return fail(400, `자료 정보 저장 실패: ${insertError.message}`);
     }
-    if (body.builtInKey === 'common-ai-mentor-guidance-final-v6') {
+    if (body.builtInKey === 'common-ai-mentor-guidance-final-v7') {
       try { await retirePreviousGuidanceForOwner(user.id); }
       catch (cleanupError) { return response(200, { installed: true, material: { id, name, filename, scope, builtInKey: metadata.builtInKey }, warning: cleanupError instanceof Error ? cleanupError.message : '새 지침은 적용했지만 이전 지침 파일 정리에 실패했습니다.' }); }
     }
@@ -644,7 +644,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
       const { error: storageError } = await service.storage.from('research-files').remove([material.storage_path]);
       if (storageError) return fail(400, '자료 원본 파일을 안전하게 삭제하지 못했습니다.');
     }
-    if (['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6'].includes(material.metadata?.builtInKey)) {
+    if (['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6', 'common-ai-mentor-guidance-final-v7'].includes(material.metadata?.builtInKey)) {
       const { error } = await service.from('materials').update({ scope: 'disabled', access: 'teacher', storage_path: null, extracted_text: '', metadata: { ...material.metadata, dismissedByTeacher: true, dismissedAt: new Date().toISOString() }, updated_at: new Date().toISOString() }).eq('id', material.id);
       if (error) return fail(400, '기본 지침을 숨기지 못했습니다.');
     } else {
@@ -692,15 +692,30 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
   const projectId = String(body.projectId || '');
   const teamId = String(body.teamId || '');
   const rosterId = String(body.rosterId || '');
-  if (!projectId || !teamId || !rosterId) return fail(400, '초기화할 프로젝트·연구팀·학생을 모두 선택해 주세요.');
+  if (!projectId || !teamId) return fail(400, '검토를 교체할 프로젝트와 연구팀을 선택해 주세요.');
   const { data: project, error: projectError } = await service.from('projects').select('id, name, owner_id, metadata').eq('id', projectId).maybeSingle();
   if (projectError || !project) return fail(404, '선택한 프로젝트를 찾지 못했습니다. 기존 대화는 유지했습니다.');
   const { data: team, error: teamError } = await service.from('teams').select('id, project_id, name, topic, research_type, metadata').eq('id', teamId).eq('project_id', project.id).maybeSingle();
   if (teamError || !team) return fail(404, '선택한 프로젝트의 팀을 찾지 못했습니다. 기존 대화는 유지했습니다.');
-  const { data: student, error: studentError } = await service.from('student_roster').select('id, display_name, student_number').eq('id', rosterId).eq('project_id', project.id).maybeSingle();
-  if (studentError || !student) return fail(404, '선택한 프로젝트의 학생을 찾지 못했습니다. 기존 대화는 유지했습니다.');
-  const { data: member, error: memberError } = await service.from('team_members').select('id, team_id').eq('team_id', team.id).eq('roster_id', student.id).maybeSingle();
-  if (memberError || !member) return fail(409, `${student.display_name}(${student.student_number}) 학생은 선택한 팀에 배정되어 있지 않습니다. 기존 대화는 유지했습니다.`);
+  const { data: oldReviews, error: oldReviewsError } = await service.from('messages').select('id, metadata, created_at').eq('team_id', team.id).eq('role', 'assistant').contains('metadata', { topicReview: true }).order('created_at', { ascending: true });
+  if (oldReviewsError) return fail(503, `기존 AI 주제 검토를 확인하지 못했습니다: ${oldReviewsError.message}. 대화는 변경하지 않았습니다.`);
+  let student: any = null;
+  if (rosterId) {
+    const { data, error } = await service.from('student_roster').select('id, display_name, student_number').eq('id', rosterId).eq('project_id', project.id).maybeSingle();
+    if (error || !data) return fail(404, '선택한 학생을 찾지 못했습니다. 기존 대화는 유지했습니다.');
+    const { data: member } = await service.from('team_members').select('id').eq('team_id', team.id).eq('roster_id', data.id).maybeSingle();
+    if (!member) return fail(409, `${data.display_name}(${data.student_number}) 학생은 선택한 팀에 배정되어 있지 않습니다. 기존 대화는 유지했습니다.`);
+    student = data;
+  } else {
+    const previousReviewerId = oldReviews?.at(-1)?.metadata?.reviewingMemberId;
+    const { data: members, error } = await service.from('team_members').select('id, representative, roster_id, student_roster(id, display_name, student_number, disabled)').eq('team_id', team.id);
+    if (error) return fail(503, `팀원 목록을 확인하지 못했습니다: ${error.message}. 기존 대화는 유지했습니다.`);
+    const reviewer = members?.find((item: any) => item.id === previousReviewerId && item.student_roster?.disabled !== true)
+      || members?.find((item: any) => item.representative && item.student_roster?.disabled !== true)
+      || members?.find((item: any) => item.student_roster?.disabled !== true);
+    if (!reviewer?.student_roster) return fail(409, '팀에 활성 학생이 없어 검토 답변을 다시 만들 수 없습니다. 기존 대화는 유지했습니다.');
+    student = reviewer.student_roster;
+  }
   const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
   const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
   if (credentialError || !credential?.api_key) return fail(400, '이 프로젝트 담당 교사의 AI 키가 설정되지 않았습니다. 기존 대화는 삭제하지 않았습니다.');
@@ -714,7 +729,7 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
   if (materialError) return fail(503, '연구 지도 헌장을 읽지 못했습니다. 기존 대화는 삭제하지 않았습니다.');
   const charter = (materials || []).filter((item: any) => !String(item.metadata?.builtInKey || '').startsWith('common-ai-mentor-guidance') && (item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id)))
     .map((item: any) => `추가 자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 2500)}`).join('\n\n').slice(0, 10000);
-  const system = `당신은 고등학교 과학 연구 지도 교사입니다. 학생이 연구 유형과 주제를 처음 확정한 직후의 첫 검토입니다. 아래 담당 교사의 새 최종 운영지침 원문을 유일한 기본 운영 지침으로 사용합니다. 학생이 제공하지 않은 동기·조건·수행 사실은 추정하지 않습니다. 적합한 점, 보완점, 교사 확인 필요를 구분하고 학생이 다음에 생각할 질문 하나를 제시합니다. 일반적인 주제 입력 안내나 이전 버전 규칙을 반복하지 않습니다. 5~8문장으로 학생에게 직접 보일 의견을 씁니다.\n\n[새 통합 최종운영지침 PDF에서 추출한 전체 원문 — 기본 지침]\n${finalGuidance}\n\n[해당 프로젝트의 추가 자료 — 기본 지침을 대체하지 않음]\n${charter || '추가 프로젝트 자료 없음'}`;
+  const system = `선택된 연구팀에서 이미 확정된 주제의 첫 AI 검토 답변만 최신 운영지침으로 다시 작성합니다. 다음 지침 원문을 유일한 기본 지침으로 적용하고, 이전 답변의 문장을 재사용하지 않습니다. 학생이 제공하지 않은 동기·실험 조건·수행 사실은 추정하지 않습니다. 적합한 점과 보완할 점을 지침의 기준에 연결해 학생에게 직접 설명하고, 다음에 생각할 질문 하나를 제시합니다. 5~8문장, 존댓말로 답합니다.\n\n[새 최종운영지침 전체 원문]\n${finalGuidance}\n\n[프로젝트별 보충 자료]\n${charter || '추가 자료 없음'}`;
   let review: string;
   try {
     review = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number})가 확정한 연구 유형은 ${normalizedType}, 주제는 “${team.topic}”입니다. 이 주제에 대한 첫 적합성 평가와 다음 점검 질문을 작성하세요.` }]);
@@ -729,10 +744,14 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
     metadata: { authorName: '탐구결 AI 연구 지도', topicReview: true, topic: team.topic, researchType: normalizedType, createdByAdminReset: user.id, reviewingStudentId: student.id, conversationId: `${team.id}-team-chat` }, created_at: now
   });
   if (reviewInsertError) return fail(400, `새 주제 평가를 저장하지 못했습니다: ${reviewInsertError.message} 기존 대화는 유지했습니다.`);
-  const { data: removed, error: deleteError } = await service.from('messages').delete().eq('team_id', team.id).neq('id', reviewId).select('id');
-  if (deleteError) return fail(400, `새 평가를 저장했지만 이전 대화를 정리하지 못했습니다: ${deleteError.message}`);
-  await service.from('activities').insert({ project_id: project.id, class_id: null, team_id: team.id, actor_id: user.id, activity_type: 'topic-review-reset', message: '플랫폼 관리자가 기존 팀 대화를 초기화하고 확정 주제의 첫 지도 평가를 등록했습니다.' });
-  return response(200, { ok: true, project: project.name, team: team.name, student: student.display_name, deletedMessages: removed?.length || 0, reviewSaved: true });
+  let removed: any[] = [];
+  if (oldReviews?.length) {
+    const { data, error: deleteError } = await service.from('messages').delete().eq('team_id', team.id).in('id', oldReviews.map((item) => item.id)).select('id');
+    if (deleteError) return fail(400, `새 답변은 저장했지만 이전 AI 주제 검토를 삭제하지 못했습니다: ${deleteError.message}`);
+    removed = data || [];
+  }
+  await service.from('activities').insert({ project_id: project.id, class_id: team.class_id, team_id: team.id, actor_id: user.id, activity_type: 'topic-review-replaced', message: `${student.display_name} 학생의 첫 AI 주제 검토 답변을 최신 최종운영지침 기준으로 교체했습니다.` });
+  return response(200, { ok: true, project: project.name, team: team.name, student: student.display_name, replacedTopicReviews: removed.length, preservedOtherMessages: true, reviewSaved: true });
 }
 
 Deno.serve(async (request: Request) => {

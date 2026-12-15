@@ -57,7 +57,7 @@ async function invokeMentorFunction(body, timeoutMs = 20000) {
 }
 
 async function ensureDefaultResearchGuidance(user) {
-  const key = 'common-ai-mentor-guidance-final-v6';
+  const key = 'common-ai-mentor-guidance-final-v7';
   const { data: existing, error } = await supabase.from('materials').select('id').eq('owner_id', user.id).contains('metadata', { builtInKey: key }).limit(1).maybeSingle();
   if (error) return '기본 연구 지도 자료를 불러오지 못했습니다. 최신 Supabase SQL이 적용됐는지 확인해 주세요.';
   try {

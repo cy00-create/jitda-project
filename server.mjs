@@ -646,24 +646,24 @@ async function ensureCommonGuidanceMaterial() {
   if (!teacher) return;
   try {
     state.materials ||= [];
-    const existing = state.materials.find((item) => item.teacherId === teacher.id && item.builtInKey === 'common-ai-mentor-guidance-final-v6');
+    const existing = state.materials.find((item) => item.teacherId === teacher.id && item.builtInKey === 'common-ai-mentor-guidance-final-v7');
     if (existing) {
       const before = state.materials.length;
-      state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5'].includes(item.builtInKey));
+      state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6'].includes(item.builtInKey));
       if (state.materials.length !== before) await persist();
       return;
     }
-    state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5'].includes(item.builtInKey));
+    state.materials = state.materials.filter((item) => !['common-ai-mentor-guidance', 'common-ai-mentor-guidance-final-v1', 'common-ai-mentor-guidance-final-v2', 'common-ai-mentor-guidance-final-v3', 'common-ai-mentor-guidance-final-v4', 'common-ai-mentor-guidance-final-v5', 'common-ai-mentor-guidance-final-v6'].includes(item.builtInKey));
     const buffer = await readFile(commonGuidancePdfPath);
     const filename = '탐구결_AI_연구멘토_통합_최종운영지침.pdf';
-    const id = 'jitda-common-ai-mentor-guidance-final-v6';
+    const id = 'jitda-common-ai-mentor-guidance-final-v7';
     const extractedText = `${finalIntegratedMentorGuidance}\n\n${await readFile(join(publicDir, 'assets', 'final-integrated-research-guidance.txt'), 'utf8')}`;
     const material = {
       id, teacherId: teacher.id, projectId: null, teamId: null, scope: 'global', access: 'ai', aiEnabled: true,
       materialType: 'research-guidance', name: '탐구결 AI 연구멘토 통합 최종 운영지침', filename,
       type: 'PDF', mimeType: 'application/pdf', size: `${(buffer.length / 1024).toFixed(0)} KB`,
       data: buffer.toString('base64'), extractedText, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-      builtInKey: 'common-ai-mentor-guidance-final-v6'
+      builtInKey: 'common-ai-mentor-guidance-final-v7'
     };
     material.chunks = splitDocument(extractedText, { id, projectId: null, teamId: null, teacherId: teacher.id, documentName: material.name, materialType: material.materialType, scope: 'global', access: 'ai', aiEnabled: true });
     state.materials ||= [];

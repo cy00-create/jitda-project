@@ -121,6 +121,7 @@ async function loadResetTargets() {
   for (const project of projects || []) {
     const option = document.createElement('option'); option.value = project.id; option.textContent = project.name; projectSelect.append(option);
   }
+  showMessage(projects?.length ? '프로젝트, 연구팀, 학생을 차례로 선택하면 복구 버튼이 활성화됩니다.' : '관리할 프로젝트가 없습니다.', !projects?.length);
 }
 
 document.querySelector('#resetReviewProject').addEventListener('change', async (event) => {
@@ -135,6 +136,7 @@ document.querySelector('#resetReviewProject').addEventListener('change', async (
   if (error) { showMessage(`연구팀 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
   for (const team of data || []) { const option = document.createElement('option'); option.value = team.id; option.textContent = team.name; option.dataset.classId = team.class_id || ''; teamSelect.append(option); }
   teamSelect.disabled = false;
+  showMessage(data?.length ? '연구팀을 선택한 뒤 학생을 선택해 주세요.' : '선택한 프로젝트에 연구팀이 없습니다.', !data?.length);
 });
 
 document.querySelector('#resetReviewTeam').addEventListener('change', async (event) => {
@@ -149,9 +151,14 @@ document.querySelector('#resetReviewTeam').addEventListener('change', async (eve
     const option = document.createElement('option'); option.value = member.roster_id; option.textContent = `${member.student_roster?.student_number || ''} · ${member.student_roster?.display_name || '학생'}`; studentSelect.append(option);
   }
   studentSelect.disabled = false;
+  showMessage(studentSelect.options.length > 1 ? '학생을 선택하면 대상이 연결된 복구 버튼이 활성화됩니다.' : '선택한 팀에 활성 배정 학생이 없습니다.', studentSelect.options.length <= 1);
 });
 
-document.querySelector('#resetReviewStudent').addEventListener('change', (event) => { document.querySelector('#resetTopicReview').disabled = !event.currentTarget.value; });
+document.querySelector('#resetReviewStudent').addEventListener('change', (event) => {
+  const selected = Boolean(event.currentTarget.value);
+  document.querySelector('#resetTopicReview').disabled = !selected;
+  if (selected) showMessage('대상이 선택됐습니다. 버튼을 누르면 새 주제 검토를 먼저 만든 다음 이전 주제 검토 답변만 교체합니다. 학생 질문과 일반 대화는 보존됩니다.');
+});
 
 function rowsToLogin() {
   document.querySelector('#platformAdminSummary').innerHTML = '';
@@ -182,6 +189,7 @@ document.querySelector('#platformAdminLoginForm').addEventListener('submit', asy
     errorNode.hidden = false;
   } finally { button.disabled = false; form.querySelector('[name="password"]').value = ''; }
 });
+let resetReviewConfirmArmed = false;
 document.querySelector('#resetTopicReview').addEventListener('click', async (event) => {
   const button = event.currentTarget;
   const projectId = document.querySelector('#resetReviewProject').value;
@@ -190,9 +198,17 @@ document.querySelector('#resetTopicReview').addEventListener('click', async (eve
   const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
   const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
   const studentName = document.querySelector('#resetReviewStudent').selectedOptions[0]?.textContent;
-  if (!window.confirm(`${projectName} · ${teamName} · ${studentName}이 포함된 팀의 기존 대화를 팀원 모두에게서 삭제하고 선택 학생의 주제 평가만 새로 남깁니다. 되돌릴 수 없습니다. 계속할까요?`)) return;
+  if (!projectId || !teamId || !rosterId) { showMessage('프로젝트·연구팀·학생을 모두 선택해 주세요.', true); return; }
+  if (!resetReviewConfirmArmed) {
+    resetReviewConfirmArmed = true;
+    button.textContent = '한 번 더 눌러 검토 답변 교체';
+    showMessage(`${projectName} · ${teamName} · ${studentName}: 학생 질문과 일반 대화는 유지하고, 첫 AI 주제 검토 답변만 교체합니다. 실행하려면 버튼을 한 번 더 누르세요.`);
+    return;
+  }
+  resetReviewConfirmArmed = false;
   button.disabled = true;
-  showMessage('담당 교사의 AI 키와 연구 지도 자료를 확인하고 새 검토 의견을 준비하고 있습니다…');
+  button.textContent = 'AI 응답 생성 중…';
+  showMessage('최종 지침과 담당 교사 AI 키를 확인하고 새 답변을 생성하고 있습니다. 완료될 때까지 화면을 닫지 마세요.');
   try {
     const { data, error } = await supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review', projectId, teamId, rosterId } });
     if (error) {
@@ -200,10 +216,10 @@ document.querySelector('#resetTopicReview').addEventListener('click', async (eve
       try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
       throw new Error(message);
     }
-    showMessage(`완료: ${data.team} 기존 메시지 ${data.deletedMessages}건을 삭제하고 새 주제 평가를 등록했습니다. 같은 팀 학생 모두에게 반영됩니다.`);
+    showMessage(`완료: ${data.project} · ${data.team} · ${data.student}의 첫 주제 검토 답변을 교체했습니다. 이전 검토 ${data.replacedTopicReviews}건만 삭제했고, 학생 질문과 일반 대화는 유지했습니다.`);
   } catch (error) {
     showMessage(error.message || '작업에 실패했습니다. 기존 대화는 유지되었는지 확인해 주세요.', true);
-  } finally { button.disabled = false; }
+  } finally { button.disabled = false; button.textContent = '선택한 대화 삭제 후 검토 재시작'; }
 });
 document.querySelector('#platformAdminLogout').addEventListener('click', async () => {
   await supabase.auth.signOut();
