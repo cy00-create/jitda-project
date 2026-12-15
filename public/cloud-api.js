@@ -751,12 +751,13 @@ export async function supabaseApi(path, options = {}) {
     const name = String(body.name || '').trim().slice(0, 80);
     const studentNumber = String(body.studentNumber || '').trim().slice(0, 30);
     if (!name || !studentNumber) throw fail('학생 이름과 학번을 입력해 주세요.');
+    if (!/^\d{5}$/.test(studentNumber)) throw fail('학번은 학년 1자리·반 2자리·번호 2자리를 합친 숫자 5자리로 입력해 주세요. 예: 3학년 2반 15번은 30215입니다.');
     const { data: classRow } = await supabase.from('classes').select('id, project_id').eq('id', classId).eq('project_id', projectId).maybeSingle();
     const { data: project } = await supabase.from('projects').select('owner_id').eq('id', projectId).maybeSingle();
     if (!classRow || project?.owner_id !== user.id) throw fail('담당 수업과 학급을 확인해 주세요.', 403);
     const { data: duplicate } = await supabase.from('student_roster').select('id').eq('project_id', projectId).eq('class_id', classId).eq('student_number', studentNumber).limit(1);
     if (duplicate?.length) throw fail('이 학급에 같은 학번이 이미 등록되어 있습니다.', 409);
-    const { data, error } = await supabase.from('student_roster').insert({ project_id: projectId, class_id: classId, display_name: name, student_number: studentNumber, home_class_name: String(body.homeClassName || '').slice(0, 80), metadata: { registrationComplete: false } }).select('*').single();
+    const { data, error } = await supabase.from('student_roster').insert({ project_id: projectId, class_id: classId, display_name: name, student_number: studentNumber, home_class_name: '', metadata: { registrationComplete: false } }).select('*').single();
     if (error) throw fail(error.message, 400);
     return { handled: true, data: { student: { id: data.id, name, studentNumber, projectId, classId, disabled: false } } };
   }
@@ -764,7 +765,7 @@ export async function supabaseApi(path, options = {}) {
     const user = await currentProfile();
     const inputRows = Array.isArray(body.rows) ? body.rows : String(body.text || '').split(/\r?\n/).filter((line) => line.trim()).map((line) => {
       const parts = line.includes('\t') ? line.split('\t') : line.split(',');
-      return { studentNumber: parts[0]?.trim(), name: parts[1]?.trim(), homeClassName: parts[2]?.trim() || '' };
+      return { studentNumber: parts[0]?.trim(), name: parts[1]?.trim() };
     });
     if (!inputRows.length) throw fail('등록할 학생 명단이 없습니다.');
     if (inputRows.length > 1000) throw fail('한 번에 최대 1,000명까지 등록할 수 있습니다.');
@@ -773,9 +774,11 @@ export async function supabaseApi(path, options = {}) {
       classId: String(row.classId || row.class || body.classId || ''),
       studentNumber: String(row.studentNumber || row.number || '').trim().slice(0, 30),
       display_name: String(row.name || row.display_name || '').trim().slice(0, 80),
-      home_class_name: String(row.homeClassName || row.home_class_name || '').trim().slice(0, 80)
+      home_class_name: ''
     }));
-    if (rows.some((row) => !row.studentNumber || !row.display_name || !row.projectId || !row.classId)) throw fail('학생 번호·이름·수업·학급이 모두 필요합니다. 표는 학번, 이름, 원반 순서로 입력해 주세요.');
+    if (rows.some((row) => !row.studentNumber || !row.display_name || !row.projectId || !row.classId)) throw fail('학생 학번·이름·수업·학급이 모두 필요합니다. 표는 학번과 이름 순서로 입력해 주세요.');
+    const malformed = rows.find((row) => !/^\d{5}$/.test(row.studentNumber));
+    if (malformed) throw fail(`학번 ${malformed.studentNumber}은(는) 숫자 5자리가 아닙니다. 학년 1자리·반 2자리·번호 2자리로 구성해 주세요. 예: 3학년 2반 15번은 30215입니다.`);
     const byClass = new Map();
     for (const row of rows) {
       const key = `${row.projectId}:${row.classId}`;

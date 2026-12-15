@@ -784,16 +784,21 @@ function parseXlsxRoster(base64) {
       if (rowNumber < 10) continue;
       let grade = String(cells[3] || '').trim();
       let classPart = String(cells[6] || '').trim();
-      const studentNumber = String(cells[7] || '').trim().replace(/\.0+$/, '');
+      const rawNumber = String(cells[7] || '').trim().replace(/\.0+$/, '');
       const name = String(cells[8] || '').trim();
       if (/^(학년|학급|번호|출석번호|이름|성명|계)$/i.test(normalizedHeader(grade)) || /^(학년|학급|반|번호|출석번호|이름|성명|계)$/i.test(normalizedHeader(classPart))) continue;
       if (grade) carriedGrade = grade;
       if (classPart) carriedClass = classPart;
       grade ||= carriedGrade;
       classPart ||= carriedClass;
-      if (!studentNumber || !name || !/\d/.test(studentNumber)) continue;
+      if (!rawNumber || !name || !/\d/.test(rawNumber)) continue;
       const gradeNumber = grade.match(/\d+/)?.[0] || '';
       const classNumber = classPart.match(/\d+/)?.[0] || '';
+      const studentNumber = /^\d{5}$/.test(rawNumber)
+        ? rawNumber
+        : gradeNumber && classNumber && /^\d{1,2}$/.test(rawNumber)
+          ? `${String(Number(gradeNumber)).slice(-1)}${String(Number(classNumber)).padStart(2, '0')}${String(Number(rawNumber)).padStart(2, '0')}`
+          : rawNumber;
       const gradeLabel = /학년/.test(grade) ? grade : gradeNumber ? `${Number(gradeNumber)}학년` : '';
       const classLabel = /반/.test(classPart) ? classPart.replace(/\d+/, String(Number(classNumber || 0))) : classNumber ? `${Number(classNumber)}반` : '';
       const className = [gradeLabel, classLabel].filter(Boolean).join(' ').trim();

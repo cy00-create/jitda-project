@@ -194,18 +194,20 @@ function parseNeisXlsx(bytes: Uint8Array) {
       const cells = row.cells;
       let grade = String(cells[3] || '').trim();
       let classPart = String(cells[6] || '').trim();
-      const studentNumber = String(cells[7] || '').trim().replace(/\.0+$/, '');
+      const rawNumber = String(cells[7] || '').trim().replace(/\.0+$/, '');
       const name = String(cells[8] || '').trim();
-      if (/^(학년|학급|번호|출석번호|이름|성명|계)$/i.test(grade.replace(/[\s_().·-]/g, '')) || !studentNumber || !name || !/\d/.test(studentNumber)) continue;
+      if (/^(학년|학급|번호|출석번호|이름|성명|계)$/i.test(grade.replace(/[\s_().·-]/g, '')) || !rawNumber || !name || !/\d/.test(rawNumber)) continue;
       if (grade) gradeCarry = grade;
       if (classPart) classCarry = classPart;
       grade ||= gradeCarry; classPart ||= classCarry;
       const gradeNum = grade.match(/\d+/)?.[0] || '';
       const classNum = classPart.match(/\d+/)?.[0] || '';
-      const gradeLabel = /학년/.test(grade) ? grade : gradeNum ? `${Number(gradeNum)}학년` : '';
-      const classLabel = /반/.test(classPart) ? classPart.replace(/\d+/, String(Number(classNum || 0))) : classNum ? `${Number(classNum)}반` : '';
-      const homeClassName = [gradeLabel, classLabel].filter(Boolean).join(' ').trim();
-      output.push({ row: row.rowNumber, sheet: sheet.name, grade: gradeNum, classLabel: homeClassName, homeClassName, className: homeClassName || '원반 미확인', studentNumber, name, matched: Boolean(homeClassName) });
+      const studentNumber = /^\d{5}$/.test(rawNumber)
+        ? rawNumber
+        : gradeNum && classNum && /^\d{1,2}$/.test(rawNumber)
+          ? `${String(Number(gradeNum)).slice(-1)}${String(Number(classNum)).padStart(2, '0')}${String(Number(rawNumber)).padStart(2, '0')}`
+          : rawNumber;
+      output.push({ row: row.rowNumber, sheet: sheet.name, studentNumber, name, matched: true });
     }
   }
   if (!output.length) throw new Error('출석부에서 학생을 찾지 못했습니다. 10행 이후 D열 학년·G열 반·H열 번호·I열 이름을 확인해 주세요.');

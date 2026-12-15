@@ -1017,14 +1017,14 @@ function teamTable(teams, showRegistration = false) {
 
 function renderStudentRoster(students) {
   if (!students.length) return '<article class="panel-card"><p class="empty-state">아직 발급된 학생 계정이 없습니다.</p></article>';
-  const columns = [['studentNumber', '학번'], ['name', '이름'], ['className', '수업 운영 학급'], ['homeClassName', '학생 원반'], ['teamName', '연구팀'], ['loginStatus', '접속 상태']];
+  const columns = [['studentNumber', '학번'], ['name', '이름'], ['className', '수업 운영 학급'], ['teamName', '연구팀'], ['loginStatus', '접속 상태']];
   const sorted = [...students].sort((a, b) => {
     const value = (student) => rosterSort.key === 'loginStatus' ? (student.disabled ? '사용 중지' : student.teamId ? '팀 연결됨' : '팀 대기') : student[rosterSort.key] || '';
     const result = String(value(a)).localeCompare(String(value(b)), 'ko-KR', { numeric: true, sensitivity: 'base' });
     return (rosterSort.direction === 'desc' ? -result : result) || String(a.studentNumber || '').localeCompare(String(b.studentNumber || ''), 'ko-KR', { numeric: true });
   });
   const headers = columns.map(([key, label]) => `<th><button type="button" class="roster-sort-button ${rosterSort.key === key ? 'active' : ''}" data-roster-sort="${key}" aria-label="${label} 기준 ${rosterSort.key === key && rosterSort.direction === 'asc' ? '내림차순' : '오름차순'} 정렬">${label}<span>${rosterSort.key === key ? rosterSort.direction === 'asc' ? '↑' : '↓' : '↕'}</span></button></th>`).join('');
-   return `<article class="panel-card roster-card"><div class="roster-sort-hint">열 제목을 누르면 해당 항목 기준으로 정렬됩니다. 연구팀을 누르면 같은 팀 학생들이 모여 보여요.</div><div class="roster-table-wrap"><table><thead><tr>${headers}<th>관리</th></tr></thead><tbody>${sorted.map((student) => `<tr><td>${esc(student.studentNumber || '학번 없음')}</td><td>${esc(student.name)}</td><td>${esc(student.projectName || '')}<small class="table-sub">${esc(student.className || '')}</small></td><td>${esc(student.homeClassName || '미기록')}</td><td>${esc(student.teamName || '미배정')}</td><td><span class="state-badge ${student.disabled ? 'state-guide' : 'state-good'}">${student.disabled ? '사용 중지' : student.teamId ? '팀 연결됨' : '팀 대기'}</span></td><td><div class="roster-actions"><button type="button" class="icon-quiet" data-student-rename="${esc(student.id)}" aria-label="${esc(student.name)} 이름 수정">이름 수정</button><button type="button" class="icon-quiet ${student.disabled ? '' : 'delete-quiet'}" data-student-toggle="${esc(student.id)}" data-disabled="${student.disabled}" aria-label="${esc(student.name)} ${student.disabled ? '활성화' : '비활성화'}">${student.disabled ? '활성화' : '비활성화'}</button><button type="button" class="icon-quiet delete-quiet" data-student-delete="${esc(student.id)}" aria-label="${esc(student.name)} 삭제">삭제</button></div></td></tr>`).join('')}</tbody></table></div></article>`;
+   return `<article class="panel-card roster-card"><div class="roster-sort-hint">학번은 학년·반·번호가 합쳐진 5자리입니다. 열 제목을 눌러 정렬할 수 있습니다.</div><div class="roster-table-wrap"><table><thead><tr>${headers}<th>관리</th></tr></thead><tbody>${sorted.map((student) => `<tr><td>${esc(student.studentNumber || '학번 없음')}</td><td>${esc(student.name)}</td><td>${esc(student.projectName || '')}<small class="table-sub">${esc(student.className || '')}</small></td><td>${esc(student.teamName || '미배정')}</td><td><span class="state-badge ${student.disabled ? 'state-guide' : 'state-good'}">${student.disabled ? '사용 중지' : student.teamId ? '팀 연결됨' : '팀 대기'}</span></td><td><div class="roster-actions"><button type="button" class="icon-quiet" data-student-rename="${esc(student.id)}" aria-label="${esc(student.name)} 이름 수정">이름 수정</button><button type="button" class="icon-quiet ${student.disabled ? '' : 'delete-quiet'}" data-student-toggle="${esc(student.id)}" data-disabled="${student.disabled}" aria-label="${esc(student.name)} ${student.disabled ? '활성화' : '비활성화'}">${student.disabled ? '활성화' : '비활성화'}</button><button type="button" class="icon-quiet delete-quiet" data-student-delete="${esc(student.id)}" aria-label="${esc(student.name)} 삭제">삭제</button></div></td></tr>`).join('')}</tbody></table></div></article>`;
 }
 
 function openStudentRosterAction(action, student) {
@@ -1224,7 +1224,7 @@ function renderStudentTeamsManagerUnified() {
   const summary = canCreateTeam
     ? `<div class="class-detail-strip"><span>학급 학생 <strong>${students.length}명</strong></span><span>미배정 <strong>${unassigned.length}명</strong></span><span>현재 연구팀 <strong>${teams.length}팀</strong></span></div>`
     : `<p class="team-selection-guidance">${scope.teamId ? '선택 팀의 인원·입장 코드·배정 학생을 표시합니다.' : scope.allProjects ? '전체 프로젝트의 팀과 입장 코드를 통합해 표시합니다. 새 팀 편성은 상단에서 수업과 학급을 지정한 뒤 진행하세요.' : targetProject?.type === 'event' ? '학술제·프로젝트는 연구팀 단위로 운영됩니다. 팀을 선택하면 해당 팀 정보만 표시됩니다.' : '학급을 선택하면 학생 인원과 팀 편성 기능이 열립니다. 전체 학급 선택에서는 전체 팀 현황을 조회할 수 있습니다.'}</p>`;
-  const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">등록된 학생 ${students.length}명 중 미배정 학생을 팀에 배정합니다.</p>${summary}<details open class="team-create-details"><summary>＋ 연구팀 생성 및 입장 코드 발급</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><input name="name" required placeholder="연구팀 이름"><select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select><input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}" aria-label="팀 설정 인원"><fieldset class="team-student-picker"><legend>팀원 한 번에 선택 <span>최대 <b data-team-capacity>${Math.min(3, selectedClass.membersAllowed || 3)}</b>명</span></legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong>${student.homeClassName ? `<small>원반 ${esc(student.homeClassName)}</small>` : ''}</span></label>`).join('') || '<p class="empty-state">배정할 수 있는 미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="primary-button">선택한 학생으로 팀 생성 <span>→</span></button><small>체크박스로 여러 학생을 선택할 수 있습니다. 한 팀의 정원은 선택한 학급 설정을 넘을 수 없습니다.</small></form></details></article>` : summary;
+  const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">등록된 학생 ${students.length}명 중 미배정 학생을 팀에 배정합니다.</p>${summary}<details open class="team-create-details"><summary>＋ 연구팀 생성 및 입장 코드 발급</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><input name="name" required placeholder="연구팀 이름"><select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select><input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}" aria-label="팀 설정 인원"><fieldset class="team-student-picker"><legend>팀원 한 번에 선택 <span>최대 <b data-team-capacity>${Math.min(3, selectedClass.membersAllowed || 3)}</b>명</span></legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">배정할 수 있는 미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="primary-button">선택한 학생으로 팀 생성 <span>→</span></button><small>체크박스로 여러 학생을 선택할 수 있습니다. 한 팀의 정원은 선택한 학급 설정을 넘을 수 없습니다.</small></form></details></article>` : summary;
   return `<section class="team-management-workspace">${createPanel}<div class="team-room-toolbar"><div><h2>${scope.teamId ? '선택한 연구팀' : scope.allProjects ? '전체 프로젝트 연구팀' : scope.project?.type === 'event' ? `${esc(scope.project.name)} · 등록 연구팀` : `${esc(scope.project?.name || '')}${selectedClass ? ` · ${esc(selectedClass.name)}` : ' · 전체 학급'} 연구팀`}</h2><p>${scope.allProjects ? '프로젝트별 팀 정보와 학생 입장 코드를 한곳에서 관리합니다.' : '연구팀 정보와 입장 코드를 확인하고 팀원을 편성합니다.'}</p></div><span class="student-count-pill team-result-count">${teams.length}팀</span><label class="team-room-search"><span>연구팀 찾기</span><input id="teamRoomSearch" type="search" value="${esc(teamRoomSearchValue)}" placeholder="팀명, 주제, 팀원 검색"></label><label class="team-room-sort"><span>정렬</span><select id="teamRoomSort"><option value="topic" ${teamRoomSortMode === 'topic' ? 'selected' : ''}>연구 주제순</option><option value="name" ${teamRoomSortMode === 'name' ? 'selected' : ''}>팀 이름순</option><option value="stage" ${teamRoomSortMode === 'stage' ? 'selected' : ''}>연구 단계순</option></select></label><button type="button" class="small-outline team-topic-sort" id="teamTopicSort" aria-label="정렬 방향 변경">${teamTopicSortDirection === 'desc' ? '내림차순 ↓' : '오름차순 ↑'}</button></div><div class="managed-team-list">${sortedTeams.map(roomTeamCard).join('') || '<p class="empty-state">선택한 범위에 연구팀이 없습니다.</p>'}</div></section>`;
 }
 
@@ -2201,6 +2201,8 @@ function renderRosterPreviewPanel() {
 
   const previewSummary = $('.roster-preview-summary', panel);
   if (previewSummary) previewSummary.innerHTML = `<span>확인할 학생 ${importRows.length}명</span>`;
+  const previewHelp = $('.roster-preview-heading p', panel);
+  if (previewHelp) previewHelp.textContent = '학번은 학년·반·번호를 합친 5자리입니다. 예: 3학년 2반 15번은 30215입니다.';
   $('#rosterPreviewClass', panel)?.closest('label')?.remove();
   const previewTable = $('.roster-preview-table', panel);
   if (previewTable) {
@@ -2221,7 +2223,7 @@ function renderRosterPreviewPanel() {
     if (!chosen.length || !rosterPreview.targetClassId) return;
     button.disabled = true; button.textContent = '학생을 등록하고 있어요…';
     try {
-      const rows = chosen.map((row) => ({ project: rosterPreview.project.id, class: rosterPreview.targetClassId, homeClassName: row.homeClassName || row.classLabel || '', studentNumber: row.studentNumber, name: row.name, __row: row.row, __sheet: row.sheet }));
+      const rows = chosen.map((row) => ({ project: rosterPreview.project.id, class: rosterPreview.targetClassId, studentNumber: row.studentNumber, name: row.name, __row: row.row, __sheet: row.sheet }));
       const response = await api('/api/teacher/students/bulk', { method: 'POST', body: JSON.stringify({ rows }) });
       rosterPreview = null; await refreshData(); studentsData = await api('/api/teacher/students'); renderView('students'); toast(`${response.count}명을 ${targetClass?.name || '선택 학급'}에 등록했습니다.`);
     } catch (error) {
@@ -2295,14 +2297,17 @@ function bindStudents() {
     renderView('students');
   }));
   const bulkForm = $('#bulkStudentForm');
+  const singleForm = $('#singleStudentForm');
   const rosterHelp = $('.muted-copy', bulkForm?.parentElement || document);
   if (rosterHelp) rosterHelp.textContent = '나이스에서 과목 출석부(xlsx)를 업로드해주세요.';
-  const singleForm = $('#singleStudentForm');
-  if (singleForm && !$('[name="homeClassName"]', singleForm)) {
-    const label = document.createElement('label'); label.textContent = '학생 원반 (선택)';
-    const input = document.createElement('input'); input.name = 'homeClassName'; input.placeholder = '예: 3학년 11반';
-    label.append(input); $('button[type="submit"], button:not([type])', singleForm)?.before(label);
-  }
+  const singleHeading = singleForm?.closest('.panel-card')?.querySelector('h2');
+  if (singleHeading) singleHeading.textContent = '학생 개별 등록';
+  const bulkPaste = $('[name="rosterText"]', bulkForm);
+  if (bulkPaste) bulkPaste.placeholder = '학번,이름\n30215,학생A\n31026,학생B';
+  const singleNumberInput = $('[name="studentNumber"]', singleForm);
+  if (singleNumberInput) { singleNumberInput.inputMode = 'numeric'; singleNumberInput.maxLength = 5; singleNumberInput.pattern = '[0-9]{5}'; singleNumberInput.placeholder = '예: 30215'; }
+  const studentNumberLabel = singleNumberInput?.closest('label');
+  if (studentNumberLabel && !$('.student-number-hint', studentNumberLabel)) studentNumberLabel.insertAdjacentHTML('beforeend', '<small class="student-number-hint">5자리 학번 · 3학년 2반 15번은 30215</small>');
   $('#quickClassForm')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = Object.fromEntries(new FormData(event.currentTarget));
@@ -2370,6 +2375,7 @@ function bindStudents() {
   $$('#singleStudentForm [name="projectId"], #bulkStudentForm [name="projectId"]').forEach((select) => select.addEventListener('change', () => updateClassOptions(select.closest('form'), select.value)));
   $('#singleStudentForm').addEventListener('submit', async (event) => {
     event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget));
+    if (!/^\d{5}$/.test(String(form.studentNumber || ''))) { toast('학번은 학년·반·번호를 합친 숫자 5자리로 입력해 주세요. 예: 3학년 2반 15번은 30215입니다.'); return; }
     try { await api('/api/teacher/students', { method: 'POST', body: JSON.stringify(form) }); await refreshData(); studentsData = await api('/api/teacher/students'); renderView('students'); toast('학생 명단에 추가했습니다. 연구팀 편성 탭의 학급별 인원도 갱신됐습니다.'); }
     catch (error) { toast(error.message); }
   });
@@ -2413,11 +2419,12 @@ function bindStudents() {
       openStudentRosterAction(action, student);
     });
   }
-  $('#exportAccounts').addEventListener('click', () => downloadCsv('student-roster.csv', [['수업', '수업 운영 학급', '학생 원반', '번호', '이름', '연구팀', '상태'], ...filterStudentsBySelection(studentsData?.students || []).map((item) => [item.projectName, item.className, item.homeClassName, item.studentNumber, item.name, item.teamName, item.teamStatus])]));
+  $('#exportAccounts').addEventListener('click', () => downloadCsv('student-roster.csv', [['수업', '수업 운영 학급', '학번', '이름', '연구팀', '상태'], ...filterStudentsBySelection(studentsData?.students || []).map((item) => [item.projectName, item.className, item.studentNumber, item.name, item.teamName, item.teamStatus])]));
 }
 
 function bindTeamAdmin() {
   bindTeamDeleteActions();
+  $$('.team-student-option small').forEach((node) => node.remove());
   $('#teamRoomSearch')?.addEventListener('input', (event) => {
     teamRoomSearchValue = event.target.value;
     const query = teamRoomSearchValue.trim().toLocaleLowerCase();
