@@ -73,10 +73,21 @@ function renderReview(parsed, studentName = '') {
 function removeUnknownSection(text) {
   const output = [];
   let skipping = false;
-  for (const line of String(text || '').split('\n')) {
+  const lines = String(text || '').split('\n');
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     const plain = line.trim().replace(/^\*\*|\*\*$/g, '').replace(/^#+\s*/, '').replace(/[:：]$/, '').trim();
     if (/^아직\s*확인하지\s*못한\s*부분/.test(plain)) { skipping = true; continue; }
-    if (skipping && !plain) { skipping = false; continue; }
+    if (skipping && !plain) {
+      let next = index + 1;
+      while (next < lines.length && !lines[next].trim()) next += 1;
+      const nextLine = lines[next] || '';
+      const nextHeading = nextLine.trim().replace(/^\*\*|\*\*$/g, '').replace(/^#+\s*/, '').replace(/[:：]$/, '').trim();
+      const isNextSection = /^(적합한 점|보완이 필요한 점|다음 점검 질문|마무리|마무리 문장)$/.test(nextHeading);
+      const isListItem = /^(?:[-*•]|\d+[.)])\s*/.test(nextLine.trim());
+      if (!isNextSection && !isListItem) skipping = false;
+      if (skipping) continue;
+    }
     if (skipping && /^(적합한 점|보완이 필요한 점|다음 점검 질문|마무리|마무리 문장)$/.test(plain)) skipping = false;
     if (!skipping) output.push(line);
   }
@@ -111,11 +122,11 @@ export function formatTopicReview(raw, studentName = '') {
   const sections = { intro: [], fit: [], improvements: [], nextQuestions: [], closing: [] };
   let active = 'intro';
   for (const line of lines) {
-    const heading = line.replace(/^#{1,4}\s*/, '').replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').trim();
-    if (/^적합한 점$/.test(heading)) { active = 'fit'; continue; }
-    if (/^보완이 필요한 점$/.test(heading)) { active = 'improvements'; continue; }
-    if (/^다음 점검 질문$/.test(heading)) { active = 'nextQuestions'; continue; }
-    if (/^(마무리|마무리 문장|연구 계획 단계에서 이어서 살펴볼 내용)$/.test(heading)) { active = 'closing'; continue; }
+    const heading = line.replace(/^#{1,4}\s*/, '').replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').replace(/[（(].*?[）)]/g, '').trim();
+    if (/^적합한 점/.test(heading)) { active = 'fit'; continue; }
+    if (/^보완이 필요한 점/.test(heading)) { active = 'improvements'; continue; }
+    if (/^다음 점검 질문/.test(heading)) { active = 'nextQuestions'; continue; }
+    if (/^(마무리|마무리 문장|연구 계획 단계에서 이어서 살펴볼 내용)/.test(heading)) { active = 'closing'; continue; }
     const isListItem = /^(?:[-*•]|\d+[.)])\s*/.test(line);
     if ((active === 'intro' && sections.intro.length && !isListItem) || (active === 'nextQuestions' && !isListItem)) active = 'closing';
     sections[active].push(line.replace(/^(?:[-*•]|\d+[.)])\s*/, ''));

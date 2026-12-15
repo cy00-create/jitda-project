@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { ensureTopicReviewHasSections } from '../_shared/topic-review-format.mjs';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -79,7 +80,7 @@ async function studentWorkspace(request: Request) {
   if (projectError || !project) throw new Error('수업 정보를 확인하지 못했습니다.');
   const [{ data: classItem }, { data: allMembers }, { data: materials }, { data: attachments }] = await Promise.all([
     service.from('classes').select('id, name').eq('id', team.class_id).maybeSingle(),
-    service.from('team_members').select('id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('team_id', team.id),
+    service.from('team_members').select('id, roster_id, display_name, student_number, representative, student_roster(display_name, student_number, disabled)').eq('team_id', team.id),
     service.from('materials').select('id, name, scope, access, project_id, team_id, storage_path, metadata, updated_at').eq('owner_id', project.owner_id).eq('access', 'student'),
     service.from('attachments').select('id, filename, storage_path, mime_type, created_at').eq('team_id', team.id)
   ]);
@@ -100,16 +101,26 @@ async function studentWorkspace(request: Request) {
     studentNumber: item.student_roster?.student_number || item.student_number || '', representative: Boolean(item.representative)
   }));
   const projectSettings = project?.metadata?.settings || { questionLimit: 30, followupLimit: 5, saveHistory: true };
-  const chatMessages = (messages || []).map((message: any) => ({
-    id: message.id, role: message.role, content: message.content, authorId: message.author_id,
-    authorName: message.metadata?.authorName || (message.role === 'user' ? rosterMember.display_name : '탐구결'),
-    studentNumber: message.metadata?.studentNumber || '', createdAt: message.created_at,
-    conversationId: message.metadata?.conversationId || 'default', replyToMessageId: message.metadata?.replyToMessageId || null,
-    attachments: message.metadata?.attachments || [], sources: message.metadata?.sources || [],
-    understandingLevel: message.metadata?.understandingLevel || '', coachingStep: message.metadata?.coachingStep || '',
-    coachingGate: Boolean(message.metadata?.coachingGate), contextGate: Boolean(message.metadata?.contextGate),
-    stage: message.metadata?.stage || null, quotaStage: message.metadata?.quotaStage || null, stageKeys: message.metadata?.stageKeys || []
-  }));
+  const chatMessages = (messages || []).map((message: any) => {
+    const isTopicReview = Boolean(message.metadata?.topicReview);
+    const reviewingMember = isTopicReview
+      ? (allMembers || []).find((item: any) => item.id === message.metadata?.reviewingMemberId || item.roster_id === message.metadata?.reviewingStudentId)
+      : null;
+    const reviewingName = reviewingMember?.student_roster?.display_name || reviewingMember?.display_name || '';
+    return {
+      id: message.id, role: message.role,
+      content: isTopicReview ? ensureTopicReviewHasSections(message.content, reviewingName) : message.content,
+      authorId: message.author_id,
+      authorName: message.metadata?.authorName || (message.role === 'user' ? rosterMember.display_name : '탐구결'),
+      studentNumber: message.metadata?.studentNumber || '', createdAt: message.created_at,
+      conversationId: message.metadata?.conversationId || 'default', replyToMessageId: message.metadata?.replyToMessageId || null,
+      attachments: message.metadata?.attachments || [], sources: message.metadata?.sources || [],
+      understandingLevel: message.metadata?.understandingLevel || '', coachingStep: message.metadata?.coachingStep || '',
+      coachingGate: Boolean(message.metadata?.coachingGate), contextGate: Boolean(message.metadata?.contextGate),
+      stage: message.metadata?.stage || null, quotaStage: message.metadata?.quotaStage || null, stageKeys: message.metadata?.stageKeys || [],
+      topicReview: isTopicReview
+    };
+  });
   return {
     registrationRequired: false,
     project: { id: team.project_id, name: project?.name || '', year: project?.metadata?.year || '', settings: projectSettings },

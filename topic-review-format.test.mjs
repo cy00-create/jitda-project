@@ -77,3 +77,12 @@ test('모든 연구 단계 응답에서 미확인 섹션을 제거한다', () =>
   const cleaned = removeUnconfirmedSection('현재 주제를 검토했습니다.\n\n**아직 확인하지 못한 부분(추정하지 않음)**\n- 측정 도구\n- 반복 횟수\n\n다음 단계의 자료를 살펴보겠습니다.');
   assert.equal(cleaned, '현재 주제를 검토했습니다.\n\n다음 단계의 자료를 살펴보겠습니다.');
 });
+
+test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {
+  const recovered = ensureTopicReviewHasSections('**적합한 점**\n\n**보완이 필요한 점**\n\n**다음 점검 질문(우선 1~2개부터 답해 주세요)**', '민지');
+  assert.match(recovered, /^민지 학생,/);
+  assert.match(recovered, /\*\*적합한 점\*\*\n•/);
+  assert.match(recovered, /\*\*보완이 필요한 점\*\*\n•/);
+  assert.match(recovered, /\*\*다음 점검 질문\*\*\n•/);
+  assert.doesNotMatch(recovered, /다음 점검 질문\(/);
+});
