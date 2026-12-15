@@ -1230,7 +1230,7 @@ function renderStudentTeamsManagerUnified() {
     ? `<div class="class-detail-strip"><span>학급 학생 <strong>${students.length}명</strong></span><span>미배정 <strong>${unassigned.length}명</strong></span><span>현재 연구팀 <strong>${teams.length}팀</strong></span></div>`
     : `<p class="team-selection-guidance">${scope.teamId ? '선택 팀의 인원·입장 코드·배정 학생을 표시합니다.' : scope.allProjects ? '전체 프로젝트의 팀과 입장 코드를 통합해 표시합니다. 새 팀 편성은 상단에서 수업과 학급을 지정한 뒤 진행하세요.' : targetProject?.type === 'event' ? '학술제·프로젝트는 연구팀 단위로 운영됩니다. 팀을 선택하면 해당 팀 정보만 표시됩니다.' : '학급을 선택하면 학생 인원과 팀 편성 기능이 열립니다. 전체 학급 선택에서는 전체 팀 현황을 조회할 수 있습니다.'}</p>`;
   const batchFields = fieldOptions.map((field) => `<label class="team-batch-field"><span>${esc(field)}</span><span class="team-batch-count-control"><input type="number" name="teamCount_${esc(field)}" min="0" max="30" value="0" aria-label="${esc(field)} 팀 수"><small>팀</small></span></label>`).join('');
-  const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">분야별 팀 수와 팀당 인원을 한 번에 정하세요. 미배정 학생을 학번순으로 배정하고 분야·번호로 팀 이름과 입장 코드를 자동 발급합니다. 개설 뒤 이름과 팀원은 개별 수정할 수 있습니다.</p><p class="team-category-note">학술대회 분류는 주최별로 다릅니다. 여기는 학교 연구용 큰 분야로 묶었습니다. <a href="https://www.societyforscience.org/isef/categories-and-subcategories/" target="_blank" rel="noopener">ISEF 2026 공식 분류는 22개 분야</a>입니다.</p>${summary}<form class="team-batch-form" id="teamBatchForm" data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><div class="team-batch-size-control"><label>팀당 최대 인원<input type="number" name="teamSize" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><p>미배정 학생 ${unassigned.length}명 · 학생은 학번순 배정 · 마지막 팀은 남은 인원만 배정</p></div><div class="team-batch-fields">${batchFields}</div><p class="team-batch-total" id="teamBatchTotal">개설 팀 0팀 · 배정 예정 0명</p><button type="submit" class="primary-button">분야별 팀 일괄 개설 및 코드 발급</button><p class="team-batch-status" id="teamBatchStatus" role="status" aria-live="polite"></p></form><details class="team-create-details team-create-manual"><summary>팀 하나씩 직접 편성</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><label>팀명<input name="name" required placeholder="예: 화학 1팀"></label><label>연구 분야<select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select></label><label>팀당 최대 인원<input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><fieldset class="team-student-picker"><legend>팀원 선택 · 최대 ${selectedClass.membersAllowed || 12}명</legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="small-outline">팀 하나 개설</button></form></details></article>` : summary;
+  const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">분야별 팀 수와 팀당 정원을 지정해 빈 팀과 입장 코드만 먼저 개설합니다. 학생은 아래 팀 목록의 ‘팀원 편성’에서 따로 배정하고, 팀 이름은 나중에 수정할 수 있습니다.</p>${summary}<form class="team-batch-form" id="teamBatchForm" data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><div class="team-batch-size-control"><label>팀당 최대 인원<input type="number" name="teamSize" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><p>미배정 학생 ${unassigned.length}명 · 팀만 개설되며 학생은 자동 배정하지 않습니다.</p></div><div class="team-batch-fields">${batchFields}</div><p class="team-batch-total" id="teamBatchTotal">개설 팀 0팀 · 학생 배정 없음</p><button type="submit" class="primary-button">분야별 빈 팀 개설 및 코드 발급</button><p class="team-batch-status" id="teamBatchStatus" role="status" aria-live="polite"></p></form><details class="team-create-details team-create-manual"><summary>팀 하나씩 직접 편성</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><label>팀명<input name="name" required placeholder="예: 화학 1팀"></label><label>연구 분야<select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select></label><label>팀당 최대 인원<input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><fieldset class="team-student-picker"><legend>팀원 선택 · 최대 ${selectedClass.membersAllowed || 12}명</legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="small-outline">팀 하나 개설</button></form></details></article>` : summary;
   return `<section class="team-management-workspace">${createPanel}<div class="team-room-toolbar"><div><h2>${scope.teamId ? '선택한 연구팀' : scope.allProjects ? '전체 프로젝트 연구팀' : scope.project?.type === 'event' ? `${esc(scope.project.name)} · 등록 연구팀` : `${esc(scope.project?.name || '')}${selectedClass ? ` · ${esc(selectedClass.name)}` : ' · 전체 학급'} 연구팀`}</h2><p>${scope.allProjects ? '프로젝트별 팀 정보와 학생 입장 코드를 한곳에서 관리합니다.' : '연구팀 정보와 입장 코드를 확인하고 팀원을 편성합니다.'}</p></div><span class="student-count-pill team-result-count">${teams.length}팀</span><label class="team-room-search"><span>연구팀 찾기</span><input id="teamRoomSearch" type="search" value="${esc(teamRoomSearchValue)}" placeholder="팀명, 주제, 팀원 검색"></label><label class="team-room-sort"><span>정렬</span><select id="teamRoomSort"><option value="topic" ${teamRoomSortMode === 'topic' ? 'selected' : ''}>연구 주제순</option><option value="name" ${teamRoomSortMode === 'name' ? 'selected' : ''}>팀 이름순</option><option value="stage" ${teamRoomSortMode === 'stage' ? 'selected' : ''}>연구 단계순</option></select></label><button type="button" class="small-outline team-topic-sort" id="teamTopicSort" aria-label="정렬 방향 변경">${teamTopicSortDirection === 'desc' ? '내림차순 ↓' : '오름차순 ↑'}</button></div><div class="managed-team-list">${sortedTeams.map(roomTeamCard).join('') || '<p class="empty-state">선택한 범위에 연구팀이 없습니다.</p>'}</div></section>`;
 }
 
@@ -2481,10 +2481,8 @@ function bindTeamAdmin() {
     const countInputs = $$('[name^="teamCount_"]', batchForm);
     const updateBatchTotal = () => {
       const count = countInputs.reduce((sum, input) => sum + Math.max(0, Number(input.value) || 0), 0);
-      const capacity = Math.max(1, Number(sizeInput?.value) || 1);
-      const seats = Math.min(availableStudents.length, count * capacity);
       const total = $('#teamBatchTotal', batchForm);
-      if (total) total.textContent = `개설 팀 ${count}팀 · 배정 예정 ${seats}명 · 미배정 ${Math.max(0, availableStudents.length - seats)}명 남음`;
+      if (total) total.textContent = `개설 팀 ${count}팀 · 학생 배정 없음`;
     };
     countInputs.forEach((input) => input.addEventListener('input', updateBatchTotal));
     sizeInput?.addEventListener('input', updateBatchTotal);
@@ -2500,23 +2498,17 @@ function bindTeamAdmin() {
       const button = $('button[type="submit"]', batchForm);
       if (!plan.length) { if (status) status.textContent = '개설할 분야의 팀 수를 입력해 주세요.'; return; }
       if (plan.length > 30) { if (status) status.textContent = '한 번에 개설할 수 있는 팀은 최대 30개입니다.'; return; }
-      if (availableStudents.length < plan.length) { if (status) status.textContent = `팀마다 최소 1명이 필요합니다. 미배정 학생은 ${availableStudents.length}명입니다.`; return; }
-      let cursor = 0;
-      const teamSpecs = plan.map((item) => {
-        const members = availableStudents.slice(cursor, cursor + item.capacity);
-        cursor += members.length;
-        return { ...item, studentIds: members.map((student) => student.id) };
-      });
-      button.disabled = true; button.textContent = '팀과 입장 코드를 만들고 있습니다…';
+      const teamSpecs = plan.map((item) => ({ ...item, studentIds: [] }));
+      button.disabled = true; button.textContent = '빈 팀과 입장 코드를 만들고 있습니다…';
       if (status) status.textContent = `${teamSpecs.length}개 팀을 일괄 개설 중입니다.`;
       try {
         const result = await api('/api/teacher/teams/bulk', { method: 'POST', body: JSON.stringify({ projectId: batchForm.dataset.projectId, classId: batchForm.dataset.classId, teams: teamSpecs }) });
         await refreshData();
         studentsData = await api('/api/teacher/students');
         renderView('students');
-        toast(`${result.count || result.teams?.length || teamSpecs.length}개 연구팀을 개설했습니다. 팀마다 입장 코드가 발급됐습니다.`);
+        toast(`${result.count || result.teams?.length || teamSpecs.length}개 빈 팀을 개설했습니다. 아래에서 학생을 직접 배정해 주세요.`);
       } catch (error) {
-        button.disabled = false; button.textContent = '분야별 팀 일괄 개설 및 코드 발급';
+        button.disabled = false; button.textContent = '분야별 빈 팀 개설 및 코드 발급';
         if (status) status.textContent = error.message || '팀 일괄 개설을 완료하지 못했습니다.';
         toast(error.message || '팀 일괄 개설을 완료하지 못했습니다.');
       }
