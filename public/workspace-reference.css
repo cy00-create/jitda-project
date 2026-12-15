@@ -1973,6 +1973,27 @@ body:not(.student-mode) #appShell .course-list-edit-form label{display:grid;gap:
 body:not(.student-mode) #appShell .course-list-edit-form input,body:not(.student-mode) #appShell .course-list-edit-form select{width:100%;min-height:38px;padding:8px 10px;border:1px solid #d7e2ed;border-radius:7px;background:#fff;color:#294967;font:inherit;font-size:12px}
 body:not(.student-mode) #appShell .course-list-edit-actions{display:flex;justify-content:flex-end;gap:8px}
 body:not(.student-mode) #appShell .course-list-edit-actions button{min-height:38px;padding:0 12px;font-size:11px}
+body:not(.student-mode) #appShell .team-category-note{margin:0 0 14px;padding:10px 12px;border:1px solid #dce8f4;border-radius:8px;background:#f5f9fd;color:#526c86;font-size:11px;line-height:1.55}
+body:not(.student-mode) #appShell .team-category-note a{color:#245f9b;text-decoration:underline;text-underline-offset:2px}
+body:not(.student-mode) #appShell .team-batch-form{display:grid;gap:14px}
+body:not(.student-mode) #appShell .team-batch-size-control{display:flex;align-items:end;justify-content:space-between;gap:16px;padding:13px;border:1px solid #e0e9f2;border-radius:10px;background:#f8fbfe}
+body:not(.student-mode) #appShell .team-batch-size-control label{display:grid;gap:6px;min-width:150px;color:#405d7c;font-size:12px;font-weight:700}
+body:not(.student-mode) #appShell .team-batch-size-control input,.team-batch-field input{min-height:40px;padding:8px 10px;border:1px solid #d4e0ed;border-radius:8px;background:#fff;color:#234667;font:inherit;font-size:14px}
+body:not(.student-mode) #appShell .team-batch-size-control p{margin:0;color:#647b93;font-size:12px;line-height:1.5}
+body:not(.student-mode) #appShell .team-batch-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+body:not(.student-mode) #appShell .team-batch-field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;padding:8px 10px;border:1px solid #e1eaf3;border-radius:9px;background:#fff;color:#355675;font-size:12px;font-weight:700}
+body:not(.student-mode) #appShell .team-batch-count-control{display:flex;align-items:center;gap:5px}
+body:not(.student-mode) #appShell .team-batch-field input{width:60px;min-height:36px;padding:5px 7px;text-align:center}
+body:not(.student-mode) #appShell .team-batch-field small{color:#72869b;font-size:10px}
+body:not(.student-mode) #appShell .team-batch-total{margin:0;color:#345b80;font-size:12px;font-weight:700}
+body:not(.student-mode) #appShell .team-batch-status{min-height:16px;margin:0;color:#a24537;font-size:12px;line-height:1.5}
+body:not(.student-mode) #appShell .team-batch-form>button{justify-self:start;min-height:42px;padding:0 16px}
+body:not(.student-mode) #appShell .team-batch-form>button:disabled{opacity:.65;cursor:wait}
+body:not(.student-mode) #appShell .team-create-manual{margin-top:14px;border-top:1px solid #e4ebf3;padding-top:12px}
+body:not(.student-mode) #appShell .team-create-manual summary{color:#54708b;font-size:12px}
+body:not(.student-mode) #appShell .team-create-manual form{display:grid;gap:10px}
+body:not(.student-mode) #appShell .team-create-manual form>input,body:not(.student-mode) #appShell .team-create-manual form>select{min-height:40px;padding:8px 10px;border:1px solid #d4dfeb;border-radius:8px;background:#fff;color:#2d4d6c;font:inherit;font-size:13px}
+@media(max-width:760px){body:not(.student-mode) #appShell .team-batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.student-mode) #appShell .team-batch-size-control{align-items:stretch;flex-direction:column}}
 @media(max-width:600px){body:not(.student-mode) #appShell .course-list-section{margin-top:22px}body:not(.student-mode) #appShell .course-list-card{padding:14px}}
 
 body:not(.student-mode) #appShell .class-setup-grid{display:grid;grid-template-columns:minmax(0,1fr);max-width:none;align-items:stretch;gap:16px;margin:18px 0 24px}

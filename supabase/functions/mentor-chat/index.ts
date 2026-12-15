@@ -385,6 +385,87 @@ async function teacherMaterialAction(request: Request, body: any, action: string
     return response(200, { ok: true, draftId: saveResult.data.id });
   }
 
+  if (action === 'create-team-batch') {
+    const projectId = String(body.projectId || '');
+    const classId = String(body.classId || '');
+    const inputTeams = Array.isArray(body.teams) ? body.teams : [];
+    if (!inputTeams.length || inputTeams.length > 30) return fail(400, '한 번에 1~30개 팀을 개설할 수 있습니다.');
+    const { data: project, error: projectError } = await service.from('projects').select('id, owner_id').eq('id', projectId).maybeSingle();
+    if (projectError || project?.owner_id !== user.id) return fail(403, '수업을 개설한 교사만 연구팀을 편성할 수 있습니다.');
+    const { data: classRow, error: classError } = await service.from('classes').select('id, metadata').eq('id', classId).eq('project_id', projectId).maybeSingle();
+    if (classError || !classRow) return fail(404, '수업에 속한 학급을 찾지 못했습니다.');
+    const allowedFields = ['물리', '화학', '생명', '지구과학', '정보', '융합', '환경', '기타'];
+    const capacityLimit = Math.max(1, Number(classRow.metadata?.membersAllowed) || 5);
+    const specs = inputTeams.map((item: any) => ({
+      name: String(item.name || '').trim().slice(0, 80),
+      field: String(item.field || '기타'),
+      capacity: Math.max(1, Math.min(capacityLimit, Number(item.capacity) || 1)),
+      studentIds: Array.isArray(item.studentIds) ? [...new Set(item.studentIds.map(String))] : []
+    }));
+    if (specs.some((item) => !item.name || !allowedFields.includes(item.field) || !item.studentIds.length || item.studentIds.length > item.capacity)) return fail(400, '팀 이름·분야·학생 배정·팀 정원을 확인해 주세요.');
+    const flattenedIds = specs.flatMap((item) => item.studentIds);
+    if (new Set(flattenedIds).size !== flattenedIds.length) return fail(409, '한 학생을 두 팀에 중복 배정하려고 합니다. 학생 목록을 다시 확인해 주세요.');
+    const { data: students, error: studentError } = await service.from('student_roster').select('id, display_name, student_number, project_id, class_id, disabled').in('id', flattenedIds);
+    if (studentError || (students || []).length !== flattenedIds.length || students.some((item) => item.project_id !== projectId || item.class_id !== classId || item.disabled)) return fail(409, '선택된 학생 중 학급이 다르거나 비활성 상태인 학생이 있습니다.');
+    const { data: memberships, error: membershipError } = await service.from('team_members').select('roster_id').in('roster_id', flattenedIds);
+    if (membershipError) return fail(503, `기존 학생 배정을 확인하지 못했습니다: ${membershipError.message}`);
+    if (memberships?.length) return fail(409, '선택된 학생 중 이미 팀에 배정된 학생이 있습니다. 학생 배정 현황을 새로고침해 주세요.');
+    const { data: existingTeams, error: existingError } = await service.from('teams').select('name').eq('project_id', projectId).eq('class_id', classId);
+    if (existingError) return fail(503, `기존 팀 이름을 확인하지 못했습니다: ${existingError.message}`);
+    const existingNames = new Set((existingTeams || []).map((item) => item.name.toLocaleLowerCase()));
+    const nextByField = new Map<string, number>();
+    for (const existing of existingTeams || []) {
+      const match = String(existing.name).match(/^(물리|화학|생명|지구과학|정보|융합|환경|기타)\s+(\d+)팀$/);
+      if (match) nextByField.set(match[1], Math.max(nextByField.get(match[1]) || 0, Number(match[2])));
+      existingNames.add(String(existing.name).toLocaleLowerCase());
+    }
+    for (const spec of specs) {
+      let number = nextByField.get(spec.field) || 0;
+      let generated = '';
+      do { number += 1; generated = `${spec.field} ${number}팀`; } while (existingNames.has(generated.toLocaleLowerCase()));
+      spec.name = generated;
+      nextByField.set(spec.field, number);
+      existingNames.add(generated.toLocaleLowerCase());
+    }
+    if (new Set(specs.map((item) => item.name.toLocaleLowerCase())).size !== specs.length) return fail(409, '생성할 팀 이름이 겹칩니다. 팀 수 입력을 다시 확인해 주세요.');
+
+    const studentsById = new Map(students.map((item) => [item.id, item]));
+    const createdIds: string[] = [];
+    const createdTeams: any[] = [];
+    try {
+      for (const spec of specs) {
+        const now = new Date().toISOString();
+        const { data: team, error: teamError } = await service.from('teams').insert({
+          project_id: projectId, class_id: classId, name: spec.name, topic: '미정', research_type: '미정', status: 'approved',
+          metadata: { field: spec.field, expectedCapacity: spec.capacity, profileSetupCompleted: false, stage: { current: '단계 확인 중', confidence: 0, reason: '대화와 연구 자료가 등록되면 연구 단계를 확인합니다.', updatedAt: now, source: 'ai' }, stageHistory: [], unresolved: '' }
+        }).select('id, name').single();
+        if (teamError || !team) throw new Error(`“${spec.name}” 팀 생성 실패: ${teamError?.message || '응답이 없습니다.'}`);
+        createdIds.push(team.id);
+        let roomCode = '';
+        let roomError: any = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          roomCode = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[byte % 32]).join('');
+          const result = await service.from('team_access').insert({ team_id: team.id, room_code: roomCode, active: true, code_version: 1 });
+          roomError = result.error;
+          if (!roomError) break;
+        }
+        if (roomError) throw new Error(`“${spec.name}” 입장 코드 발급 실패: ${roomError.message}`);
+        const members = spec.studentIds.map((id: string, index: number) => {
+          const student = studentsById.get(id)!;
+          return { team_id: team.id, roster_id: id, display_name: student.display_name, student_number: student.student_number, representative: index === 0 };
+        });
+        const { error: memberError } = await service.from('team_members').insert(members);
+        if (memberError) throw new Error(`“${spec.name}” 팀원 저장 실패: ${memberError.message}`);
+        createdTeams.push({ id: team.id, name: team.name, field: spec.field, roomCode, memberCount: members.length });
+      }
+    } catch (error) {
+      if (createdIds.length) await service.from('teams').delete().in('id', createdIds);
+      return fail(400, `일괄 개설을 완료하지 못했습니다. 이번 요청으로 만든 팀은 정리했습니다. ${error instanceof Error ? error.message : ''}`);
+    }
+    for (const team of createdTeams) await service.from('activities').insert({ project_id: projectId, class_id: classId, team_id: team.id, actor_id: user.id, activity_type: 'team-created', message: `${team.name} 일괄 개설 · 팀원 ${team.memberCount}명 · 입장 코드 발급` });
+    return response(200, { teams: createdTeams, count: createdTeams.length });
+  }
+
   if (action === 'create-class') {
     const projectId = String(body.projectId || '');
     const name = String(body.name || '').trim().slice(0, 80);
@@ -552,7 +633,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
+    if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-team-batch', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
       return await teacherMaterialAction(request, body, String(body.action));
     }
     const { user, binding } = await authBinding(request);

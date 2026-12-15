@@ -876,6 +876,14 @@ export async function supabaseApi(path, options = {}) {
     await supabase.from('activities').insert({ project_id: projectId, class_id: classId, team_id: team.id, actor_id: user.id, activity_type: 'team-created', message: `${name} 연구팀 방 생성 · 입장 코드 발급` });
     return { handled: true, data: { team: { id: team.id, name, roomCode, roomActive: true } } };
   }
+  if (route === '/api/teacher/teams/bulk' && method === 'POST') {
+    const user = await currentProfile();
+    if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
+    const teams = Array.isArray(body.teams) ? body.teams : [];
+    if (!teams.length || teams.length > 30) throw fail('한 번에 1~30개 팀을 개설할 수 있습니다.');
+    const result = await invokeMentorFunction({ action: 'create-team-batch', projectId: body.projectId, classId: body.classId, teams });
+    return { handled: true, data: result };
+  }
   const teamRoute = route.match(/^\/api\/teacher\/teams\/([\w-]+)(?:\/(room|stage))?$/);
   if (teamRoute && method === 'PATCH' && !(teamRoute[2] === undefined && Array.isArray(body.studentIds))) {
     const user = await currentProfile();
