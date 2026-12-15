@@ -854,6 +854,14 @@ export async function supabaseApi(path, options = {}) {
     if (error) throw fail(error.message, 400);
     return { handled: true, data: { ok: true } };
   }
+  const unassignTeamRoute = route.match(/^\/api\/teacher\/teams\/([\w-]+)\/unassign-all$/);
+  if (unassignTeamRoute && method === 'POST') {
+    const user = await currentProfile();
+    const team = await teacherOwnedTeam(unassignTeamRoute[1], user.id);
+    const { data: removed, error } = await supabase.from('team_members').delete().eq('team_id', team.id).select('id');
+    if (error) throw fail(`「${team.name}」の学生割当を解除できませんでした: ${error.message}`, 400);
+    return { handled: true, data: { ok: true, removed: removed?.length || 0, teamName: team.name } };
+  }
   if (route === '/api/teacher/teams' && method === 'POST') {
     const user = await currentProfile();
     const projectId = String(body.projectId || '');

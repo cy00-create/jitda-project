@@ -2455,6 +2455,26 @@ function bindTeamAdmin() {
     const edit = document.createElement('button');
     edit.type = 'button'; edit.className = 'small-outline'; edit.dataset.teamEditOpen = team.id; edit.textContent = '팀 이름·분야 수정';
     actions.append(edit);
+    if (team.members?.length && !actions.querySelector('[data-team-unassign-all]')) {
+      const unassign = document.createElement('button');
+      unassign.type = 'button'; unassign.className = 'small-outline team-unassign-one';
+      unassign.dataset.teamUnassignAll = team.id; unassign.textContent = '학생 배정 풀기';
+      unassign.addEventListener('click', async () => {
+        if (!window.confirm(`「${team.name}」 팀에서 학생 ${team.members.length}명의 배정만 해제할까요? 팀과 입장 코드는 유지됩니다.`)) return;
+        unassign.disabled = true;
+        try {
+          const result = await api(`/api/teacher/teams/${encodeURIComponent(team.id)}/unassign-all`, { method: 'POST', body: '{}' });
+          await refreshData();
+          studentsData = await api('/api/teacher/students');
+          renderView('students');
+          toast(`「${team.name}」 팀에서 ${result.removed || 0}명의 배정을 해제했습니다. 팀과 입장 코드는 그대로예요.`);
+        } catch (error) {
+          unassign.disabled = false;
+          toast(error.message || '학생 배정을 해제하지 못했습니다.');
+        }
+      });
+      edit.insertAdjacentElement('afterend', unassign);
+    }
     const form = document.createElement('form');
     form.className = 'team-profile-edit'; form.dataset.teamEditForm = team.id; form.hidden = true;
     const nameLabel = document.createElement('label'); nameLabel.textContent = '팀 이름';
