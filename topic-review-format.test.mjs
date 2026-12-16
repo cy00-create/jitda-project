@@ -326,6 +326,12 @@ test('선택 후 답변의 발전 방향 제목과 이전 호칭도 앞 문장�
   assert.match(olderHeading, /\*\*일반고에서 가능한 발전 방향\*\*\n\n교실에서/);
 });
 
+test('원문 글머리표가 비어 있고 원문 링크가 다음 줄에 와도 같은 줄에 합친다', () => {
+  const answer = normalizeMentorAnswerText('• 연구 설명: 내용을 비교했습니다.\n• 우리 주제와 닮은 점: 전분 필름을 다룹니다.\n•\n\n원문: [작품 원문 열기](https://www.science.go.kr/example)');
+  assert.match(answer, /• 원문: \[작품 원문 열기\]\(https:\/\/www\.science\.go\.kr\/example\)/);
+  assert.doesNotMatch(answer, /•\n+원문:/);
+});
+
 test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 문단으로 분리한다', () => {
   const compact = '채민 학생, 참고작을 정리했습니다. 1.2025 화학 우수상 제목: 전분 필름 연구 공식 상세 설명: 흡착 성능과 물성을 비교했습니다. 원문: [작품](https://www.science.go.kr/example)';
   const normalized = normalizeMentorAnswerText(compact);
