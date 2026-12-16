@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
 import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
-import { formatMentorInline } from './public/mentor-markdown.mjs';
+import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -173,6 +173,18 @@ test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고
   assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
   assert.doesNotMatch(rendered, /<script>/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /\[\[RED\]\]/);
+});
+
+test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다시 문단으로 나눈다', () => {
+  const collapsed = '채민 학생, 참고작 탐색에 동의해 주셔서 감사합니다. 전국과학전람회 공식 자료를 바탕으로 우리 팀 주제와 관련된 작품을 찾아 정리했습니다. 아래 내용은 참고용 사례이며 연구 방향을 배우는 자료로 활용해 주세요. 1. 2025 · 화학 · 우수상 제목: 전분 종류에 따른 복합체 필름 연구 공식 상세 설명: 전분 종류별 성능과 물성을 비교한 연구입니다. 원문: [전분 필름 연구](https://www.science.go.kr/example) • 이 작품은 전분 종류에 따른 차이를 살펴봅니다. 새 연구 질문 방향 • 어떤 비교 기준이 새로울지 생각할 수 있습니다. 일반고 수준으로 발전시키기 • 학교에서 가능한 자료와 방법으로 범위를 좁힐 수 있습니다.';
+  const normalized = normalizeMentorAnswerText(collapsed);
+
+  assert.match(normalized, /\n+### 2025 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 종류/);
+  assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
+  assert.match(normalized, /\n\n\*\*원문:\*\* \[전분 필름 연구\]/);
+  assert.match(normalized, /\n• 이 작품은/);
+  assert.match(normalized, /\n+\*\*새 연구 질문 방향\*\*\n+•/);
+  assert.match(normalized, /\n+\*\*일반고 수준으로 발전시키기\*\*\n+•/);
 });
 
 test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 제거하고 실제 답변은 보존한다', () => {

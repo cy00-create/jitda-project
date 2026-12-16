@@ -4,6 +4,41 @@ function escapeHtml(value) {
   })[character]);
 }
 
+const MENTOR_SECTION_TITLES = [
+  '참고할 수 있는 점',
+  '새 연구 질문 방향',
+  '일반고 수준으로 발전시키기',
+  '연구 윤리',
+  '연구윤리',
+  '안전 사고',
+  '안전 유의 사항',
+  '적합한 점',
+  '보완이 필요한 점',
+  '다음 점검 질문'
+];
+
+export function normalizeMentorAnswerText(content) {
+  let text = String(content ?? '').replace(/\r\n?/g, '\n').replace(/\\n/g, '\n');
+
+  // Recover paragraph boundaries if the model put headings, source labels, and
+  // bullets on the same line instead of emitting Markdown newlines.
+  text = text.replace(/\s+(?=(?:\d+[.)]\s+20\d{2}\s*[·.-]|(?:제목|공식\s*상세\s*설명|원문)\s*[:：]))/g, '\n\n');
+  text = text.replace(/(^|\n\n?)[\t ]*\d+[.)]\s+(20\d{2}\s*[·.-][^\n]+)/g, '$1### $2');
+  text = text.replace(/(^|\n)(\s*)(제목|공식\s*상세\s*설명|원문)\s*[:：]/g, '$1$2**$3:**');
+  text = text.replace(/\s+(?=(?:[-*•]|\d+[.)])\s+)/g, '\n');
+
+  for (const title of MENTOR_SECTION_TITLES) {
+    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`(?<!^)\\s*(?:\\*\\*)?(${escaped})(?:\\*\\*)?(?=\\s*(?:[:：]|[-*•]|\\d+[.)]|$))`, 'g');
+    text = text.replace(pattern, '\n\n**$1**\n');
+  }
+
+  return text.replace(/\n[\t ]*\n(?:[\t ]*\n)+/g, '\n\n')
+    .replace(/[\t ]+\n/g, '\n')
+    .replace(/\n[\t ]+/g, '\n')
+    .trim();
+}
+
 export function formatMentorInline(text) {
   const links = [];
   const redPhrases = [];

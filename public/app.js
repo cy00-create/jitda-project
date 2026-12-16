@@ -1,7 +1,7 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
 import { supabaseApi } from './cloud-api.js?v=7';
 import { filterTeamsToScope, normalizeTeamScope } from './team-scope.mjs';
-import { formatMentorInline } from './mentor-markdown.mjs';
+import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
 let supabaseConnectionReady = false;
@@ -617,7 +617,7 @@ function jumpToStage(stage) {
 }
 
 function formatMentorAnswer(content) {
-  const lines = String(content || '').replace(/\r/g, '').split('\n');
+  const lines = normalizeMentorAnswerText(content).split('\n');
   const blocks = [];
   let paragraph = [];
   const flushParagraph = () => {
