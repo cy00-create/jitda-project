@@ -47,6 +47,11 @@ export function wantsScienceFairReferences(question, previousAssistantMessage = 
   return explicitYes || answerYes;
 }
 
+export function isScienceFairConsentPrompt(message) {
+  const text = String(message || '');
+  return /(?:동의|원하는지).{0,24}(?:확인|선택|먼저).{0,35}(?:아래|버튼|참고\s*사례|탐색)|(?:아래|버튼).{0,35}(?:동의|참고\s*사례|탐색)/i.test(text);
+}
+
 export function parseScienceFairSearchResults(html, queryTerm = '') {
   const results = [];
   const rows = String(html || '').match(/<tbody\b[^>]*class=["'][^"']*singlerow[^"']*["'][^>]*>[\s\S]*?<\/tbody>/gi) || [];

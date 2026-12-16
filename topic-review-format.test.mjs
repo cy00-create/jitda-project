@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
@@ -88,11 +88,17 @@ test('전람회 검색은 학생 동의 이후에만 실행하도록 의사를 �
   assert.equal(wantsScienceFairReferences('저는 균열과 방수성을 보고 싶어요.', offer), false);
   assert.equal(wantsScienceFairReferences('네, 찾아줘.', '어떤 물성이 가장 궁금하신가요?'), false);
   assert.equal(wantsScienceFairReferences('전국과학전람회 출품작에 전분 필름 관련한 주제 뭐뭐있었어?', '원하시면 전국과학전람회 출품작 관련 사례를 찾아볼까요?'), true);
+  assert.equal(wantsScienceFairReferences('네, 전국과학전람회 출품작 중 우리 팀의 연구 주제와 관련된 작품을 찾아 간단히 요약해 주세요. 이를 그대로 재현하지 않고 새 연구 질문이나 일반고에서 가능한 발전 방향도 제안해 주세요.', ''), true);
   assert.equal(wantsScienceFairReferences('전국과학전람회 출품작에 전분 필름 관련한 주제 뭐뭐있었어?', '팀 연구 맥락을 먼저 설명해 주세요.'), true);
   assert.equal(isAIProposedDirectionFollowup('네, 일반고 수준으로 발전시켜 주세요.', '원하시면 새 연구 질문 찾기 또는 일반고 수준으로 발전시키기 중 골라주세요.'), true);
   assert.equal(isAIProposedDirectionFollowup('네, 전람회 출품작 참고하기를 선택합니다.', '연구 주제를 더 발전시킬지 선택할 수 있어요.'), true);
   assert.equal(isAIProposedDirectionFollowup('현재 필름의 방수성을 측정하려면?', '주제 후보를 알려주세요.'), false);
   assert.doesNotMatch(removeScienceFairInvitation('주제가 구체적입니다. 원하시면 전국과학전람회 출품작을 참고해 발전시켜 볼까요?'), /원하시면/);
+});
+
+test('검색 동의를 다시 묻는 답변에는 동의 버튼 모드를 유지한다', () => {
+  assert.equal(isScienceFairConsentPrompt('채민 학생, 참고 사례를 찾아보겠습니다. 먼저 참고 사례 탐색에 동의하는지 확인해 주세요. 아래 버튼으로 선택하면 바로 탐색 결과를 보여드리겠습니다.'), true);
+  assert.equal(isScienceFairConsentPrompt('2025년 출품작 2건의 공식 상세 내용을 정리했습니다.'), false);
 });
 
 test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약·원문 링크를 파싱한다', () => {

@@ -977,7 +977,7 @@ function messageHtml(message) {
     : '';
   const scienceFairPrompts = document.body.classList.contains('student-mode') && message.role === 'assistant' && message.id !== 'welcome' && message.id !== 'loading' && !message.contextGate
     ? scienceFairOptionPrompts(message).length
-      ? `<div class="science-fair-choice-prompts"><span>${message.scienceFairOptions === 'develop' ? '다음 방향을 선택해 주세요' : '원하시면 주제의 수준을 더 높여 볼 수 있어요'}</span>${scienceFairOptionPrompts(message).map(([question, label]) => `<button type="button" data-quick-research-question="${esc(mentorFollowupPrompt(message, question))}">${esc(label)}</button>`).join('')}</div>`
+      ? `<div class="science-fair-choice-prompts"><span>${message.scienceFairOptions === 'develop' ? '다음 방향을 선택해 주세요' : '원하시면 주제의 수준을 더 높여 볼 수 있어요'}</span>${scienceFairOptionPrompts(message).map(([question, label]) => `<button type="button" data-quick-research-question="${esc(mentorFollowupPrompt(message, question))}"${message.scienceFairOptions === 'explore' && label === '관련 출품작 참고하기' ? ' data-science-fair-consent="explore"' : ''}>${esc(label)}</button>`).join('')}</div>`
       : ''
     : '';
   const userLabel = message.role === 'user' ? '' : '<strong>탐구결 AI 멘토</strong>';
@@ -3514,6 +3514,7 @@ function bindMentor() {
     const quickQuestion = event.target.closest('[data-quick-research-question]');
     if (quickQuestion && input && form) {
       input.value = quickQuestion.dataset.quickResearchQuestion || '';
+      if (quickQuestion.dataset.scienceFairConsent) input.dataset.scienceFairConsent = quickQuestion.dataset.scienceFairConsent;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       form.requestSubmit();
       return;
@@ -3554,6 +3555,8 @@ function bindMentor() {
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); const content = input.value.trim(); if (!content && !pendingFiles.length) return;
+    const scienceFairConsent = input.dataset.scienceFairConsent || '';
+    delete input.dataset.scienceFairConsent;
     const send = $('#sendButton'); if (send.disabled) return;
     const currentMember = data.team.members.find((member) => member.id === data.team.currentMemberId);
     const authorName = currentMember?.name || data.team.currentMemberName || user.name; const authorId = currentMember?.id || data.team.currentMemberId;
@@ -3565,7 +3568,7 @@ function bindMentor() {
     conversation.insertAdjacentHTML('beforeend', messageHtml(localMessage)); input.value = ''; pendingFiles = []; renderPendingFiles(); $('#charCount').textContent = '0 / 6000'; send.disabled = true;
   const loading = { id: 'loading', role: 'assistant', content: '팀 연구 맥락과 질문을 확인하고 있어요…', createdAt: new Date().toISOString() }; conversation.insertAdjacentHTML('beforeend', messageHtml(loading)); conversation.scrollTop = conversation.scrollHeight;
     try {
-      const response = await api('/api/student/chat', { method: 'POST', body: JSON.stringify({ content: localMessage.content, authorId, conversationId: chatThreadId, attachments }) });
+      const response = await api('/api/student/chat', { method: 'POST', body: JSON.stringify({ content: localMessage.content, authorId, conversationId: chatThreadId, attachments, ...(scienceFairConsent ? { scienceFairConsent } : {}) }) });
       $('[data-message-id="loading"]')?.remove();
   const userMsg = { ...localMessage, id: response.userMessageId, conversationId: chatThreadId, authorId, attachments: response.attachments, quotaStage: response.quotaStage || response.stage?.current, stageKeys: [response.quotaStage || response.stage?.current].filter(Boolean), stage: { current: response.stage.current }, contextGate: Boolean(response.contextGate), isFollowup: Boolean(response.isFollowup) };
        const assistantMsg = { id: response.messageId, role: 'assistant', authorName: '탐구결 AI 멘토', authorId: 'mentor-coach', replyToMessageId: response.userMessageId, content: response.answer, sources: response.sources || [], understandingLevel: response.understandingLevel, coachingStep: response.coachingStep, contextGate: Boolean(response.contextGate), scienceFairOptions: response.scienceFairOptions || '', createdAt: new Date().toISOString() };
@@ -3582,12 +3585,14 @@ function bindMentor() {
       if ([400, 403, 409, 429, 503].includes(error.status)) {
         $('[data-message-id="' + localMessage.id + '"]')?.remove();
         input.value = content; pendingFiles = attachments; renderPendingFiles(); $('#charCount').textContent = `${input.value.length} / 6000`;
+        if (scienceFairConsent) input.dataset.scienceFairConsent = scienceFairConsent;
         toast(error.message);
         if (error.status === 403 && error.message.includes('승인')) { await refreshData(); renderView('mentor'); }
         return;
       }
       $(`[data-message-id="${CSS.escape(localMessage.id)}"]`, conversation)?.remove();
       if (!input.value.trim()) input.value = content;
+      if (scienceFairConsent) input.dataset.scienceFairConsent = scienceFairConsent;
       pendingFiles = attachments;
       renderPendingFiles();
       $('#charCount').textContent = `${input.value.length} / 6000`;
