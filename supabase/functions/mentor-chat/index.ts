@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -902,11 +902,12 @@ Deno.serve(async (request: Request) => {
 
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
     const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
-    const scienceFairConsent = ['explore', 'select'].includes(body.scienceFairConsent) ? body.scienceFairConsent : '';
+    const scienceFairConsent = ['explore', 'select', 'decline'].includes(body.scienceFairConsent) ? body.scienceFairConsent : '';
+    const scienceFairDeclined = stage === '연구 주제 탐색' && scienceFairConsent === 'decline';
     const scienceFairSelectedTitle = String(body.scienceFairSelectedTitle || '').trim();
-    const scienceFairReferenceRequest = stage === '연구 주제 탐색' && (Boolean(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
+    const scienceFairReferenceRequest = stage === '연구 주제 탐색' && !scienceFairDeclined && (['explore', 'select'].includes(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
     const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
-    const directAnswerToMentor = scienceFairReferenceRequest || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
+    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -957,6 +958,7 @@ Deno.serve(async (request: Request) => {
     let scienceFairRewriteItems: any[] = [];
     const topicReviewRequest = isTopicReviewRequest(stage, content);
     if (isUnsafe) answer = fixedRefusal;
+    else if (scienceFairDeclined) answer = scienceFairDeclinedReply(displayName);
     else if (outOfScope && !topicReviewRequest) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
     else if (needsContext && !topicReviewRequest) answer = researchContextGuidance(content, { stage, topic: team.topic });
     else {

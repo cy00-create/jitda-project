@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
+import { scienceFairOptionPrompts } from './public/science-fair-prompts.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -177,6 +178,18 @@ test('작품 선택 신호는 검색 결과 한 편만 발전 피드백으로 �
   assert.equal(selectScienceFairReference(references, '목록에 없는 작품').length, 0);
 });
 
+test('출품작 선택 목록 끝에 관심 없음 버튼을 제공해 대화를 주제 질문으로 되돌린다', () => {
+  const options = scienceFairOptionPrompts({ scienceFairOptions: 'select', scienceFairReferences: [
+    { title: '전분 필름 연구' }, { title: '쌀 필름 연구' }
+  ] });
+  assert.equal(options.length, 3);
+  assert.deepEqual(options.slice(0, 2).map((option) => option[2]), ['전분 필름 연구', '쌀 필름 연구']);
+  assert.equal(options[2][1], '관심 없습니다.');
+  assert.equal(options[2][3], 'decline');
+  assert.match(options[2][0], /작품 탐색은 여기서 마치겠습니다/);
+  assert.match(options[2][0], /연구 주제에 관해 궁금한 점이 있으면 편하게 질문/);
+});
+
 test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대회 문구와 Markdown 별표를 제거한다', () => {
   const answer = ensureScienceFairEthicsLead('채민 학생, 먼저 연구윤리 안내를 드립니다. 이미 공개된 유사 작품을 그대로 복제하여 자신의 연구로 제출하는 것은 연구윤리 위반입니다. 전국과학전람회 규정상 출품 제외 또는 입상 취소 대상입니다. **참고 작품**을 확인해 주세요. [1] 전분 필름 제목', '이채민');
   assert.match(answer, /^이채민 학생,/);
@@ -200,10 +213,13 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   assert.ok(answer.indexOf('[[RED]]') < answer.indexOf('쌀필름을 활용한 캡슐피막'));
   assert.match(answer, /\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
   assert.match(answer, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
-  assert.equal((answer.match(/원문: \[/g) || []).length, 3);
+  assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
   assert.equal((rendered.match(/target="_blank"/g) || []).length, 3);
   assert.doesNotMatch(rendered, /\*\*/);
   assert.doesNotMatch(answer, /전국과학전람회 규정|入상 취소|입상 취소|출품 제외/);
+  assert.equal((answer.match(/• 연구 설명:/g) || []).length, 3);
+  assert.equal((answer.match(/• 우리 주제와 닮은 점:/g) || []).length, 3);
+  assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
   assert.match(answer, /이채민 학생,[\s\S]*?\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
   assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
 });
@@ -220,6 +236,13 @@ test('작품 요약을 고등학생 눈높이로 풀고 실제 연구 주제와 
   assert.doesNotMatch(rendered, /<strong>원문:/);
   assert.doesNotMatch(rendered, /<strong><a class="mentor-source-link"/);
   assert.match(rendered, /<strong>전분 종류에 따른 복합체 필름 흡착 성능 비교<\/strong>/);
+});
+
+test('관심 없음 선택은 작품 탐색을 멈추고 연구 주제 질문을 이어가도록 답한다', () => {
+  const answer = scienceFairDeclinedReply('이채민');
+  assert.match(answer, /^이채민 학생,/);
+  assert.match(answer, /탐색은 여기서 마무리/);
+  assert.match(answer, /연구 주제에 관해 궁금하거나 더 살펴보고 싶은 점/);
 });
 
 test('중첩 works JSON 페이로드에서 학생용 작품 설명을 안전하게 추출한다', () => {

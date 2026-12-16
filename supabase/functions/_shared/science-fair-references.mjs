@@ -235,7 +235,7 @@ export function formatScienceFairListAnswer(references, studentName = '', topic 
     const aiItem = aiByTitle.get(String(item.title || '').trim().toLocaleLowerCase());
     const summary = aiItem?.plainSummary || item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
     const similarity = aiItem?.similarityReason || fallbackSimilarityReason(topic, item, summary);
-    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n[[BOLD]]${item.title}[[/BOLD]]\n\n${summary}\n\n우리 주제와 닮은 점: ${similarity}\n\n원문: [${item.title} 원문 열기](${item.url})`;
+    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n[[BOLD]]${item.title}[[/BOLD]]\n\n• 연구 설명: ${summary}\n• 우리 주제와 닮은 점: ${similarity}\n• 원문: [${item.title} 원문 열기](${item.url})`;
   });
   return [opening, ethics, ...items].join('\n\n');
 }
@@ -277,6 +277,11 @@ export function stripScienceFairCompetitionRules(message) {
     .filter((sentence) => !/(?:전국\s*과학\s*전람회|대회).{0,45}(?:규칙|규정|출품\s*자격|입상\s*자격).{0,55}(?:출품|입상|취소|제외|금지)/i.test(sentence)
       && !/(?:출품\s*(?:제외|금지)|입상\s*(?:제외|취소)|취소\s*대상)/i.test(sentence))
     .join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+export function scienceFairDeclinedReply(studentName = '') {
+  const name = String(studentName || '').replace(/\s*(?:학생|님)$/, '').trim();
+  return `${name ? `${name} 학생, ` : ''}알겠습니다. 관련 출품작 탐색은 여기서 마무리하겠습니다. 연구 주제에 관해 궁금하거나 더 살펴보고 싶은 점을 편하게 질문해 주세요.`;
 }
 
 export const SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT = `
