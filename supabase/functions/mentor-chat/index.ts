@@ -748,6 +748,8 @@ Deno.serve(async (request: Request) => {
     if (body.action === 'admin-reset-team-chat') return await adminResetTeamChat(request, body);
     if (body.action === 'review-saved-topic') {
       const { user, binding } = await authBinding(request);
+      teamId = binding.team_id;
+      userId = user.id;
       const [{ data: team, error: teamError }, { data: project, error: projectError }, { data: member }] = await Promise.all([
         service.from('teams').select('id, project_id, class_id, name, topic, research_type, metadata, status').eq('id', binding.team_id).maybeSingle(),
         service.from('teams').select('project_id').eq('id', binding.team_id).maybeSingle().then(async ({ data }) => data ? service.from('projects').select('id, name, owner_id, metadata').eq('id', data.project_id).maybeSingle() : ({ data: null, error: new Error('팀 수업을 찾지 못했습니다.') })),
@@ -757,6 +759,22 @@ Deno.serve(async (request: Request) => {
       if (team.status !== 'approved') return fail(403, '교사가 연구팀 입장을 승인한 뒤 주제 검토를 받을 수 있습니다.');
       const normalizedType = normalizeResearchType(team.research_type || '');
       if (!researchTypeOptions.includes(normalizedType) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(400, '팀 연구 주제와 연구 유형을 먼저 저장해 주세요.');
+      const { data: existingReviews, error: existingReviewError } = await service.from('messages').select('id, content, metadata, created_at').eq('team_id', team.id).eq('role', 'assistant').contains('metadata', { topicReview: true, topic: team.topic }).order('created_at', { ascending: true }).limit(1);
+      if (existingReviewError) return fail(503, '저장된 주제 검토를 확인하지 못했습니다.');
+      if (existingReviews?.length) {
+        const saved = existingReviews[0];
+        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, topic: team.topic }, alreadyExisted: true });
+      }
+      const { data: lockAcquired, error: reviewLockError } = await service.rpc('acquire_team_chat_slot', { target_team_id: team.id, target_user_id: user.id });
+      if (reviewLockError) return fail(503, '주제 검토 중복 방지 설정을 확인하지 못했습니다.');
+      if (!lockAcquired) return fail(409, '팀의 대화 처리가 진행 중입니다. 잠시 후 다시 입장해 주세요.');
+      lockHeld = true;
+      const { data: latestReviews, error: latestReviewError } = await service.from('messages').select('id, content, metadata, created_at').eq('team_id', team.id).eq('role', 'assistant').contains('metadata', { topicReview: true, topic: team.topic }).order('created_at', { ascending: true }).limit(1);
+      if (latestReviewError) return fail(503, '저장된 주제 검토를 확인하지 못했습니다.');
+      if (latestReviews?.length) {
+        const saved = latestReviews[0];
+        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, topic: team.topic }, alreadyExisted: true });
+      }
       const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
       const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
       if (credentialError || !credential?.api_key) return fail(400, '담당 교사가 Gemini 또는 Upstage API 키를 먼저 등록해야 주제 검토를 받을 수 있습니다.');
@@ -774,7 +792,7 @@ Deno.serve(async (request: Request) => {
       const message = { id, team_id: team.id, author_id: null, role: 'assistant', content: review, metadata: { authorName: '탐구결 AI 멘토', conversationId: `${team.id}-team-chat`, topicReview: true, topic: team.topic, researchType: normalizedType, reviewingMemberId: binding.member_id, stage: '연구 주제 탐색' }, created_at: createdAt };
       const { error: insertError } = await service.from('messages').insert(message);
       if (insertError) return fail(400, `검토 의견은 생성됐지만 팀 대화에 저장하지 못했습니다: ${insertError.message}`);
-      const result = { id, role: 'assistant', content: review, authorName: '탐구결 AI 멘토', createdAt, conversationId: `${team.id}-team-chat`, topicReview: true };
+      const result = { id, role: 'assistant', content: review, authorName: '탐구결 AI 멘토', createdAt, conversationId: `${team.id}-team-chat`, topicReview: true, topic: team.topic };
       return response(200, { review: result });
     }
     if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-team-batch', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {

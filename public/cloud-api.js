@@ -606,7 +606,17 @@ export async function supabaseApi(path, options = {}) {
     }
   }
   if (route === '/api/student/workspace' && method === 'GET') {
-    return { handled: true, data: await studentRoomFunction({ action: 'workspace' }) };
+    const workspace = await studentRoomFunction({ action: 'workspace' });
+    const hasCurrentTopicReview = (workspace.messages || []).some((message) => message.topicReview && message.topic === workspace.team?.topic);
+    const readyForTopicReview = workspace.team?.profileSetupCompleted && !workspace.pending && workspace.team?.topic && workspace.team.topic !== '미정';
+    if (readyForTopicReview && !hasCurrentTopicReview) {
+      try {
+        const result = await withTimeout(supabase.functions.invoke('mentor-chat', { body: { action: 'review-saved-topic' } }), 65000, 'AI 주제 검토');
+        if (!result.error && result.data?.review) workspace.messages = [...(workspace.messages || []), result.data.review];
+        else workspace.topicReviewPending = true;
+      } catch { workspace.topicReviewPending = true; }
+    }
+    return { handled: true, data: workspace };
   }
   if (route === '/api/student/chat' && method === 'POST') {
     const { data, error } = await supabase.functions.invoke('mentor-chat', { body });

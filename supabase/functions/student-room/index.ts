@@ -130,7 +130,7 @@ async function studentWorkspace(request: Request) {
       understandingLevel: message.metadata?.understandingLevel || '', coachingStep: message.metadata?.coachingStep || '',
       coachingGate: Boolean(message.metadata?.coachingGate), contextGate: Boolean(message.metadata?.contextGate),
       stage: message.metadata?.stage || null, quotaStage: message.metadata?.quotaStage || null, stageKeys: message.metadata?.stageKeys || [],
-      topicReview: isTopicReview, isFollowup: Boolean(historicalFollowups[index]?.isFollowup)
+      topicReview: isTopicReview, topic: message.metadata?.topic || '', isFollowup: Boolean(historicalFollowups[index]?.isFollowup)
     };
   });
   return {
