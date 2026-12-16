@@ -2057,7 +2057,7 @@ body.student-mode #appShell .science-fair-choice-prompts>button:hover{border-col
 body.student-mode #appShell .science-fair-choice-prompts>button:focus-visible{outline:3px solid #83a9d4;outline-offset:2px}
 @media(max-width:520px){body.student-mode #appShell .science-fair-choice-prompts{gap:5px;padding:8px}body.student-mode #appShell .science-fair-choice-prompts>button{min-height:30px;padding:5px 8px;font-size:10px}}
 body.student-mode #appShell .mentor-answer-content .mentor-critical-warning{color:#b42318!important;font-weight:800!important;text-decoration:underline;text-decoration-color:#f4b4ae;text-decoration-thickness:1px;text-underline-offset:3px}
-body.student-mode #appShell .mentor-answer-content a.mentor-source-link{color:#155eef!important;font-weight:700;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere}
+body.student-mode #appShell .mentor-answer-content a.mentor-source-link{color:#155eef!important;font-weight:400!important;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere}
 body.student-mode #appShell .mentor-answer-content a.mentor-source-link:hover{color:#104dcc!important;text-decoration-thickness:2px}
 body:not(.student-mode) #appShell .team-room-group-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 4px 2px;border-bottom:1px solid #dce7f5;color:#526b89;font-size:12px}
 body:not(.student-mode) #appShell .team-room-group-heading strong{color:#183967;font-size:13px}

@@ -1,7 +1,7 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
 import { supabaseApi } from './cloud-api.js?v=7';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './team-scope.mjs';
-import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs?v=3';
+import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs?v=4';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
 let supabaseConnectionReady = false;

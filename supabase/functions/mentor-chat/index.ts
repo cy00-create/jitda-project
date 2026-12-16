@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -954,6 +954,7 @@ Deno.serve(async (request: Request) => {
     let coachingStep = '학생이 직접 작성한 연구 내용과 다음 행동을 확인합니다.';
     let contextGate = guidanceOnly || isUnsafe;
     let scienceFairReferences: any[] = [];
+    let scienceFairRewriteItems: any[] = [];
     const topicReviewRequest = isTopicReviewRequest(stage, content);
     if (isUnsafe) answer = fixedRefusal;
     else if (outOfScope && !topicReviewRequest) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
@@ -979,7 +980,7 @@ Deno.serve(async (request: Request) => {
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
         ? scienceFairConsent === 'select'
            ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n학생이 목록에서 특정 작품을 직접 골랐으므로, 새 자료나 동의를 더 요구하지 말고 그 작품을 바탕으로 새 연구 질문 방향과 일반고 수준 발전 방향을 설명하세요. 작품 목록 전체를 다시 나열하지 말고 선택한 작품 하나만 다룹니다. 제목만 확인된 경우 상세 방법을 추정하지 마세요. 연구 내용과 연구윤리 외의 부가 정책 설명은 하지 마세요.`
-          : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고 확인된 관련 작품을 3~4개까지 목록으로 소개하세요. 각 작품의 번호·연도·분야·수상(확인된 경우)·제목·상세 설명·클릭 가능한 원문 링크를 별도 문단으로 나눕니다. 윤리 안내는 작품 목록보다 먼저 한 문단으로 씁니다. 각 작품 아래에 선택 버튼이 생기며, 선택한 뒤 발전 의견을 제공하므로 이 답변에서는 새 연구 질문이나 일반고 발전안을 미리 풀지 마세요. 답변은 작품 내용과 연구윤리에만 집중하세요.`
+          : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고, 제공된 작품 자료를 바탕으로 다음 JSON 객체 하나만 반환하세요. 설명은 공식 원문을 복사하지 말고 고등학교 1~2학년이 이해할 쉬운 표현으로 짧게 바꾸어 씁니다. 각 작품마다 왜 학생 팀의 등록 주제 「${team.topic}」와 닮았는지 한 문장으로 비교합니다. 작품 제목은 입력된 제목을 그대로 유지하며, 자료에 없는 사실은 추가하지 않습니다. 제목에는 ** 기호를 출력하지 않습니다. Markdown·코드펜스·설명 문장을 JSON 앞뒤에 붙이지 않습니다. 형식: {"works":[{"title":"검색 결과의 정확한 작품 제목","plainSummary":"고1~2 학생이 이해할 수 있게 공식 요약을 풀어쓴 1~2문장","similarityReason":"학생 등록 주제와 실제로 겹치는 소재·재료·기능·비교 성질을 쉽게 설명한 한 문장"}]}. 검색 결과가 적으면 받은 작품만 반환합니다.`
         : '';
       const followupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
@@ -1005,16 +1006,16 @@ ${outOfScopePrompt}
 
 [담당 교사의 프로젝트별 추가 자료]
 ${extraMaterialText || '추가 자료 없음'}
-답변 끝에 JSON을 별도 코드블록 없이 붙이세요: {"answer":"학생에게 보일 답변","understandingLevel":"확인 중|기초 확인|이해 진행 중|설명 가능","coachingStep":"다음 생각을 돕는 한 문장","citations":[]}. 출처 배열에는 이번 질문에 실제 제공된 추가 프로젝트 자료만 넣으세요.`;
+      ${scienceFairReferenceRequest && scienceFairConsent !== 'select'
+        ? '출력은 JSON 객체 하나로 답합니다: {"answer":"이채민 학생처럼 이름을 부르는 짧은 서문과 연구윤리 안내. 작품 설명은 여기에 반복하지 않아도 됩니다.","works":[{"title":"제공된 작품 제목을 글자 그대로 복사","plainSummary":"공식 요약을 복사하지 말고 고1~2 학생이 이해하도록 쉬운 말로 재구성한 1~2문장","similarityReason":"등록된 학생 주제와 실제로 겹치는 재료·대상·기능·비교 성질을 한 문장으로 설명"}],"understandingLevel":"확인 중|기초 확인|이해 진행 중|설명 가능","coachingStep":"다음 생각을 돕는 한 문장","citations":[]}. 작품마다 요약은 교육적으로 풀어 설명하고, 어떤 점이 학생 주제와 유사한지 구체적으로 말합니다. 작품 제목은 제공된 작품 제목과 정확히 일치시킵니다. 출처 배열에는 이번 질문에 실제 제공된 추가 프로젝트 자료만 넣습니다. Markdown의 별표 기호는 출력하지 마세요.'
+        : '답변 끝에 JSON을 별도 코드블록 없이 붙이세요: {"answer":"학생에게 보일 답변","understandingLevel":"확인 중|기초 확인|이해 진행 중|설명 가능","coachingStep":"다음 생각을 돕는 한 문장","citations":[]}. 출처 배열에는 이번 질문에 실제 제공된 추가 프로젝트 자료만 넣으세요.'}`;
       const raw = await providerAnswer(aiProvider, aiApiKey, system, [...recent, { role: 'user', content: `[${displayName}의 질문]\n${content}\n\n첨부에서 추출한 텍스트:\n${currentAttachmentWork.join('\n').slice(0, 8000) || '첨부 텍스트 없음'}` }]);
-      const jsonStart = raw.lastIndexOf('{');
-      if (jsonStart >= 0) {
-        try {
-          const parsed = JSON.parse(raw.slice(jsonStart, raw.lastIndexOf('}') + 1));
-          answer = String(parsed.answer || raw.slice(0, jsonStart).trim());
-          understandingLevel = ['확인 중', '기초 확인', '이해 진행 중', '설명 가능'].includes(parsed.understandingLevel) ? parsed.understandingLevel : '확인 중';
-          coachingStep = String(parsed.coachingStep || coachingStep).slice(0, 220);
-        } catch { answer = raw; }
+      const parsed = parseJsonPayload(raw);
+      if (parsed) {
+        answer = String(parsed.answer || '');
+        scienceFairRewriteItems = Array.isArray(parsed.works) ? parsed.works : [];
+        understandingLevel = ['확인 중', '기초 확인', '이해 진행 중', '설명 가능'].includes(parsed.understandingLevel) ? parsed.understandingLevel : '확인 중';
+        coachingStep = String(parsed.coachingStep || coachingStep).slice(0, 220);
       } else answer = raw;
       if (/(폭발물|폭탄|독가스|독극물|병원성\s*세균).{0,35}(제조|합성|배양|증식|투여)/i.test(answer)) { answer = fixedRefusal; contextGate = true; }
     }
@@ -1026,7 +1027,7 @@ ${extraMaterialText || '추가 자료 없음'}
     if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
     answer = stripMarkdownEmphasisArtifacts(answer);
     if (scienceFairReferenceRequest && scienceFairConsent !== 'select') {
-      answer = formatScienceFairListAnswer(scienceFairReferences, displayName);
+      answer = formatScienceFairListAnswer(scienceFairReferences, displayName, team.topic || '', scienceFairRewriteItems);
     } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') answer = stripScienceFairCompetitionRules(answer);
     answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);

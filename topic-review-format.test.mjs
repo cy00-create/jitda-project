@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
@@ -195,7 +195,7 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
     { title: '전분 종류에 따른 흡착 필름 물성 연구', year: '2025', field: '화학', award: '우수상', summary: '전분 종류별 물성을 살폈습니다.', url: 'https://www.science.go.kr/b' },
     { title: '키토산과 카사바 전분 멀칭필름', year: '2025', field: '환경', award: '', summary: '카사바 전분 필름의 물성을 비교했습니다.', url: 'https://www.science.go.kr/c' }
   ], '이채민');
-  const rendered = formatMentorInline(answer);
+  const rendered = formatMentorInline(normalizeMentorAnswerText(answer));
   assert.match(answer, /^이채민 학생,/);
   assert.ok(answer.indexOf('[[RED]]') < answer.indexOf('쌀필름을 활용한 캡슐피막'));
   assert.match(answer, /\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
@@ -206,6 +206,28 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   assert.doesNotMatch(answer, /전국과학전람회 규정|入상 취소|입상 취소|출품 제외/);
   assert.match(answer, /이채민 학생,[\s\S]*?\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
   assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
+});
+
+test('작품 요약을 고등학생 눈높이로 풀고 실제 연구 주제와 닮은 점을 설명한다', () => {
+  const references = [{ title: '전분 종류에 따른 복합체 필름 흡착 성능 비교', year: '2025년', field: '화학', award: '우수상', summary: '공식 원문의 어려운 전문 설명입니다.', url: 'https://www.science.go.kr/film-study' }];
+  const rewrite = [{ title: references[0].title, plainSummary: '전분 종류를 바꾸어 오염 물질을 흡착하는 필름의 성능과 성질을 비교한 연구입니다.', similarityReason: '우리 주제처럼 전분으로 필름을 만들고, 필름의 성질을 살펴본 점이 닮았습니다.' }];
+  const answer = formatScienceFairListAnswer(references, '이채민', '플라스틱 대체제 전분 필름 활용 가능성', rewrite);
+  const rendered = formatMentorInline(normalizeMentorAnswerText(answer));
+  assert.match(answer, /전분 종류를 바꾸어 오염 물질을 흡착하는 필름의 성능/);
+  assert.match(answer, /우리 주제처럼 전분으로 필름을 만들고/);
+  assert.match(answer, /\[\[BOLD\]\]전분 종류에 따른 복합체 필름 흡착 성능 비교\[\[\/BOLD\]\]/);
+  assert.match(rendered, /원문: <a class="mentor-source-link"/);
+  assert.doesNotMatch(rendered, /<strong>원문:/);
+  assert.doesNotMatch(rendered, /<strong><a class="mentor-source-link"/);
+  assert.match(rendered, /<strong>전분 종류에 따른 복합체 필름 흡착 성능 비교<\/strong>/);
+});
+
+test('중첩 works JSON 페이로드에서 학생용 작품 설명을 안전하게 추출한다', () => {
+  const payload = '확인했습니다. ```json\n{"answer":"작품 목록입니다.","works":[{"title":"전분 필름 연구","plainSummary":"전분을 바꾸어 성질을 비교했습니다.","similarityReason":"전분으로 필름을 만든 점이 닮았습니다."}],"citations":[]}\n```';
+  const parsed = parseJsonPayload(payload);
+  assert.equal(parsed.answer, '작품 목록입니다.');
+  assert.equal(parsed.works[0].title, '전분 필름 연구');
+  assert.equal(parsed.works[0].similarityReason, '전분으로 필름을 만든 점이 닮았습니다.');
 });
 
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {
@@ -265,7 +287,7 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
 
   assert.match(normalized, /\n+### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 종류/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
-  assert.match(normalized, /\n\n\*\*원문:\*\* \[전분 필름 연구\]/);
+  assert.match(normalized, /\n\n원문: \[전분 필름 연구\]/);
   assert.match(normalized, /\n• 이 작품은/);
   assert.match(normalized, /\n+\*\*새 연구 질문 방향\*\*\n+•/);
   assert.match(normalized, /\n+\*\*일반고 수준으로 발전시키기\*\*\n+•/);
@@ -276,7 +298,7 @@ test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 
   const normalized = normalizeMentorAnswerText(compact);
   assert.match(normalized, /\n\n### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 필름 연구/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 흡착 성능/);
-  assert.match(normalized, /\n\n\*\*원문:\*\*/);
+  assert.match(normalized, /\n\n원문:/);
 });
 
 test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단계 안전 안내를 제외한다', () => {
@@ -304,7 +326,7 @@ test('연구윤리와 각 작품 소개는 빈 줄로 분리하고 문구 제거
   const normalized = normalizeMentorAnswerText(cleaned);
   assert.match(normalized, /찾아보았습니다\.\n\n\[\[BOLD\]\]연구윤리 안내/);
   assert.match(normalized, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2025년 · 화학 · 우수상/);
-  assert.match(normalized, /흡착 필름 연구\n\n\*\*원문:\*\*/);
+  assert.match(normalized, /흡착 필름 연구\n\n원문:/);
   assert.match(normalized, /\n\n\[\[BOLD\]\]2\. 2020년 · 산업및에너지 · 우수상/);
   assert.doesNotMatch(cleaned, /첨부.*(?:없|비어).*반영하지 못/);
 });

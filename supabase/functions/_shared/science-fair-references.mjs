@@ -10,7 +10,7 @@ export const SCIENCE_FAIR_REFERENCE_CHARTER = `
 
 export const SCIENCE_FAIR_ANSWER_FORMAT = `
 [전람회 참고 답변 서식]
-출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 관련 작품 3~4개의 목록입니다. 연구윤리 안내는 반드시 작품 목록보다 먼저 별도 문단으로 씁니다. 핵심 경고는 [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]로 표시합니다. 검색 결과가 부족하면 확인된 작품만 소개하고, 관련성이 낮은 사례를 억지로 채우거나 만들지 않습니다. 각 작품의 제목·연도·분야·확인된 수상·상세 설명·원문 링크는 각각 읽기 쉬운 문단으로 나눕니다. 목록 답변에서는 발전 방향을 미리 길게 풀지 않습니다. 각 작품 선택 버튼은 작품 제목을 표시하고 선택된 제목을 시스템에 전달합니다. 답변에는 Markdown 별표 기호를 직접 출력하지 않습니다.`;
+출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 관련 작품 3~4개의 목록입니다. 연구윤리 안내는 반드시 작품 목록보다 먼저 별도 문단으로 씁니다. 핵심 경고는 [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]로 표시합니다. 검색 결과가 부족하면 확인된 작품만 소개하고, 관련성이 낮은 사례를 억지로 채우거나 만들지 않습니다. 각 작품 제목은 [[BOLD]]굵게[[/BOLD]] 표시하고, 연도·분야·확인된 수상·쉬운 설명·주제와 닮은 점·원문 링크를 각각 읽기 쉬운 문단으로 나눕니다. 작품 설명은 공식 요약문을 복사하지 말고 고등학교 1~2학년이 이해할 수 있는 쉬운 말로 다시 씁니다. 작품마다 학생 주제와 실제로 겹치는 재료·대상·기능·비교 성질이 무엇인지 한 문장으로 설명합니다. 원문 라벨과 링크는 절대로 굵게 표시하지 않습니다. 목록 답변에서는 발전 방향을 미리 길게 풀지 않습니다. 각 작품 선택 버튼은 작품 제목을 표시하고 선택된 제목을 시스템에 전달합니다. 답변에는 Markdown 별표 기호를 직접 출력하지 않습니다.`;
 
 function decodeHtml(value) {
   return String(value || '').replace(/&nbsp;|&#160;/gi, ' ')
@@ -189,9 +189,42 @@ export function formatScienceFairReferenceContext(references) {
   return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: [${item.title}](${item.url})`).join('\n\n');
 }
 
-export function formatScienceFairListAnswer(references, studentName = '') {
+export function parseJsonPayload(raw) {
+  const text = String(raw || '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '');
+  for (let start = text.indexOf('{'); start >= 0; start = text.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = start; index < text.length; index += 1) {
+      const character = text[index];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (character === '\\') escaped = true;
+        else if (character === '"') inString = false;
+        continue;
+      }
+      if (character === '"') inString = true;
+      else if (character === '{') depth += 1;
+      else if (character === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          try {
+            const value = JSON.parse(text.slice(start, index + 1));
+            if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+          } catch {}
+          break;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function formatScienceFairListAnswer(references, studentName = '', topic = '', aiRewrite = '') {
   if (!references?.length) return '이번 공식 검색에서는 주제와 관련성이 높은 출품작 설명을 확인하지 못했습니다. 검색 결과가 없다는 뜻은 아니며, 확인 가능한 작품이 없어 제목이나 내용을 임의로 제시하지 않았습니다. 다른 관련 검색어로 다시 살펴볼 수 있습니다.';
   const name = String(studentName || '').replace(/\s*(?:학생|님)$/, '').trim();
+  const aiWorks = parseScienceFairRewrite(aiRewrite);
+  const aiByTitle = new Map(aiWorks.map((item) => [String(item.title || '').trim().toLocaleLowerCase(), item]));
   const opening = name
     ? `${name} 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.`
     : '우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.';
@@ -199,10 +232,44 @@ export function formatScienceFairListAnswer(references, studentName = '') {
   const items = references.slice(0, 4).map((item, index) => {
     const year = /^20\d{2}/.test(String(item.year || '')) ? `${item.year}년` : (item.year || '연도 확인 불가');
     const award = item.award && item.award !== '수상 정보 없음' ? ` · ${item.award}` : '';
-    const summary = item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
-    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n${item.title}\n\n${summary}\n\n원문: [${item.title} 원문 열기](${item.url})`;
+    const aiItem = aiByTitle.get(String(item.title || '').trim().toLocaleLowerCase());
+    const summary = aiItem?.plainSummary || item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
+    const similarity = aiItem?.similarityReason || fallbackSimilarityReason(topic, item, summary);
+    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n[[BOLD]]${item.title}[[/BOLD]]\n\n${summary}\n\n우리 주제와 닮은 점: ${similarity}\n\n원문: [${item.title} 원문 열기](${item.url})`;
   });
   return [opening, ethics, ...items].join('\n\n');
+}
+
+function parseScienceFairRewrite(raw) {
+  if (Array.isArray(raw)) return raw.filter((item) => item && typeof item.title === 'string').map((item) => ({
+    title: item.title.trim(),
+    plainSummary: String(item.plainSummary || '').trim().slice(0, 650),
+    similarityReason: String(item.similarityReason || '').trim().slice(0, 300)
+  }));
+  const text = String(raw || '').trim();
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return [];
+  try {
+    const parsed = JSON.parse(text.slice(start, end + 1));
+    const works = Array.isArray(parsed.works) ? parsed.works : [];
+    return works.filter((item) => item && typeof item.title === 'string')
+      .map((item) => ({
+        title: item.title.trim(),
+        plainSummary: String(item.plainSummary || '').trim().slice(0, 650),
+        similarityReason: String(item.similarityReason || '').trim().slice(0, 300)
+      }));
+  } catch { return []; }
+}
+
+function fallbackSimilarityReason(topic, work, plainSummary) {
+  const combined = `${work.title || ''} ${work.summary || ''}`.toLocaleLowerCase();
+  const target = String(topic || '').toLocaleLowerCase();
+  const reasons = [];
+  if (/전분|스타치/.test(target) && /(전분|스타치|아밀로오스|아밀로펙틴|카사바|쌀)/.test(combined)) reasons.push('전분이나 식물성 원료를 필름 재료로 다룹니다');
+  if (/필름/.test(target) && /(필름|film)/.test(combined)) reasons.push('필름을 만들어 특성을 살펴봅니다');
+  if (/물성|균열|형태|방수/.test(target) && /(물성|강도|균열|형태|수분|흡착|흡수)/.test(combined)) reasons.push('필름의 성질이나 기능을 비교합니다');
+  return reasons.length ? `${reasons.join(' 또한 ')}. ${plainSummary ? '다만 작품마다 필름을 사용한 목적은 서로 다릅니다.' : ''}`.trim() : '필름의 재료나 기능을 탐구한다는 점에서 참고할 수 있지만, 연구 목적은 서로 다를 수 있습니다.';
 }
 
 export function stripScienceFairCompetitionRules(message) {
