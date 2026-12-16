@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline } from './public/mentor-markdown.mjs';
 
@@ -160,6 +160,16 @@ test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고
   assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반<\/strong>/);
   assert.doesNotMatch(rendered, /<script>/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /\[\[RED\]\]/);
+});
+
+test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 제거하고 실제 답변은 보존한다', () => {
+  const answer = '채민 학생, 첨부 텍스트가 비어 있어 이번 답변에는 추가 프로젝트 자료를 반영하지 못했습니다. 대신 현재 주제인 「플라스틱 대체제 전분 필름 활용 가능성」을 검증 가능한 연구 질문으로 좁히는 방법을 정리해 드리겠습니다. 먼저 비교하려는 전분 종류와 필름 특성의 관계를 질문으로 표현해 보세요.';
+  const cleaned = removeOptionalAttachmentDisclosure(answer);
+  assert.doesNotMatch(cleaned, /첨부 텍스트가 비어|추가 프로젝트 자료를 반영하지 못/);
+  assert.doesNotMatch(cleaned, /대신 현재 주제/);
+  assert.match(cleaned, /^채민 학생, 현재 주제인/);
+  assert.match(cleaned, /검증 가능한 연구 질문으로 좁히는 방법/);
+  assert.match(cleaned, /비교하려는 전분 종류/);
 });
 
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {

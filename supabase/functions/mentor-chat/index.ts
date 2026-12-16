@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -973,7 +973,7 @@ Deno.serve(async (request: Request) => {
       const followupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
         : '';
-      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다.${followupContextInstruction}${scienceFairReferenceInstruction}
+      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다. 학생이 첨부 유무나 자료 반영을 직접 묻지 않은 한 “첨부 텍스트가 비어 있다”, “첨부가 없어 자료를 반영하지 못했다” 등 첨부자료의 부재를 알리는 서론·사과·변명을 답변에 넣지 마세요. 특히 AI가 제공한 선택지 버튼으로 이어진 질문에는 바로 선택한 내용에 답하고, 버튼 입력에 첨부가 포함되지 않았다는 안내를 절대 하지 마세요.${followupContextInstruction}${scienceFairReferenceInstruction}
 
 [필수 기본 지침: 현재 교사 계정에 설치된 최종운영지침 PDF 전체 원문]
 ${aiGuidance}
@@ -1010,6 +1010,7 @@ ${extraMaterialText || '추가 자료 없음'}
         : scienceFairReferenceRequest ? answer.trim() : sanitizeTopicExplorationAnswer(answer);
     }
     if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
+    answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);
 
     const assistantMessageId = crypto.randomUUID();
