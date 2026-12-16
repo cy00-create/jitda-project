@@ -1,7 +1,7 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
 import { supabaseApi } from './cloud-api.js?v=8';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './team-scope.mjs';
-import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs?v=7';
+import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs?v=8';
 import { scienceFairOptionPrompts } from './science-fair-prompts.mjs';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');

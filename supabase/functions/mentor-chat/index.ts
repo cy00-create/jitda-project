@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
-import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
+import { STRUCTURED_ANSWER_FORMAT_RULES, TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
 import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
@@ -981,7 +981,7 @@ Deno.serve(async (request: Request) => {
       }
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
         ? scienceFairConsent === 'select'
-           ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n학생이 목록에서 특정 작품을 직접 골랐으므로, 새 자료나 동의를 더 요구하지 말고 그 작품을 바탕으로 새 연구 질문 방향과 일반고 수준 발전 방향을 설명하세요. 작품 목록 전체를 다시 나열하지 말고 선택한 작품 하나만 다룹니다. 제목만 확인된 경우 상세 방법을 추정하지 마세요. 연구 내용과 연구윤리 외의 부가 정책 설명은 하지 마세요.`
+           ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${STRUCTURED_ANSWER_FORMAT_RULES}\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n학생이 목록에서 특정 작품을 직접 골랐으므로, 새 자료나 동의를 더 요구하지 말고 그 작품의 확인된 연구 접근을 바탕으로 새 연구 질문 방향과 일반고에서 가능한 발전 방향을 설명하세요. 두 항목은 반드시 각각 독립된 줄의 ### Markdown 소제목으로 표시하고, 제목 앞뒤에 빈 줄을 넣으세요. 각 제목 다음 내용도 새 문단에서 시작하세요. 작품 목록 전체를 다시 나열하지 말고 선택한 작품 하나만 다룹니다. 제목만 확인된 경우 상세 방법을 추정하지 마세요. 연구 내용과 연구윤리 외의 부가 정책 설명은 하지 마세요.`
           : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고, 제공된 작품 자료를 바탕으로 다음 JSON 객체 하나만 반환하세요. 설명은 공식 원문을 복사하지 말고 고등학교 1~2학년이 이해할 쉬운 표현으로 짧게 바꾸어 씁니다. 각 작품마다 왜 학생 팀의 등록 주제 「${team.topic}」와 닮았는지 한 문장으로 비교합니다. 작품 제목은 입력된 제목을 그대로 유지하며, 자료에 없는 사실은 추가하지 않습니다. 제목에는 ** 기호를 출력하지 않습니다. Markdown·코드펜스·설명 문장을 JSON 앞뒤에 붙이지 않습니다. 형식: {"works":[{"title":"검색 결과의 정확한 작품 제목","plainSummary":"고1~2 학생이 이해할 수 있게 공식 요약을 풀어쓴 1~2문장","similarityReason":"학생 등록 주제와 실제로 겹치는 소재·재료·기능·비교 성질을 쉽게 설명한 한 문장"}]}. 검색 결과가 적으면 받은 작품만 반환합니다.`
         : '';
       const followupContextInstruction = directAnswerToMentor
@@ -990,7 +990,10 @@ Deno.serve(async (request: Request) => {
       const topicLearningInstruction = topicLearningRecommendation
         ? `\n\n[주제 탐색용 학습 추천 요청 — 답변 가능]\n학생은 등록된 주제를 공부하기 위해 관련 자료 유형이나 공부할 내용을 추천해 달라고 했습니다. 이는 연구 수행·설계 대행이나 참고문헌 검색 대행이 아닙니다. 팀의 등록 주제와 대화를 맥락으로 삼아 관련 개념·기초 내용·비교 관점·안전하고 믿을 만한 자료 유형에서 3~5가지를 고르고, 왜 공부하면 도움이 되는지와 쉬운 학습 순서를 간략히 설명하세요. 가능하면 학생이 직접 찾아볼 검색어를 제시하되, 확인하지 않은 책·논문·URL을 꾸며내지 마세요. 학생에게 먼저 초안이나 자료를 올리라고 요구하지 마세요. 연구 주제 자체나 방법 전체를 대신 정하지 말고, 마지막에는 어떤 항목부터 더 알고 싶은지 한 가지 물어보세요.`
         : '';
-      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다. 학생이 첨부 유무나 자료 반영을 직접 묻지 않은 한 “첨부 텍스트가 비어 있다”, “첨부가 없어 자료를 반영하지 못했다” 등 첨부자료의 부재를 알리는 서론·사과·변명을 답변에 넣지 마세요. 특히 AI가 제공한 선택지 버튼으로 이어진 질문에는 바로 선택한 내용에 답하고, 버튼 입력에 첨부가 포함되지 않았다는 안내를 절대 하지 마세요.${followupContextInstruction}${topicLearningInstruction}${scienceFairReferenceInstruction}
+      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다. 학생이 첨부 유무나 자료 반영을 직접 묻지 않은 한 “첨부 텍스트가 비어 있다”, “첨부가 없어 자료를 반영하지 못했다” 등 첨부자료의 부재를 알리는 서론·사과·변명을 답변에 넣지 마세요. 특히 AI가 제공한 선택지 버튼으로 이어진 질문에는 바로 선택한 내용에 답하고, 버튼 입력에 첨부가 포함되지 않았다는 안내를 절대 하지 마세요.
+
+${STRUCTURED_ANSWER_FORMAT_RULES}
+${followupContextInstruction}${topicLearningInstruction}${scienceFairReferenceInstruction}
 
 [필수 기본 지침: 현재 교사 계정에 설치된 최종운영지침 PDF 전체 원문]
 ${aiGuidance}
