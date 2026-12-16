@@ -1,5 +1,3 @@
-import { STRUCTURED_ANSWER_FORMAT_RULES } from './topic-review-format.mjs';
-
 const SEARCH_URL = 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttList.do';
 const DETAIL_URL = 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttDetail.do';
 const STOP_WORDS = new Set(['연구', '주제', '탐구', '활용', '가능성', '개발', '관한', '대한', '영향', '분석', '특성', '비교', '통한', '방법', '학생', '학교', '수준', '어떤', '대한', '관련', '대체제']);
@@ -12,8 +10,7 @@ export const SCIENCE_FAIR_REFERENCE_CHARTER = `
 
 export const SCIENCE_FAIR_ANSWER_FORMAT = `
 [전람회 참고 답변 서식]
-${STRUCTURED_ANSWER_FORMAT_RULES}
-출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 관련 작품 3~4개의 목록입니다. 연구윤리 안내는 독립된 ### Markdown 소제목과 별도 문단으로 작품 목록보다 먼저 제시합니다. 핵심 경고 문장 전체만 [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]로 표시합니다. 작품 제목도 독립된 ### Markdown 소제목으로 씁니다. 검색 결과가 부족하면 확인된 작품만 소개하고, 관련성이 낮은 사례를 억지로 채우거나 만들지 않습니다. 작품 설명은 공식 요약문을 복사하지 말고 고등학교 1~2학년이 이해할 수 있는 쉬운 말로 다시 씁니다. 각 작품 아래는 서로 다른 세 개의 • 항목으로 작성합니다: 연구 설명, 우리 주제와 닮은 점, 원문 링크. 각 항목은 같은 줄에서 글머리 기호와 내용으로 시작합니다. 원문 라벨과 링크는 굵게 표시하지 않습니다. 각 작품 선택 버튼은 해당 작품 제목을 표시하고, 누르면 선택한 한 편에 대한 후속 설명을 요청합니다. 목록 끝에는 관심 없음 버튼을 둡니다. 답변에는 Markdown 별표 기호를 직접 출력하지 않습니다.`;
+출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 관련 작품 3~4개의 목록입니다. 연구윤리 안내는 반드시 작품 목록보다 먼저 별도 문단으로 씁니다. 핵심 경고는 [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]로 표시합니다. 검색 결과가 부족하면 확인된 작품만 소개하고, 관련성이 낮은 사례를 억지로 채우거나 만들지 않습니다. 각 작품 제목은 [[BOLD]]굵게[[/BOLD]] 표시하고, 연도·분야·확인된 수상·쉬운 설명·주제와 닮은 점·원문 링크를 각각 읽기 쉬운 문단으로 나눕니다. 작품 설명은 공식 요약문을 복사하지 말고 고등학교 1~2학년이 이해할 수 있는 쉬운 말로 다시 씁니다. 작품마다 학생 주제와 실제로 겹치는 재료·대상·기능·비교 성질이 무엇인지 한 문장으로 설명합니다. 원문 라벨과 링크는 절대로 굵게 표시하지 않습니다. 목록 답변에서는 발전 방향을 미리 길게 풀지 않습니다. 각 작품 선택 버튼은 작품 제목을 표시하고 선택된 제목을 시스템에 전달합니다. 답변에는 Markdown 별표 기호를 직접 출력하지 않습니다.`;
 
 function decodeHtml(value) {
   return String(value || '').replace(/&nbsp;|&#160;/gi, ' ')
@@ -82,18 +79,13 @@ export function ensureScienceFairEthicsLead(answer, studentName = '') {
   text = text.split(/(?<=[.!?。！？])\s+/)
     .filter((sentence) => !/이미\s*공개된.{0,110}(?:연구윤리\s*위반|복제.{0,12}재현)/i.test(sentence)
       && !/(?:전국\s*과학\s*전람회|대회).{0,35}(?:규정|규칙|입상\s*자격).{0,50}(?:출품|입상|취소|제외)/i.test(sentence)
-      && !/먼저\s*연구\s*윤리\s*안내/i.test(sentence)
       && !/(?:출품\s*(?:제외|금지)|입상\s*(?:제외|취소)|취소\s*대상)/i.test(sentence))
     .join(' ').trim();
   text = text.replace(/^(?:#{1,4}\s*)?(?:연구\s*윤리(?:\s*안내)?\s*[:：]?\s*)/i, '');
   text = text.replace(/^\[\[BOLD\]\](?:연구\s*윤리(?:\s*안내)?)[\s\S]*?\[\[\/BOLD\]\]\s*/i, '');
-  text = text.replace(/\[\[BOLD\]\](참고\s*작품)\[\[\/BOLD\]\]/g, '### $1');
   if (name) text = text.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*학생[,，]?\\s*`), '');
-  text = text.replace(/^[가-힣]{2,4}\s*학생[,，]?\s*/, '');
-  text = text.replace(/^[가-힣]{2,4}\s*학생[,，]?\s*/, '');
-  text = text.replace(/^\[\[BOLD\]\](참고\s*작품)\[\[\/BOLD\]\]/, '### $1');
   const salutation = name ? `${name} 학생, 관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.` : '관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.';
-  const ethics = '### 연구 윤리 안내\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
+  const ethics = '[[BOLD]]연구 윤리 안내[[/BOLD]]\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
   return [salutation, ethics, text].filter(Boolean).join('\n\n');
 }
 
@@ -236,15 +228,14 @@ export function formatScienceFairListAnswer(references, studentName = '', topic 
   const opening = name
     ? `${name} 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.`
     : '우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.';
-  const ethics = '### 연구윤리 안내\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
+  const ethics = '[[BOLD]]연구윤리 안내[[/BOLD]]\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
   const items = references.slice(0, 4).map((item, index) => {
-    const yearValue = String(item.year || '');
-    const year = /^20\d{2}년$/.test(yearValue) ? yearValue : /^20\d{2}$/.test(yearValue) ? `${yearValue}년` : (yearValue || '연도 확인 불가');
+    const year = /^20\d{2}/.test(String(item.year || '')) ? `${item.year}년` : (item.year || '연도 확인 불가');
     const award = item.award && item.award !== '수상 정보 없음' ? ` · ${item.award}` : '';
     const aiItem = aiByTitle.get(String(item.title || '').trim().toLocaleLowerCase());
     const summary = aiItem?.plainSummary || item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
     const similarity = aiItem?.similarityReason || fallbackSimilarityReason(topic, item, summary);
-    return `### ${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}\n\n### ${item.title}\n\n• 연구 설명: ${summary}\n• 우리 주제와 닮은 점: ${similarity}\n• 원문: [${item.title} 원문 열기](${item.url})`;
+    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n[[BOLD]]${item.title}[[/BOLD]]\n\n• 연구 설명: ${summary}\n• 우리 주제와 닮은 점: ${similarity}\n• 원문: [${item.title} 원문 열기](${item.url})`;
   });
   return [opening, ethics, ...items].join('\n\n');
 }
@@ -295,8 +286,7 @@ export function scienceFairDeclinedReply(studentName = '') {
 
 export const SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT = `
 [학생이 선택한 참고작 발전 답변]
-${STRUCTURED_ANSWER_FORMAT_RULES}
-학생이 목록에서 작품을 하나 선택한 뒤에는 그 작품 하나에 초점을 맞춥니다. 작품의 제목·확인된 설명·원문 링크를 간단히 상기시킨 다음, 반드시 Markdown 제목 문법 ### 새 연구 질문 방향과 ### 일반고에서 가능한 발전 방향을 각각 빈 줄로 분리한 독립된 소제목으로 출력합니다. 각 소제목 바로 뒤에 의미 없는 도입 문장을 반복하지 않고 그 제목이 예고하는 구체적인 내용을 새 문단에서 시작합니다. 연구윤리 안내를 반복하지 않습니다. Markdown 별표 기호를 답변에 직접 출력하지 않습니다.`;
+학생이 목록에서 작품을 하나 선택한 뒤에는 그 작품 하나에 초점을 맞춥니다. 작품의 제목·확인된 설명·원문 링크를 간단히 상기시킨 다음, 새 연구 질문 방향과 일반고에서 가능한 발전 방향을 각각 별도 문단으로 충분히 설명합니다. 연구윤리 안내를 반복하지 않습니다. Markdown 별표 기호를 답변에 직접 출력하지 않습니다.`;
 
 export function isAIProposedDirectionFollowup(question, previousAssistantMessage = '') {
   const answer = String(question || '').trim();

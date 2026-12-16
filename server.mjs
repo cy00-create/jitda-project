@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { jsonrepair } from 'jsonrepair';
-import { STRUCTURED_ANSWER_FORMAT_RULES } from './supabase/functions/_shared/topic-review-format.mjs';
 import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, fixedRefusal, filterScopeChunks, getUnansweredTeamQuestions, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, needsTeamResearchContext, outOfScopePrompt, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 import { SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeScienceFairInvitation, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 
@@ -1274,7 +1273,7 @@ const fieldKnowledge = {
   '지구과학': '지구과학 연구는 관측 위치·시각·기상 조건·자료 출처를 기록합니다. 공간·시간 자료의 대표성과 측정 오차를 고려하고, 상관관계를 인과관계로 단정하지 않습니다.'
 };
 const baseResearchKnowledge = '연구 질문은 관찰 가능하고 학교 여건과 안전 안에서 수행할 수 있도록 좁힙니다. 연구 계획에서는 목적·문제·가설·변인·측정 방법을 연결합니다. 자료는 원자료와 단위를 보존하고 반복 측정, 비교 기준, 오차와 한계를 밝혀 해석합니다. 결론은 실제 결과가 지지하는 범위 안에서 쓰며 출처를 표시하고 개인정보를 최소화합니다.';
-const commonMentorOperatingRules = `${finalIntegratedMentorGuidance}\n\n${STRUCTURED_ANSWER_FORMAT_RULES}\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}`;
+const commonMentorOperatingRules = `${finalIntegratedMentorGuidance}\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}`;
 
 function retrieveResearchContext({ project, team, query }) {
   const allowedMaterials = materialContext(project.id, team.id);
