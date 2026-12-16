@@ -187,6 +187,23 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
   assert.match(normalized, /\n+\*\*일반고 수준으로 발전시키기\*\*\n+•/);
 });
 
+test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 문단으로 분리한다', () => {
+  const compact = '채민 학생, 참고작을 정리했습니다. 1.2025 화학 우수상 제목: 전분 필름 연구 공식 상세 설명: 흡착 성능과 물성을 비교했습니다. 원문: [작품](https://www.science.go.kr/example)';
+  const normalized = normalizeMentorAnswerText(compact);
+  assert.match(normalized, /\n\n### 2025 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 필름 연구/);
+  assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 흡착 성능/);
+  assert.match(normalized, /\n\n\*\*원문:\*\*/);
+});
+
+test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단계 안전 안내를 제외한다', () => {
+  const ethicsIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('연구윤리 안내, 작품별 참고 정보');
+  const listingIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('작품별 참고 정보');
+  assert.ok(ethicsIndex >= 0 && listingIndex > ethicsIndex);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /이 단계의 참고작 안내에서는 안전사고/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /연구 계획 단계이거나 학생이 안전에 관해 직접 질문했을 때/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /연구윤리 위반/);
+});
+
 test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 제거하고 실제 답변은 보존한다', () => {
   const answer = '채민 학생, 첨부 텍스트가 비어 있어 이번 답변에는 추가 프로젝트 자료를 반영하지 못했습니다. 대신 현재 주제인 「플라스틱 대체제 전분 필름 활용 가능성」을 검증 가능한 연구 질문으로 좁히는 방법을 정리해 드리겠습니다. 먼저 비교하려는 전분 종류와 필름 특성의 관계를 질문으로 표현해 보세요.';
   const cleaned = removeOptionalAttachmentDisclosure(answer);
