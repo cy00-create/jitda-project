@@ -52,8 +52,24 @@ async function invokeMentorFunction(body, timeoutMs = 20000) {
   );
   if (!error) return data;
   let message = error.message || '자료 처리를 완료하지 못했습니다.';
-  try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
-  throw fail(message, error.context?.status || 400);
+  const status = error.context?.status || error.status || 400;
+  try {
+    const context = error.context;
+    const response = typeof context?.clone === 'function' ? context.clone() : context;
+    const contentType = response?.headers?.get?.('content-type') || '';
+    if (contentType.includes('application/json') && typeof response?.json === 'function') {
+      const detail = await response.json();
+      message = detail?.error || detail?.message || detail?.msg || message;
+      if (detail?.code === 'BOOT_ERROR' && !detail?.error && !detail?.message) message = '자료 등록 서버가 시작되지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    } else if (typeof response?.text === 'function') {
+      const text = (await response.text()).trim();
+      if (text && text.length < 500 && !/^<!doctype html/i.test(text)) message = text;
+    }
+  } catch {}
+  if (message === 'Edge Function returned a non-2xx status code') {
+    message = `자료 등록 서버에서 오류가 발생했습니다${status ? ` (오류 ${status})` : ''}. 잠시 후 다시 시도해 주세요. 계속되면 화면의 개발자 도구 대신 오류 시각과 파일 이름을 담당자에게 알려 주세요.`;
+  }
+  throw fail(message, status);
 }
 
 async function ensureDefaultResearchGuidance(user) {

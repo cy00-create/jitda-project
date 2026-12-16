@@ -1,5 +1,5 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
-import { supabaseApi } from './cloud-api.js?v=5';
+import { supabaseApi } from './cloud-api.js?v=6';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
 let supabaseConnectionReady = false;
@@ -2935,14 +2935,27 @@ function bindMaterialUpload(form) {
   }
   $('[name="aiEnabled"]', form)?.closest('label')?.remove();
   form.addEventListener('submit', async (event) => {
-    event.preventDefault(); const fd = new FormData(form); const file = fd.get('file');
+    event.preventDefault(); if (form.dataset.uploading === 'true') return; const fd = new FormData(form); const file = fd.get('file');
     if (!file || !file.size) return toast('업로드할 자료 파일을 선택해 주세요.');
     if (file.size > 2 * 1024 * 1024) return toast('자료 파일은 2MB 이하만 업로드할 수 있습니다.');
+    const button = $('button[type="submit"], button:not([type])', form);
+    const originalLabel = button?.textContent || 'AI 자료 등록';
+    form.dataset.uploading = 'true';
+    if (button) { button.disabled = true; button.textContent = '파일을 확인하고 등록하는 중…'; }
     try {
       const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.')); reader.readAsDataURL(file); });
       await api('/api/teacher/materials', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), filename: file.name, mimeType: file.type, scope: form.dataset.materialScope, projectId: form.dataset.projectId || undefined, teamId: fd.get('teamId') || undefined, materialType: fd.get('materialType') || 'project-guide', shareWithStudents: fd.has('shareWithStudents'), aiEnabled: true, access: fd.has('shareWithStudents') ? 'student' : 'ai', data: String(dataUrl).split(',')[1] }) });
       await refreshData(); renderView('courses'); toast(form.dataset.materialScope === 'global' ? '전체 공통 AI 자료를 등록했습니다.' : form.dataset.materialScope === 'team' ? '선택한 연구팀 자료를 등록했습니다.' : '이 프로젝트 전용 자료를 등록했습니다.');
-    } catch (error) { toast(error.message); }
+    } catch (error) {
+      toast(error.message || '자료 등록에 실패했습니다. 선택한 파일을 확인한 뒤 다시 시도해 주세요.');
+      form.dataset.uploading = 'false';
+      if (button?.isConnected) { button.disabled = false; button.textContent = originalLabel; }
+    } finally {
+      if (form.dataset.uploading === 'true') {
+        form.dataset.uploading = 'false';
+        if (button?.isConnected) { button.disabled = false; button.textContent = originalLabel; }
+      }
+    }
   });
 }
 
