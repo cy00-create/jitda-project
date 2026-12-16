@@ -1,6 +1,6 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
 import { supabaseApi } from './cloud-api.js?v=7';
-import { filterTeamsToScope, normalizeTeamScope } from './team-scope.mjs';
+import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './mentor-markdown.mjs?v=2';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
@@ -195,8 +195,30 @@ async function navigate(target) {
   if (user.role !== 'teacher') { toast('학생 화면에서는 연구 멘토 대화만 이용할 수 있습니다.'); return; }
   stopTeacherLiveMonitoring();
   view = target; $('#sidebar').classList.remove('open');
-  try { await refreshData(); if (target === 'growth') growthData = await api('/api/teacher/growth'); if (target === 'students' || target === 'courses') studentsData = await api('/api/teacher/students'); if (target === 'process') processDiagnostics = await loadProcessDiagnostics(); renderNavigation(); renderView(view); if (target === 'dashboard') requestAnimationFrame(() => { window.scrollTo({ top: 0, left: 0, behavior: 'auto' }); $('#home')?.scrollTo({ top: 0, left: 0, behavior: 'auto' }); }); }
-  catch (error) { toast(error.message); }
+  try {
+    await refreshData();
+    if (target === 'growth') growthData = await api('/api/teacher/growth');
+    if (target === 'students' || target === 'courses') {
+      try { studentsData = await api('/api/teacher/students'); }
+      catch (error) {
+        if (target !== 'students') throw error;
+        studentsData = studentsData || { students: [], projects: data.projects || [], classes: data.classes || [] };
+        renderNavigation(); renderView('students');
+        toast(`학생 관리 화면은 열었지만 학생 명단을 불러오지 못했습니다: ${error.message}`);
+        return;
+      }
+    }
+    if (target === 'process') processDiagnostics = await loadProcessDiagnostics();
+    renderNavigation(); renderView(view);
+    if (target === 'dashboard') requestAnimationFrame(() => { window.scrollTo({ top: 0, left: 0, behavior: 'auto' }); $('#home')?.scrollTo({ top: 0, left: 0, behavior: 'auto' }); });
+  }
+  catch (error) {
+    if (target === 'students' && data?.projects) {
+      studentsData = studentsData || { students: [], projects: data.projects, classes: data.classes || [] };
+      try { renderNavigation(); renderView('students'); } catch {}
+    }
+    toast(error.message);
+  }
 }
 
 function arrangeStudentRosterView() {
@@ -1239,7 +1261,7 @@ function renderStudentTeamsManagerUnified() {
   const targetProject = scope.project || data.projects.find((item) => item.id === scope.selectedTeam?.projectId) || data.projects.find((item) => item.id === scope.classProjectId) || null;
   const hasSelectedClass = Boolean(scope.selectedClass || scope.selectedTeam?.classId);
   const selectedClass = scope.selectedClass || (scope.selectedTeam?.classId ? targetProject?.classes.find((item) => item.id === scope.selectedTeam.classId) : null) || (targetProject?.type === 'event' ? { id: '', name: '전체 프로젝트', membersAllowed: 30, expectedTeams: 0 } : null);
-  const canCreateTeam = Boolean(targetProject && !scope.teamId);
+  const canCreateTeam = canCreateTeamsInScope(targetProject, selectedClass, scope.teamId);
   const unassigned = students.filter((student) => !student.teamId && !student.disabled);
   const sortedTeams = [...teams].sort((a, b) => {
     const [left, right] = teamRoomSortMode === 'name' ? [a.name, b.name] : teamRoomSortMode === 'stage' ? [a.stage?.current, b.stage?.current] : [a.topic, b.topic];
@@ -1251,7 +1273,9 @@ function renderStudentTeamsManagerUnified() {
     : `<p class="team-selection-guidance">${scope.teamId ? '선택 팀의 인원·입장 코드·배정 학생을 표시합니다.' : scope.allProjects ? '전체 프로젝트의 팀과 입장 코드를 통합해 표시합니다. 새 팀 편성은 상단에서 수업과 학급을 지정한 뒤 진행하세요.' : targetProject?.type === 'event' ? '학술제·프로젝트는 연구팀 단위로 운영됩니다. 팀을 선택하면 해당 팀 정보만 표시됩니다.' : '학급을 선택하면 학생 인원과 팀 편성 기능이 열립니다. 전체 학급 선택에서는 전체 팀 현황을 조회할 수 있습니다.'}</p>`;
   const batchFields = fieldOptions.map((field) => `<label class="team-batch-field"><span>${esc(field)}</span><span class="team-batch-count-control"><input type="number" name="teamCount_${esc(field)}" min="0" max="30" value="0" aria-label="${esc(field)} 팀 수"><small>팀</small></span></label>`).join('');
   const createPanel = canCreateTeam ? `<article class="panel-card team-create-panel"><span class="card-kicker">TEAM FORMATION</span><h2>${esc(targetProject.name)} · ${esc(selectedClass.name)} 연구팀 편성</h2><p class="muted-copy">분야별 팀 수와 팀당 정원을 지정해 빈 팀과 입장 코드만 먼저 개설합니다. 학생은 아래 팀 목록의 ‘팀원 편성’에서 따로 배정하고, 팀 이름은 나중에 수정할 수 있습니다.</p>${summary}<form class="team-batch-form" id="teamBatchForm" data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><div class="team-batch-size-control"><label>팀당 최대 인원<input type="number" name="teamSize" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><p>미배정 학생 ${unassigned.length}명 · 팀만 개설되며 학생은 자동 배정하지 않습니다.</p></div><div class="team-batch-fields">${batchFields}</div><p class="team-batch-total" id="teamBatchTotal">개설 팀 0팀 · 학생 배정 없음</p><button type="submit" class="primary-button">분야별 빈 팀 개설 및 코드 발급</button><p class="team-batch-status" id="teamBatchStatus" role="status" aria-live="polite"></p></form><details class="team-create-details team-create-manual"><summary>팀 하나씩 직접 편성</summary><form class="team-create-form" data-team-form data-project-id="${esc(targetProject.id)}" data-class-id="${esc(selectedClass.id)}"><label>팀명<input name="name" required placeholder="예: 화학 1팀"></label><label>연구 분야<select name="field">${fieldOptions.map((field) => `<option>${field}</option>`).join('')}</select></label><label>팀당 최대 인원<input name="capacity" type="number" min="1" max="${selectedClass.membersAllowed || 12}" value="${Math.min(3, selectedClass.membersAllowed || 3)}"></label><fieldset class="team-student-picker"><legend>팀원 선택 · 최대 ${selectedClass.membersAllowed || 12}명</legend><div class="team-student-checklist">${unassigned.map((student) => `<label class="team-student-option"><input type="checkbox" name="studentIds" value="${esc(student.id)}"><span><strong>${esc(student.studentNumber)} · ${esc(student.name)}</strong></span></label>`).join('') || '<p class="empty-state">미배정 학생이 없습니다.</p>'}</div><small class="team-student-selection-count" data-team-selection-count>아직 학생을 선택하지 않았습니다.</small></fieldset><button class="small-outline">팀 하나 개설</button></form></details></article>` : summary;
-  return `<section class="team-management-workspace">${createPanel}<div class="team-room-toolbar"><div><h2>${scope.teamId ? '선택한 연구팀' : scope.allProjects ? '전체 프로젝트 연구팀' : scope.project?.type === 'event' ? `${esc(scope.project.name)} · 등록 연구팀` : `${esc(scope.project?.name || '')}${selectedClass ? ` · ${esc(selectedClass.name)}` : ' · 전체 학급'} 연구팀`}</h2><p>${scope.allProjects ? '프로젝트별 팀 정보와 학생 입장 코드를 한곳에서 관리합니다.' : '연구팀 정보와 입장 코드를 확인하고 팀원을 편성합니다.'}</p></div><span class="student-count-pill team-result-count">${teams.length}팀</span>${selectedClass ? `<button type="button" class="small-outline team-unassign-class team-unassign-toolbar" data-unassign-class="${esc(selectedClass.id)}" ${students.some((student) => student.classId === selectedClass.id && student.teamId) ? '' : 'disabled'}>학생 전체 미배정으로 변경</button>` : ''}<label class="team-room-search"><span>연구팀 찾기</span><input id="teamRoomSearch" type="search" value="${esc(teamRoomSearchValue)}" placeholder="팀명, 주제, 팀원 검색"></label><label class="team-room-sort"><span>정렬</span><select id="teamRoomSort"><option value="topic" ${teamRoomSortMode === 'topic' ? 'selected' : ''}>연구 주제순</option><option value="name" ${teamRoomSortMode === 'name' ? 'selected' : ''}>팀 이름순</option><option value="stage" ${teamRoomSortMode === 'stage' ? 'selected' : ''}>연구 단계순</option></select></label><button type="button" class="small-outline team-topic-sort" id="teamTopicSort" aria-label="정렬 방향 변경">${teamTopicSortDirection === 'desc' ? '내림차순 ↓' : '오름차순 ↑'}</button></div><div class="managed-team-list">${sortedTeams.map(roomTeamCard).join('') || '<p class="empty-state">선택한 범위에 연구팀이 없습니다.</p>'}</div></section>`;
+  const groupedTeams = groupTeamsByProjectClass(sortedTeams, data.projects);
+  const groupedTeamCards = groupedTeams.map((group) => `<div class="team-room-group-heading"><span>${esc(group.projectName)}</span><strong>${esc(group.className)} · ${group.teams.length}팀</strong></div>${group.teams.map(roomTeamCard).join('')}`).join('');
+  return `<section class="team-management-workspace">${createPanel}<div class="team-room-toolbar"><div><h2>${scope.teamId ? '선택한 연구팀' : scope.allProjects ? '전체 프로젝트 연구팀' : scope.project?.type === 'event' ? `${esc(scope.project.name)} · 등록 연구팀` : `${esc(scope.project?.name || '')}${selectedClass ? ` · ${esc(selectedClass.name)}` : ' · 전체 학급'} 연구팀`}</h2><p>${scope.allProjects ? '프로젝트별 팀 정보와 학생 입장 코드를 한곳에서 관리합니다.' : '연구팀 정보와 입장 코드를 확인하고 팀원을 편성합니다.'}</p></div><span class="student-count-pill team-result-count">${teams.length}팀</span>${selectedClass?.id ? `<button type="button" class="small-outline team-unassign-class team-unassign-toolbar" data-unassign-class="${esc(selectedClass.id)}" ${students.some((student) => student.classId === selectedClass.id && student.teamId) ? '' : 'disabled'}>학생 전체 미배정으로 변경</button>` : ''}<label class="team-room-search"><span>연구팀 찾기</span><input id="teamRoomSearch" type="search" value="${esc(teamRoomSearchValue)}" placeholder="팀명, 주제, 팀원 검색"></label><label class="team-room-sort"><span>정렬</span><select id="teamRoomSort"><option value="topic" ${teamRoomSortMode === 'topic' ? 'selected' : ''}>연구 주제순</option><option value="name" ${teamRoomSortMode === 'name' ? 'selected' : ''}>팀 이름순</option><option value="stage" ${teamRoomSortMode === 'stage' ? 'selected' : ''}>연구 단계순</option></select></label><button type="button" class="small-outline team-topic-sort" id="teamTopicSort" aria-label="정렬 방향 변경">${teamTopicSortDirection === 'desc' ? '내림차순 ↓' : '오름차순 ↑'}</button></div><div class="managed-team-list">${groupedTeamCards || '<p class="empty-state">선택한 범위에 연구팀이 없습니다.</p>'}</div></section>`;
 }
 
 function renderStudentAccounts() {

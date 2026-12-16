@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
 import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
-import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
+import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
@@ -203,7 +203,29 @@ test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한�
   assert.deepEqual(filterTeamsToScope(teams, { projectId: 'science', classId: 'class-37', classProjectId: 'science' }).map((team) => team.id), ['a']);
   assert.deepEqual(filterTeamsToScope(teams, { projectId: '__all_projects__', classId: 'science::class-37', classProjectId: '' }).map((team) => team.id), ['a']);
   assert.deepEqual(filterTeamsToScope(teams, { projectId: 'science', classId: 'club::class-37', classProjectId: 'club' }).map((team) => team.id), ['a', 'b']);
+  assert.deepEqual(filterTeamsToScope([{ id: 7, projectId: 8, classId: 9 }], { projectId: '8', classId: '9', classProjectId: '8' }).map((team) => team.id), [7]);
   assert.deepEqual(normalizeTeamScope({ projectId: 'science', classId: 'science::class-37' }), { projectId: 'science', allProjects: false, classId: 'class-37', classProjectId: 'science', teamId: '' });
+});
+
+test('학생 관리의 기본 전체 범위는 선택 학급 없이 팀 편성 화면을 렌더링한다', () => {
+  assert.equal(canCreateTeamsInScope({ id: 'science', type: 'course' }, null), false);
+  assert.equal(canCreateTeamsInScope({ id: 'science', type: 'course' }, { id: 'class-37' }), true);
+  assert.equal(canCreateTeamsInScope({ id: 'fair', type: 'event' }, null), true);
+  assert.equal(canCreateTeamsInScope({ id: 'science', type: 'course' }, { id: 'class-37' }, 'team-1'), false);
+});
+
+test('과학과제연구 팀과 학술제 팀 입장 코드를 수업·학급별로 분류한다', () => {
+  const projects = [
+    { id: 'course', name: '과학과제연구', type: 'course', classes: [{ id: 'class-37', name: '3-7' }] },
+    { id: 'fair', name: '학술제', type: 'event', classes: [] }
+  ];
+  const groups = groupTeamsByProjectClass([
+    { id: 'course-team', projectId: 'course', classId: 'class-37', name: 'A팀' },
+    { id: 'fair-team', projectId: 'fair', classId: '', name: '융합팀' }
+  ], projects);
+  assert.deepEqual(groups.map((group) => [group.projectName, group.className, group.teams.length]), [
+    ['과학과제연구', '3-7', 1], ['학술제', '프로젝트 전체 연구팀', 1]
+  ]);
 });
 
 test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고는 붉고 굵게 표시한다', () => {
