@@ -1,5 +1,7 @@
 import { checkSupabaseConnection, supabase, supabaseConfigured } from './supabase.js';
-import { supabaseApi } from './cloud-api.js?v=6';
+import { supabaseApi } from './cloud-api.js?v=7';
+import { filterTeamsToScope, normalizeTeamScope } from './team-scope.mjs';
+import { formatMentorInline } from './mentor-markdown.mjs';
 
 const supabaseAppMode = supabaseConfigured && (import.meta.env.PROD || new URLSearchParams(location.search).get('legacy') !== '1');
 let supabaseConnectionReady = false;
@@ -670,13 +672,6 @@ function formatMentorAnswer(content) {
   return `<div class="mentor-answer-content">${blocks.join('')}</div>`;
 }
 
-function formatMentorInline(text) {
-  return esc(text)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|\s)\*(.+?)\*(?=\s|$)/g, '$1<em>$2</em>');
-}
-
 function mentorFollowupStage(message) {
   const linkedQuestion = message.replyToMessageId ? data?.messages?.find((item) => item.id === message.replyToMessageId) : null;
   const stagesForMessage = message.stageKeys || (message.stage?.current ? [message.stage.current] : []);
@@ -1255,6 +1250,26 @@ function renderStudentTeamsManagerUnified() {
 }
 
 function renderStudentAccounts() {
+  const visibleProjectSelect = $('#studentsProjectSelect');
+  const visibleClassSelect = $('#studentsClassSelect');
+  const visibleTeamSelect = $('#studentsTeamSelect');
+  if (visibleProjectSelect && visibleClassSelect && view === 'students') {
+    teacherSelection.projectId = visibleProjectSelect.value || ALL_PROJECTS;
+    const classValue = visibleClassSelect.value || '';
+    if (classValue.startsWith('event::')) {
+      teacherSelection.projectId = classValue.slice('event::'.length);
+      teacherSelection.classId = '';
+      teacherSelection.classProjectId = '';
+    } else if (classValue.includes('::')) {
+      const [classProjectId, classId] = classValue.split('::');
+      teacherSelection.classProjectId = classProjectId;
+      teacherSelection.classId = classId;
+    } else {
+      teacherSelection.classId = classValue;
+      teacherSelection.classProjectId = teacherSelection.projectId === ALL_PROJECTS ? '' : teacherSelection.projectId;
+    }
+    teacherSelection.teamId = visibleTeamSelect?.value || '';
+  }
   const count = studentsData?.students?.length || 0;
   if (!teacherSelection.projectId) teacherSelection.projectId = ALL_PROJECTS;
   const selectedStudentCount = filterStudentsBySelection(studentsData?.students || []).length;
@@ -1416,20 +1431,12 @@ function selectedTeams() {
 }
 
 function selectedScope() {
-  const projectId = teacherSelection.projectId || ALL_PROJECTS;
-  let classId = teacherSelection.classId || '';
-  let classProjectId = teacherSelection.classProjectId || '';
-  if (projectId === ALL_PROJECTS && classId.startsWith('event::')) {
-    classProjectId = classId.slice('event::'.length); classId = '';
-  } else if (projectId === ALL_PROJECTS && classId.includes('::')) {
-    const parts = classId.split('::'); classProjectId = parts[0]; classId = parts[1];
-  }
-  const allProjects = projectId === ALL_PROJECTS;
-  if (!allProjects) classProjectId = projectId;
+  const normalized = normalizeTeamScope(teacherSelection);
+  const { projectId, classId, classProjectId, allProjects, teamId } = normalized;
   const project = !allProjects ? data.projects.find((item) => item.id === projectId) : null;
-  const selectedTeam = teacherSelection.teamId ? data.teams.find((team) => team.id === teacherSelection.teamId) : null;
+  const selectedTeam = teamId ? data.teams.find((team) => team.id === teamId) : null;
   const selectedClass = classId ? data.projects.find((item) => item.id === classProjectId)?.classes.find((item) => item.id === classId) : null;
-  return { projectId, allProjects, classProjectId, classId, project, selectedClass, selectedTeam, teamId: teacherSelection.teamId || '' };
+  return { projectId, allProjects, classProjectId, classId, project, selectedClass, selectedTeam, teamId };
 }
 
 function analyticsSelectionForProject(projectId, classId = '') {
@@ -1437,10 +1444,7 @@ function analyticsSelectionForProject(projectId, classId = '') {
 }
 
 function filterTeamsBySelection(teams) {
-  const scope = selectedScope();
-  return teams.filter((team) => (!scope.allProjects ? team.projectId === scope.projectId : true)
-    && (!scope.classId || (team.classId === scope.classId && (!scope.classProjectId || team.projectId === scope.classProjectId)))
-    && (!scope.teamId || team.id === scope.teamId));
+  return filterTeamsToScope(teams, teacherSelection);
 }
 
 function renderUnifiedAnalyticsSelectors(kind, sourceTeams = data.teams, visibleCount = null) {
@@ -2133,6 +2137,10 @@ function bindAnalyticsSelectors(kind) {
   $(`#${kind}ProjectSelect`)?.addEventListener('change', (event) => {
     clearStageSelection();
     teacherSelection = { projectId: event.target.value || ALL_PROJECTS, classId: '', classProjectId: '', teamId: '' };
+    const classSelect = $(`#${kind}ClassSelect`);
+    const teamSelect = $(`#${kind}TeamSelect`);
+    if (classSelect) classSelect.value = '';
+    if (teamSelect) teamSelect.value = '';
     refreshAnalyticsView();
   });
   $(`#${kind}ClassSelect`)?.addEventListener('change', (event) => {
@@ -2961,8 +2969,10 @@ function bindMaterialUpload(form) {
     if (button) { button.disabled = true; button.textContent = '파일을 확인하고 등록하는 중…'; }
     try {
       const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.')); reader.readAsDataURL(file); });
-      await api('/api/teacher/materials', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), filename: file.name, mimeType: file.type, scope: form.dataset.materialScope, projectId: form.dataset.projectId || undefined, teamId: fd.get('teamId') || undefined, materialType: fd.get('materialType') || 'project-guide', shareWithStudents: fd.has('shareWithStudents'), aiEnabled: true, access: fd.has('shareWithStudents') ? 'student' : 'ai', data: String(dataUrl).split(',')[1] }) });
-      await refreshData(); renderView('courses'); toast(form.dataset.materialScope === 'global' ? '전체 공통 AI 자료를 등록했습니다.' : form.dataset.materialScope === 'team' ? '선택한 연구팀 자료를 등록했습니다.' : '이 프로젝트 전용 자료를 등록했습니다.');
+      const result = await api('/api/teacher/materials', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), filename: file.name, mimeType: file.type, scope: form.dataset.materialScope, projectId: form.dataset.projectId || undefined, teamId: fd.get('teamId') || undefined, materialType: fd.get('materialType') || 'project-guide', shareWithStudents: fd.has('shareWithStudents'), aiEnabled: true, access: fd.has('shareWithStudents') ? 'student' : 'ai', data: String(dataUrl).split(',')[1] }) });
+      await refreshData(); renderView('courses');
+      const scopeMessage = form.dataset.materialScope === 'global' ? '전체 공통 AI 자료를 등록했습니다.' : form.dataset.materialScope === 'team' ? '선택한 연구팀 자료를 등록했습니다.' : '이 프로젝트 전용 자료를 등록했습니다.';
+      toast(result?.material?.textExtracted === false ? `${scopeMessage} 다만 PDF에서 검색 가능한 글자를 읽지 못했습니다. 스캔 이미지 PDF라면 OCR이 포함된 파일로 다시 등록해 주세요.` : scopeMessage);
     } catch (error) {
       toast(error.message || '자료 등록에 실패했습니다. 선택한 파일을 확인한 뒤 다시 시도해 주세요.');
       form.dataset.uploading = 'false';

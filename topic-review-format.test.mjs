@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
+import { formatMentorInline } from './public/mentor-markdown.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -137,6 +139,27 @@ test('주제 검토 본문에 넣을 전람회 권유는 제거하고 UI 선택�
 
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {
   assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['플라스틱', '전분', '필름']);
+});
+
+test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한다', () => {
+  const teams = [
+    { id: 'a', projectId: 'science', classId: 'class-37' },
+    { id: 'b', projectId: 'science', classId: 'class-38' },
+    { id: 'c', projectId: 'club', classId: 'class-37' }
+  ];
+  assert.deepEqual(filterTeamsToScope(teams, { projectId: 'science', classId: 'class-37', classProjectId: 'science' }).map((team) => team.id), ['a']);
+  assert.deepEqual(filterTeamsToScope(teams, { projectId: '__all_projects__', classId: 'science::class-37', classProjectId: '' }).map((team) => team.id), ['a']);
+  assert.deepEqual(filterTeamsToScope(teams, { projectId: 'science', classId: 'club::class-37', classProjectId: 'club' }).map((team) => team.id), ['a', 'b']);
+  assert.deepEqual(normalizeTeamScope({ projectId: 'science', classId: 'science::class-37' }), { projectId: 'science', allProjects: false, classId: 'class-37', classProjectId: 'science', teamId: '' });
+});
+
+test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고는 붉고 굵게 표시한다', () => {
+  const rendered = formatMentorInline('출처: [전분 필름 작품](https://www.science.go.kr/detail?a=1&b=2) **연구윤리 위반** [[RED]]이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반[[/RED]] <script>alert(1)</script>');
+  assert.match(rendered, /href="https:\/\/www\.science\.go\.kr\/detail\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"/);
+  assert.match(rendered, /<strong>연구윤리 위반<\/strong>/);
+  assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반<\/strong>/);
+  assert.doesNotMatch(rendered, /<script>/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /\[\[RED\]\]/);
 });
 
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {

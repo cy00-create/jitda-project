@@ -792,8 +792,29 @@ export async function supabaseApi(path, options = {}) {
   if (route === '/api/teacher/materials' && method === 'POST') {
     const user = await currentProfile();
     if (!['teacher', 'admin'].includes(user.role)) throw fail('교사 권한이 필요합니다.', 403);
-    const data = await invokeMentorFunction({ action: 'upload-material', ...body });
-    return { handled: true, data };
+    const encoded = String(body.data || '');
+    if (!encoded || encoded.length > 2_800_000) throw fail('자료 파일은 2MB 이하로 올려 주세요.', 400);
+    if (user.role !== 'teacher') {
+      const data = await invokeMentorFunction({ action: 'upload-material', ...body });
+      return { handled: true, data };
+    }
+    const filename = String(body.filename || '자료.bin').replace(/[\\/]/g, '_').slice(0, 160);
+    const extension = filename.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+    const uploadId = crypto.randomUUID();
+    const storagePath = `${user.id}/materials/${uploadId}/file.${extension}`;
+    let bytes;
+    try { bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0)); }
+    catch { throw fail('자료 파일을 읽지 못했습니다. 다시 선택해 주세요.', 400); }
+    if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw fail('자료 파일은 2MB 이하로 올려 주세요.', 400);
+    const { error: storageError } = await supabase.storage.from('research-files').upload(storagePath, new Blob([bytes], { type: String(body.mimeType || 'application/octet-stream') }), { contentType: String(body.mimeType || 'application/octet-stream'), upsert: false });
+    if (storageError) throw fail(`자료 파일 업로드 실패: ${storageError.message}`, 400);
+    try {
+      const data = await invokeMentorFunction({ action: 'upload-material', ...body, filename, storagePath, byteSize: bytes.length, data: '' });
+      return { handled: true, data };
+    } catch (error) {
+      await supabase.storage.from('research-files').remove([storagePath]);
+      throw error;
+    }
   }
   if (route === '/api/teacher/materials/bootstrap-guidance' && method === 'POST') {
     return { handled: true, data: await restoreDefaultResearchGuidance() };
