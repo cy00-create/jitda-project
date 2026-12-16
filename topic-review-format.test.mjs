@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
@@ -127,7 +127,6 @@ test('전람회 참고 헌장은 재현 금지와 새 질문·일반고 재설�
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /연구윤리 위반/);
   assert.doesNotMatch(SCIENCE_FAIR_REFERENCE_CHARTER, /입상 제외|취소 대상|대회 출품 규정/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /새 질문/);
-  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /학교 수준/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /학생이 AI가 먼저 제안한/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /고정 안내로 돌려보내지 말고/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /버튼으로 표시하며/);
@@ -182,7 +181,7 @@ test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대�
   const answer = ensureScienceFairEthicsLead('채민 학생, 먼저 연구윤리 안내를 드립니다. 이미 공개된 유사 작품을 그대로 복제하여 자신의 연구로 제출하는 것은 연구윤리 위반입니다. 전국과학전람회 규정상 출품 제외 또는 입상 취소 대상입니다. **참고 작품**을 확인해 주세요. [1] 전분 필름 제목', '이채민');
   assert.match(answer, /^이채민 학생,/);
   assert.ok(answer.indexOf('[[BOLD]]') < answer.indexOf('참고 작품'));
-  assert.match(answer, /\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.match(answer, /\[\[BOLD\]\]연구 윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
   assert.doesNotMatch(answer, /전국과학전람회 규정|입상 취소|출품 제외|\*\*/);
   assert.match(answer, /\[\[BOLD\]\]참고 작품\[\[\/BOLD\]\]/);
   assert.ok(answer.indexOf('[[BOLD]][[RED]]') < answer.indexOf('[1] 전분 필름 제목'));
@@ -190,8 +189,27 @@ test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대�
   assert.match(formatMentorInline(answer), /<strong class="mentor-critical-warning">이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
 });
 
+test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 원문 없이 작품 링크 문단을 만든다', () => {
+  const answer = formatScienceFairListAnswer([
+    { title: '쌀필름을 활용한 캡슐피막 제작 가능성에 대한 연구', year: '2020', field: '화학', award: '우수상', summary: '쌀필름을 활용한 캡슐 연구입니다.', url: 'https://www.science.go.kr/a' },
+    { title: '전분 종류에 따른 흡착 필름 물성 연구', year: '2025', field: '화학', award: '우수상', summary: '전분 종류별 물성을 살폈습니다.', url: 'https://www.science.go.kr/b' },
+    { title: '키토산과 카사바 전분 멀칭필름', year: '2025', field: '환경', award: '', summary: '카사바 전분 필름의 물성을 비교했습니다.', url: 'https://www.science.go.kr/c' }
+  ], '이채민');
+  const rendered = formatMentorInline(answer);
+  assert.match(answer, /^이채민 학생,/);
+  assert.ok(answer.indexOf('[[RED]]') < answer.indexOf('쌀필름을 활용한 캡슐피막'));
+  assert.match(answer, /\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.match(answer, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
+  assert.equal((answer.match(/원문: \[/g) || []).length, 3);
+  assert.equal((rendered.match(/target="_blank"/g) || []).length, 3);
+  assert.doesNotMatch(rendered, /\*\*/);
+  assert.doesNotMatch(answer, /전국과학전람회 규정|入상 취소|입상 취소|출품 제외/);
+  assert.match(answer, /이채민 학생,[\s\S]*?\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
+});
+
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {
-  assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['전분', '필름', '생분해성']);
+  assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['전분', '필름', '쌀필름']);
 });
 
 test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한다', () => {

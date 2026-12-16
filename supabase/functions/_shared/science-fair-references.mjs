@@ -32,7 +32,7 @@ export function scienceFairSearchTerms(topic, studentMessage = '') {
   const topicText = String(topic || '').toLocaleLowerCase();
   if (/전분|스타치/.test(topicText) && /필름/.test(topicText)) {
     unique = unique.filter((word) => !['플라스틱', '대체제'].includes(word));
-    for (const expanded of ['생분해성', '물성', '흡착']) if (!unique.includes(expanded)) unique.push(expanded);
+    for (const expanded of ['쌀필름', '생분해성', '물성', '흡착']) if (!unique.includes(expanded)) unique.push(expanded);
   }
   return unique.slice(0, 3);
 }
@@ -85,7 +85,7 @@ export function ensureScienceFairEthicsLead(answer, studentName = '') {
   text = text.replace(/^\[\[BOLD\]\](?:연구\s*윤리(?:\s*안내)?)[\s\S]*?\[\[\/BOLD\]\]\s*/i, '');
   if (name) text = text.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*학생[,，]?\\s*`), '');
   const salutation = name ? `${name} 학생, 관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.` : '관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.';
-  const ethics = '[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
+  const ethics = '[[BOLD]]연구 윤리 안내[[/BOLD]]\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
   return [salutation, ethics, text].filter(Boolean).join('\n\n');
 }
 
@@ -131,7 +131,7 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
   const terms = scienceFairSearchTerms(topic, studentMessage);
   if (!terms.length) return [];
   const byId = new Map();
-  const searchJobs = terms.flatMap((term) => [1, 2, 3].map((page) => ({ term, page })));
+  const searchJobs = terms.flatMap((term) => [1, 2, 3, 4, 5].map((page) => ({ term, page })));
   await Promise.all(searchJobs.map(async ({ term, page }) => {
     try {
       const url = new URL(SEARCH_URL);
@@ -152,8 +152,8 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
   }));
   const candidates = [...byId.values()].filter((item) => item.relevance > 0)
     .map((item) => ({ ...item, topicality: item.matchedTerms.reduce((score, term) => score + (item.title.toLocaleLowerCase().includes(term.toLocaleLowerCase()) ? 4 : 1), 0) }))
-    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year)).slice(0, 18);
-  const detailed = await Promise.all(candidates.slice(0, 12).map(async (item) => {
+    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year)).slice(0, 45);
+  const detailed = await Promise.all(candidates.slice(0, 30).map(async (item) => {
     try {
       const response = await fetcher(item.url, { signal: AbortSignal.timeout(6500), headers: { 'User-Agent': 'JitdaResearchMentor/1.0 (educational topic reference)', Accept: 'text/html' } });
       if (!response.ok) return item;
@@ -162,6 +162,7 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
     } catch { return item; }
   }));
   const topicText = String(topic || '').toLocaleLowerCase();
+  const isStarchFilmTopic = /전분|스타치/.test(topicText) && /필름/.test(topicText);
   return detailed.map((item) => {
     const combined = `${item.title} ${item.summary || ''}`.toLocaleLowerCase();
     const titleText = String(item.title || '').toLocaleLowerCase();
@@ -170,12 +171,15 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
     const matchedTopicTerms = terms.filter((term) => term === '필름' ? isMaterialFilm : materialText.includes(term.toLocaleLowerCase()));
     let topicality = matchedTopicTerms.length * 2;
     if (/전분|스타치/.test(topicText)) {
-      if (/(전분|스타치|아밀로오스|아밀로펙틴|쌀)/.test(materialText) && isMaterialFilm) topicality += 9;
+      const starchFamily = /(전분|스타치|아밀로오스|아밀로펙틴|쌀)/.test(materialText);
+      if (starchFamily && isMaterialFilm) topicality += 9;
       else if (isMaterialFilm && /(흡착|흡수|물성|강도|수분|차단|생분해|친환경|코팅)/.test(materialText)) topicality += 5;
-      if (/(전분|스타치|아밀로오스|아밀로펙틴|쌀)/.test(titleText) && isMaterialFilm) topicality += 12;
+      if (/(전분|스타치|아밀로오스|아밀로펙틴)/.test(titleText) && isMaterialFilm) topicality += 24;
+      else if (/쌀/.test(titleText) && isMaterialFilm) topicality += 12;
+      if (isStarchFilmTopic && !starchFamily) topicality = Math.min(topicality, 4);
     }
     return { ...item, matchedTopicTerms, topicality };
-  }).filter((item) => item.matchedTopicTerms.length > 0 && item.topicality >= 5)
+  }).filter((item) => item.matchedTopicTerms.length > 0 && item.topicality >= (isStarchFilmTopic ? 8 : 5))
     .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year))
     .slice(0, 4);
 }
@@ -183,6 +187,29 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
 export function formatScienceFairReferenceContext(references) {
   if (!references?.length) return '공식 전국과학전람회 출품작 검색에서 학생 주제와 직접 관련 있는 작품을 확인하지 못했습니다. 검색 실패 또는 결과 없음은 유사 작품이 전혀 없다는 증거가 아니므로, 작품이 없다고 단정하거나 사례를 만들어내지 마세요.';
   return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: [${item.title}](${item.url})`).join('\n\n');
+}
+
+export function formatScienceFairListAnswer(references, studentName = '') {
+  if (!references?.length) return '이번 공식 검색에서는 주제와 관련성이 높은 출품작 설명을 확인하지 못했습니다. 검색 결과가 없다는 뜻은 아니며, 확인 가능한 작품이 없어 제목이나 내용을 임의로 제시하지 않았습니다. 다른 관련 검색어로 다시 살펴볼 수 있습니다.';
+  const name = String(studentName || '').replace(/\s*(?:학생|님)$/, '').trim();
+  const opening = name
+    ? `${name} 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.`
+    : '우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.';
+  const ethics = '[[BOLD]]연구윤리 안내[[/BOLD]]\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
+  const items = references.slice(0, 4).map((item, index) => {
+    const year = /^20\d{2}/.test(String(item.year || '')) ? `${item.year}년` : (item.year || '연도 확인 불가');
+    const award = item.award && item.award !== '수상 정보 없음' ? ` · ${item.award}` : '';
+    const summary = item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
+    return `[[BOLD]]${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}[[/BOLD]]\n\n${item.title}\n\n${summary}\n\n원문: [${item.title} 원문 열기](${item.url})`;
+  });
+  return [opening, ethics, ...items].join('\n\n');
+}
+
+export function stripScienceFairCompetitionRules(message) {
+  return String(message || '').split(/(?<=[.!?。！？])\s+/)
+    .filter((sentence) => !/(?:전국\s*과학\s*전람회|대회).{0,45}(?:규칙|규정|출품\s*자격|입상\s*자격).{0,55}(?:출품|입상|취소|제외|금지)/i.test(sentence)
+      && !/(?:출품\s*(?:제외|금지)|입상\s*(?:제외|취소)|취소\s*대상)/i.test(sentence))
+    .join(' ').replace(/\s{2,}/g, ' ').trim();
 }
 
 export const SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT = `

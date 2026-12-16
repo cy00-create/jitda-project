@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -1025,12 +1025,14 @@ ${extraMaterialText || '추가 자료 없음'}
     }
     if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
     answer = stripMarkdownEmphasisArtifacts(answer);
-    if (scienceFairReferenceRequest && scienceFairConsent !== 'select' && scienceFairReferences.length) answer = ensureScienceFairEthicsLead(answer, displayName);
+    if (scienceFairReferenceRequest && scienceFairConsent !== 'select') {
+      answer = formatScienceFairListAnswer(scienceFairReferences, displayName);
+    } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') answer = stripScienceFairCompetitionRules(answer);
     answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);
 
     const assistantMessageId = crypto.randomUUID();
-    const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest && scienceFairConsent === 'select' ? '' : scienceFairReferenceRequest && scienceFairConsent === 'explore' ? (scienceFairReferences.length ? 'select' : '') : scienceFairReferenceRequest && !scienceFairConsent ? (isScienceFairConsentPrompt(answer) ? 'explore' : scienceFairReferences.length ? 'select' : '') : '';
+    const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest && scienceFairConsent === 'select' ? '' : scienceFairReferenceRequest && scienceFairReferences.length ? 'select' : '';
     const safeScienceFairReferences = scienceFairOptions === 'select' ? scienceFairReferences.map((item) => ({ title: item.title, year: item.year, field: item.field, award: item.award, url: item.url })) : [];
     const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
