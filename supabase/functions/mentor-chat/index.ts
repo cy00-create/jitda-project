@@ -687,7 +687,7 @@ async function teacherMaterialAction(request: Request, body: any, action: string
   return fail(400, '지원하지 않는 자료 관리 요청입니다.');
 }
 
-async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
+async function adminResetTeamChat(request: Request, body: any) {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return fail(401, '플랫폼 관리자 로그인이 필요합니다.');
   const { data: { user }, error: authError } = await service.auth.getUser(token);
@@ -697,79 +697,40 @@ async function adminResetTeamChatWithTopicReview(request: Request, body: any) {
 
   const projectId = String(body.projectId || '');
   const teamId = String(body.teamId || '');
-  const rosterId = String(body.rosterId || '');
-  if (!projectId || !teamId) return fail(400, '검토를 교체할 프로젝트와 연구팀을 선택해 주세요.');
+  if (body.confirmText !== '초기화') return fail(400, '대화를 삭제하려면 확인 문구를 입력해 주세요.');
+  if (!projectId || !teamId) return fail(400, '초기화할 프로젝트와 연구팀을 선택해 주세요.');
   const { data: project, error: projectError } = await service.from('projects').select('id, name, owner_id, metadata').eq('id', projectId).maybeSingle();
-  if (projectError || !project) return fail(404, '선택한 프로젝트를 찾지 못했습니다. 기존 대화는 유지했습니다.');
-  const { data: team, error: teamError } = await service.from('teams').select('id, project_id, name, topic, research_type, metadata').eq('id', teamId).eq('project_id', project.id).maybeSingle();
-  if (teamError || !team) return fail(404, '선택한 프로젝트의 팀을 찾지 못했습니다. 기존 대화는 유지했습니다.');
-  const { data: oldReviews, error: oldReviewsError } = await service.from('messages').select('id, metadata, created_at').eq('team_id', team.id).eq('role', 'assistant').contains('metadata', { topicReview: true }).order('created_at', { ascending: true });
-  if (oldReviewsError) return fail(503, `기존 AI 주제 검토를 확인하지 못했습니다: ${oldReviewsError.message}. 대화는 변경하지 않았습니다.`);
-  let student: any = null;
-  if (rosterId) {
-    const { data, error } = await service.from('student_roster').select('id, display_name, student_number').eq('id', rosterId).eq('project_id', project.id).maybeSingle();
-    if (error || !data) return fail(404, '선택한 학생을 찾지 못했습니다. 기존 대화는 유지했습니다.');
-    const { data: member } = await service.from('team_members').select('id').eq('team_id', team.id).eq('roster_id', data.id).maybeSingle();
-    if (!member) return fail(409, `${data.display_name}(${data.student_number}) 학생은 선택한 팀에 배정되어 있지 않습니다. 기존 대화는 유지했습니다.`);
-    student = data;
-  } else {
-    const previousReviewerId = oldReviews?.at(-1)?.metadata?.reviewingMemberId;
-    const { data: members, error } = await service.from('team_members').select('id, representative, roster_id, student_roster(id, display_name, student_number, disabled)').eq('team_id', team.id);
-    if (error) return fail(503, `팀원 목록을 확인하지 못했습니다: ${error.message}. 기존 대화는 유지했습니다.`);
-    const reviewer = members?.find((item: any) => item.id === previousReviewerId && item.student_roster?.disabled !== true)
-      || members?.find((item: any) => item.representative && item.student_roster?.disabled !== true)
-      || members?.find((item: any) => item.student_roster?.disabled !== true);
-    if (!reviewer?.student_roster) return fail(409, '팀에 활성 학생이 없어 검토 답변을 다시 만들 수 없습니다. 기존 대화는 유지했습니다.');
-    student = reviewer.student_roster;
-  }
-  const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
-  const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
-  if (credentialError || !credential?.api_key) return fail(400, '이 프로젝트 담당 교사의 AI 키가 설정되지 않았습니다. 기존 대화는 삭제하지 않았습니다.');
-  let finalGuidance = '';
-  try { finalGuidance = await loadFinalGuidance(project.owner_id); }
-  catch (error) { return fail(400, `${error instanceof Error ? error.message : '최종 지침 확인 실패'} 기존 대화는 삭제하지 않았습니다.`); }
-  const normalizedType = normalizeResearchType(team.research_type || '');
-  if (!researchTypeOptions.includes(normalizedType) || String(team.topic || '').trim().length < 5 || team.topic === '미정') return fail(400, '팀 연구 유형과 5자 이상의 확정 주제가 필요합니다. 기존 대화는 삭제하지 않았습니다.');
+  if (projectError || !project) return fail(404, '선택한 프로젝트를 찾지 못했습니다.');
+  const { data: team, error: teamError } = await service.from('teams').select('id, project_id, class_id, name').eq('id', teamId).eq('project_id', project.id).maybeSingle();
+  if (teamError || !team) return fail(404, '선택한 프로젝트의 팀을 찾지 못했습니다.');
+  const { data: lock, error: lockError } = await service.from('team_chat_locks').select('expires_at').eq('team_id', team.id).maybeSingle();
+  if (lockError) return fail(503, `팀 채팅 상태를 확인하지 못했습니다: ${lockError.message}`);
+  if (lock?.expires_at && Date.parse(lock.expires_at) > Date.now()) return fail(409, '현재 이 팀에서 AI 답변을 만들고 있어요. 답변이 끝난 뒤 다시 초기화해 주세요.');
 
-  const { data: materials, error: materialError } = await service.from('materials').select('name, scope, project_id, team_id, extracted_text, metadata').eq('owner_id', project.owner_id).neq('access', 'teacher').limit(40);
-  if (materialError) return fail(503, '연구 지도 헌장을 읽지 못했습니다. 기존 대화는 삭제하지 않았습니다.');
-  const charter = (materials || []).filter((item: any) => !String(item.metadata?.builtInKey || '').startsWith('common-ai-mentor-guidance') && (item.scope === 'global' || (item.scope === 'project' && item.project_id === project.id) || (item.scope === 'team' && item.team_id === team.id)))
-    .map((item: any) => `추가 자료: ${item.name}\n${String(item.extracted_text || '').slice(0, 2500)}`).join('\n\n').slice(0, 10000);
-   const system = `선택한 연구팀의 첫 주제 검토 답변을 새 운영지침에 따라 교체합니다. 기존 답변 문장을 재사용하지 않습니다.
+  const [{ data: messages, error: messagesError }, { data: attachments, error: attachmentsError }, { data: questionActivities, error: activitiesError }] = await Promise.all([
+    service.from('messages').select('id, role').eq('team_id', team.id).in('role', ['user', 'assistant']),
+    service.from('attachments').select('id, storage_path').eq('team_id', team.id),
+    service.from('activities').select('id').eq('team_id', team.id).eq('activity_type', 'question')
+  ]);
+  if (messagesError || attachmentsError || activitiesError) return fail(503, '초기화할 대화와 첨부 목록을 확인하지 못했습니다. 대화는 변경하지 않았습니다.');
 
- [반드시 따를 첫 주제 검토의 항목형 답변 형식]
-${TOPIC_REVIEW_RESPONSE_FORMAT}
-
-질문한 학생의 이름(성 제외): ${student.display_name}
-
-[새 최종운영지침 전체 원문]
-${finalGuidance}
-
-[프로젝트별 보충 자료]
-${charter || '추가 자료 없음'}`;
-  let review: string;
-  try {
-    const rawReview = await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `학생 ${student.display_name}(${student.student_number}), 연구 유형 ${normalizedType}, 확정 주제 “${team.topic}”. 서문에서 반드시 성을 제외하고 ${student.display_name} 학생이라고 부르세요. 지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문과 마무리는 각각 세 문장 이내로, 답변 전체는 정중한 경어체로 작성해 주세요.` }]);
-    review = ensureTopicReviewHasSections(rawReview, student.display_name);
-  } catch (error) {
-    return fail(Number((error as any)?.status) || 503, `${error instanceof Error ? error.message : 'AI 평가 생성 실패'} 기존 대화는 삭제하지 않았습니다.`);
+  const storagePaths = (attachments || []).map((item: any) => item.storage_path).filter(Boolean);
+  if (storagePaths.length) {
+    const { error } = await service.storage.from('research-files').remove(storagePaths);
+    if (error) return fail(503, `채팅 첨부파일을 안전하게 정리하지 못했습니다. 대화는 삭제하지 않았습니다: ${error.message}`);
   }
 
-  const now = new Date().toISOString();
-  const reviewId = crypto.randomUUID();
-  const { error: reviewInsertError } = await service.from('messages').insert({
-    id: reviewId, team_id: team.id, author_id: null, role: 'assistant', content: review,
-    metadata: { authorName: '탐구결 AI 연구 지도', topicReview: true, topic: team.topic, researchType: normalizedType, createdByAdminReset: user.id, reviewingStudentId: student.id, conversationId: `${team.id}-team-chat` }, created_at: now
-  });
-  if (reviewInsertError) return fail(400, `새 주제 평가를 저장하지 못했습니다: ${reviewInsertError.message} 기존 대화는 유지했습니다.`);
-  let removed: any[] = [];
-  if (oldReviews?.length) {
-    const { data, error: deleteError } = await service.from('messages').delete().eq('team_id', team.id).in('id', oldReviews.map((item) => item.id)).select('id');
-    if (deleteError) return fail(400, `새 답변은 저장했지만 이전 AI 주제 검토를 삭제하지 못했습니다: ${deleteError.message}`);
-    removed = data || [];
+  const { data: deletedMessages, error: deleteMessagesError } = await service.from('messages').delete().eq('team_id', team.id).in('role', ['user', 'assistant']).select('id, role');
+  if (deleteMessagesError) return fail(503, `팀 대화를 삭제하지 못했습니다: ${deleteMessagesError.message}`);
+  const { data: deletedActivities, error: deleteActivitiesError } = await service.from('activities').delete().eq('team_id', team.id).eq('activity_type', 'question').select('id');
+  const { data: deletedAttachments, error: deleteAttachmentsError } = await service.from('attachments').delete().eq('team_id', team.id).select('id');
+
+  const deletedByRole = { user: (deletedMessages || []).filter((item: any) => item.role === 'user').length, assistant: (deletedMessages || []).filter((item: any) => item.role === 'assistant').length };
+  if (deleteActivitiesError || deleteAttachmentsError) {
+    return response(200, { ok: true, resetComplete: false, project: project.name, team: team.name, deletedMessages: deletedByRole, deletedAttachments: (deletedAttachments || []).length, deletedQuestionActivities: (deletedActivities || []).length, warning: '대화 메시지는 삭제했지만 일부 활동 기록이나 첨부파일 기록 정리가 끝나지 않았습니다. 같은 팀을 다시 선택해 초기화를 한 번 더 실행해 주세요.' });
   }
-  await service.from('activities').insert({ project_id: project.id, class_id: team.class_id, team_id: team.id, actor_id: user.id, activity_type: 'topic-review-replaced', message: `${student.display_name} 학생의 첫 AI 주제 검토 답변을 최신 최종운영지침 기준으로 교체했습니다.` });
-  return response(200, { ok: true, project: project.name, team: team.name, student: student.display_name, replacedTopicReviews: removed.length, preservedOtherMessages: true, reviewSaved: true });
+  const { error: auditError } = await service.from('activities').insert({ project_id: project.id, class_id: team.class_id, team_id: team.id, actor_id: user.id, activity_type: 'team-chat-reset', message: '플랫폼 관리자가 팀 공용 AI 대화 전체를 초기화했습니다.', metadata: { deletedMessages: deletedByRole, deletedAttachments: (deletedAttachments || []).length, deletedQuestionActivities: (deletedActivities || []).length }, created_at: new Date().toISOString() });
+  return response(200, { ok: true, resetComplete: true, project: project.name, team: team.name, deletedMessages: deletedByRole, deletedAttachments: (deletedAttachments || []).length, deletedQuestionActivities: (deletedActivities || []).length, auditRecorded: !auditError });
 }
 
 Deno.serve(async (request: Request) => {
@@ -784,7 +745,7 @@ Deno.serve(async (request: Request) => {
   const uploadedStoragePaths: string[] = [];
   try {
     const body = await request.json();
-    if (body.action === 'admin-reset-team-topic-review') return await adminResetTeamChatWithTopicReview(request, body);
+    if (body.action === 'admin-reset-team-chat') return await adminResetTeamChat(request, body);
     if (body.action === 'review-saved-topic') {
       const { user, binding } = await authBinding(request);
       const [{ data: team, error: teamError }, { data: project, error: projectError }, { data: member }] = await Promise.all([

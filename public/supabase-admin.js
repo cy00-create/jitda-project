@@ -5,7 +5,7 @@ const portal = document.querySelector('.admin-portal');
 const style = document.createElement('style');
 style.textContent = `
   .cloud-admin{min-height:100vh;background:#f3f7fb;color:#183454;font-family:inherit;padding:36px clamp(18px,5vw,72px)}
-  .topic-review-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding:14px;border:1px solid #d9e5f0;border-radius:10px;background:#f7faff;color:#3d5875;font-size:13px}.topic-review-confirm[hidden]{display:none}.topic-review-confirm p{flex-basis:100%;margin:0}.topic-review-confirm button{border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#2b4d70;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}.topic-review-confirm button:first-of-type{border-color:#c5e6d1;background:#edf8f1;color:#267148}
+  .topic-review-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding:14px;border:1px solid #edc6c1;border-radius:10px;background:#fff8f7;color:#77433e;font-size:13px}.topic-review-confirm[hidden]{display:none}.topic-review-confirm p{flex-basis:100%;margin:0;white-space:pre-line}.topic-review-confirm input{height:38px;max-width:180px;padding:0 10px;border:1px solid #e0c2be;border-radius:7px;font:inherit}.topic-review-confirm button{border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#2b4d70;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}.topic-review-confirm button:first-of-type{border-color:#e2a9a3;background:#a53d36;color:#fff}.topic-review-confirm button:disabled{opacity:.5;cursor:not-allowed}
   .platform-admin-login-card{max-width:560px;margin:32px auto}.platform-admin-login-form{display:grid;gap:14px;padding:22px}.platform-admin-login-form label{display:grid;gap:6px;color:#49627c;font-size:12px;font-weight:700}.platform-admin-login-form input{height:44px;padding:0 12px;border:1px solid #d7e2ef;border-radius:8px;background:#fff;color:#243f5d;font:inherit;font-size:14px}.platform-admin-login-form .cloud-admin-alert{margin:0}.platform-admin-login-form button{justify-self:start;min-width:110px}.platform-admin-login-card[hidden],.cloud-admin-title[hidden],.cloud-admin-summary[hidden],.cloud-admin-card[hidden],.cloud-admin-maintenance[hidden]{display:none!important}
   .cloud-admin *{box-sizing:border-box}.cloud-admin-head{max-width:1120px;margin:0 auto 30px;display:flex;align-items:center;justify-content:space-between;gap:20px}
   .cloud-admin-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#183454}.cloud-admin-brand b{font-size:20px}.cloud-admin-brand small{display:block;margin-top:3px;color:#68809a;font-size:10px;letter-spacing:.12em}
@@ -36,7 +36,7 @@ setAdminAuthorizedView(false);
 
 const maintenance = document.createElement('section');
 maintenance.className = 'cloud-admin-maintenance';
-maintenance.innerHTML = '<h2>첫 주제 검토 답변 교체</h2><p>프로젝트와 연구팀만 선택하면 기존 첫 AI 주제 검토 답변을 새 운영지침·항목형으로 교체합니다. 팀 공용 대화의 일반 질문과 답변은 유지됩니다.</p><div class="form-two"><label>프로젝트<select id="resetReviewProject"></select></label><label>연구팀<select id="resetReviewTeam" disabled></select></label></div><button type="button" class="cloud-admin-action" id="resetTopicReview" disabled>선택 팀의 첫 검토 답변 교체</button><div class="topic-review-confirm" id="resetTopicReviewConfirm" role="group" aria-label="주제 검토 답변 교체 확인" hidden><p id="resetTopicReviewConfirmText"></p><button type="button" id="confirmResetTopicReview">확인 후 교체</button><button type="button" id="cancelResetTopicReview">취소</button></div>';
+maintenance.innerHTML = '<h2>선택 팀의 AI 대화 전체 초기화</h2><p>프로젝트와 연구팀을 선택하면 해당 팀의 학생 질문과 AI 답변 전체, 질문 활동 미리보기, 채팅에 첨부된 파일을 삭제합니다. 팀 주제·연구 유형·현재 연구 단계와 교사 자료는 유지됩니다. 삭제한 대화는 복구할 수 없습니다.</p><div class="form-two"><label>프로젝트<select id="resetChatProject"></select></label><label>연구팀<select id="resetChatTeam" disabled></select></label></div><button type="button" class="cloud-admin-action reject" id="resetTeamChat" disabled>선택 팀의 대화 전체 초기화</button><div class="topic-review-confirm" id="resetTeamChatConfirm" role="group" aria-label="팀 대화 전체 초기화 확인" hidden><p id="resetTeamChatConfirmText"></p><label for="resetTeamChatPhrase">계속하려면 ‘초기화’를 입력해 주세요.</label><input id="resetTeamChatPhrase" autocomplete="off" aria-label="초기화 확인 문구"><button type="button" id="confirmResetTeamChat" disabled>확인 후 전체 삭제</button><button type="button" id="cancelResetTeamChat">취소</button></div>';
 guardedAdminContent.push(maintenance);
 maintenance.hidden = true;
 document.querySelector('#platformAdminSummary')?.before(maintenance);
@@ -111,39 +111,41 @@ async function start() {
 }
 
 async function loadResetTargets() {
-  const projectSelect = document.querySelector('#resetReviewProject');
-  const teamSelect = document.querySelector('#resetReviewTeam');
-  const resetButton = document.querySelector('#resetTopicReview');
+  const projectSelect = document.querySelector('#resetChatProject');
+  const teamSelect = document.querySelector('#resetChatTeam');
+  const resetButton = document.querySelector('#resetTeamChat');
   projectSelect.innerHTML = '<option value="">프로젝트 선택</option>';
   teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
   teamSelect.disabled = true; resetButton.disabled = true;
   const { data: projects, error } = await supabase.from('projects').select('id, name').order('name');
-  if (error) { showMessage(`복구 대상 프로젝트를 불러오지 못했습니다: ${error.message}`, true); return; }
+  if (error) { showMessage(`프로젝트를 불러오지 못했습니다: ${error.message}`, true); return; }
   for (const project of projects || []) {
     const option = document.createElement('option'); option.value = project.id; option.textContent = project.name; projectSelect.append(option);
   }
-  showMessage(projects?.length ? '프로젝트와 연구팀을 차례로 선택하면 복구 버튼이 활성화됩니다.' : '관리할 프로젝트가 없습니다.', !projects?.length);
+  showMessage(projects?.length ? '프로젝트와 연구팀을 차례로 선택하면 초기화 버튼이 활성화됩니다.' : '관리할 프로젝트가 없습니다.', !projects?.length);
 }
 
-document.querySelector('#resetReviewProject').addEventListener('change', async (event) => {
+document.querySelector('#resetChatProject').addEventListener('change', async (event) => {
   resetConfirm.hidden = true;
   const projectId = event.currentTarget.value;
-  const teamSelect = document.querySelector('#resetReviewTeam');
+  const teamSelect = document.querySelector('#resetChatTeam');
   teamSelect.innerHTML = '<option value="">연구팀 선택</option>';
-  teamSelect.disabled = true; document.querySelector('#resetTopicReview').disabled = true;
+  teamSelect.disabled = true; document.querySelector('#resetTeamChat').disabled = true;
   if (!projectId) return;
   const { data, error } = await supabase.from('teams').select('id, name, class_id').eq('project_id', projectId).order('name');
   if (error) { showMessage(`연구팀 목록을 불러오지 못했습니다: ${error.message}`, true); return; }
   for (const team of data || []) { const option = document.createElement('option'); option.value = team.id; option.textContent = team.name; option.dataset.classId = team.class_id || ''; teamSelect.append(option); }
   teamSelect.disabled = false;
-  showMessage(data?.length ? '교체할 연구팀을 선택해 주세요.' : '선택한 프로젝트에 연구팀이 없습니다.', !data?.length);
+  showMessage(data?.length ? '초기화할 연구팀을 선택해 주세요.' : '선택한 프로젝트에 연구팀이 없습니다.', !data?.length);
 });
 
-document.querySelector('#resetReviewTeam').addEventListener('change', (event) => {
+document.querySelector('#resetChatTeam').addEventListener('change', (event) => {
   resetConfirm.hidden = true;
   const selected = Boolean(event.currentTarget.value);
-  document.querySelector('#resetTopicReview').disabled = !selected;
-  if (selected) showMessage('선택한 팀의 첫 AI 주제 검토 답변만 교체합니다. 일반 대화는 유지됩니다.');
+  document.querySelector('#resetTeamChat').disabled = !selected;
+  document.querySelector('#resetTeamChatPhrase').value = '';
+  document.querySelector('#confirmResetTeamChat').disabled = true;
+  if (selected) showMessage('선택한 팀의 AI 대화 전체를 초기화할 수 있습니다. 실행 전 삭제 범위를 꼭 확인해 주세요.');
 });
 
 function rowsToLogin() {
@@ -175,49 +177,60 @@ document.querySelector('#platformAdminLoginForm').addEventListener('submit', asy
     errorNode.hidden = false;
   } finally { button.disabled = false; form.querySelector('[name="password"]').value = ''; }
 });
-const resetConfirm = document.querySelector('#resetTopicReviewConfirm');
-document.querySelector('#resetTopicReview').addEventListener('click', () => {
-  const projectId = document.querySelector('#resetReviewProject').value;
-  const teamId = document.querySelector('#resetReviewTeam').value;
-  const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
-  const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
-  if (!projectId || !teamId) { showMessage('프로젝트와 연구팀을 선택해 주세요.', true); return; }
-  document.querySelector('#resetTopicReviewConfirmText').textContent = `${projectName} · ${teamName}의 첫 AI 주제 검토 답변을 새 지침으로 교체할까요? 학생 질문과 일반 팀 대화는 유지됩니다.`;
-  resetConfirm.hidden = false;
-  document.querySelector('#confirmResetTopicReview').focus();
+const resetConfirm = document.querySelector('#resetTeamChatConfirm');
+document.querySelector('#resetTeamChatPhrase').addEventListener('input', (event) => {
+  document.querySelector('#confirmResetTeamChat').disabled = event.currentTarget.value.trim() !== '초기화';
 });
-document.querySelector('#cancelResetTopicReview').addEventListener('click', () => { resetConfirm.hidden = true; });
-document.querySelector('#confirmResetTopicReview').addEventListener('click', async (event) => {
+document.querySelector('#resetTeamChat').addEventListener('click', () => {
+  const projectId = document.querySelector('#resetChatProject').value;
+  const teamId = document.querySelector('#resetChatTeam').value;
+  const projectName = document.querySelector('#resetChatProject').selectedOptions[0]?.textContent;
+  const teamName = document.querySelector('#resetChatTeam').selectedOptions[0]?.textContent;
+  if (!projectId || !teamId) { showMessage('프로젝트와 연구팀을 선택해 주세요.', true); return; }
+  document.querySelector('#resetTeamChatPhrase').value = '';
+  document.querySelector('#confirmResetTeamChat').disabled = true;
+  document.querySelector('#resetTeamChatConfirmText').textContent = `${projectName} · ${teamName}\n학생 질문과 AI 답변 전체, 채팅 첨부파일, 질문 활동 미리보기가 영구 삭제됩니다. 연구 주제·연구 단계·교사 자료는 유지됩니다. 이 작업은 복구할 수 없습니다.`;
+  resetConfirm.hidden = false;
+  document.querySelector('#resetTeamChatPhrase').focus();
+});
+document.querySelector('#cancelResetTeamChat').addEventListener('click', () => { resetConfirm.hidden = true; document.querySelector('#resetTeamChatPhrase').value = ''; });
+document.querySelector('#confirmResetTeamChat').addEventListener('click', async (event) => {
   const button = event.currentTarget;
-  const projectId = document.querySelector('#resetReviewProject').value;
-  const teamId = document.querySelector('#resetReviewTeam').value;
-  const projectName = document.querySelector('#resetReviewProject').selectedOptions[0]?.textContent;
-  const teamName = document.querySelector('#resetReviewTeam').selectedOptions[0]?.textContent;
+  const projectId = document.querySelector('#resetChatProject').value;
+  const teamId = document.querySelector('#resetChatTeam').value;
+  const projectName = document.querySelector('#resetChatProject').selectedOptions[0]?.textContent;
+  const teamName = document.querySelector('#resetChatTeam').selectedOptions[0]?.textContent;
   if (!projectId || !teamId) { resetConfirm.hidden = true; showMessage('프로젝트와 연구팀을 선택해 주세요.', true); return; }
+  if (document.querySelector('#resetTeamChatPhrase').value.trim() !== '초기화') { showMessage('확인란에 ‘초기화’를 정확히 입력해 주세요.', true); return; }
   resetConfirm.hidden = true;
   button.disabled = true;
-  const triggerButton = document.querySelector('#resetTopicReview');
+  const triggerButton = document.querySelector('#resetTeamChat');
   triggerButton.disabled = true;
-  triggerButton.textContent = '새 검토 답변 생성 중…';
-  showMessage(`${projectName} · ${teamName}: 새 운영지침으로 검토 답변을 생성하고 있습니다. 성공 응답이 확인될 때까지 기존 메시지는 유지됩니다.`);
+  triggerButton.textContent = '팀 대화 삭제 중…';
+  showMessage(`${projectName} · ${teamName}의 대화와 첨부파일을 초기화하고 있습니다.`);
   try {
-    const request = supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-topic-review', projectId, teamId } });
+    const request = supabase.functions.invoke('mentor-chat', { body: { action: 'admin-reset-team-chat', projectId, teamId, confirmText: '초기화' } });
     const { data, error } = await Promise.race([
       request,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('70초 안에 서버 응답이 오지 않았습니다. 기존 메시지는 유지됩니다. 담당 교사 AI 키와 Edge Function 상태를 확인해 주세요.')), 70000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('70초 안에 서버 응답이 오지 않았습니다. 처리 결과를 새로고침해 확인해 주세요.')), 70000))
     ]);
     if (error) {
       let message = error.message || '팀 대화를 초기화하지 못했습니다.';
       try { const detail = await error.context?.json(); if (detail?.error) message = detail.error; } catch {}
       throw new Error(message);
     }
-    showMessage(`완료: ${data.project} · ${data.team}의 첫 주제 검토 답변을 새 항목형으로 교체했습니다. 이전 검토 ${data.replacedTopicReviews}건만 정리하고 학생 질문과 일반 대화는 보존했습니다.`);
+    if (!data.resetComplete) {
+      showMessage(`${data.warning || '대화 메시지는 초기화했지만 일부 첨부파일·활동 기록 정리가 남았습니다.'} 삭제된 질문 ${data.deletedMessages?.user || 0}건, AI 답변 ${data.deletedMessages?.assistant || 0}건. 같은 팀을 다시 선택해 한 번 더 초기화를 실행해 주세요.`, true);
+    } else {
+      showMessage(`완료: ${data.project} · ${data.team} 대화 전체를 초기화했습니다. 학생 질문 ${data.deletedMessages?.user || 0}건, AI 답변 ${data.deletedMessages?.assistant || 0}건, 채팅 첨부파일 ${data.deletedAttachments || 0}개, 질문 활동 ${data.deletedQuestionActivities || 0}건을 삭제했습니다. 팀 주제와 연구 단계는 유지됩니다.${data.auditRecorded ? '' : ' 초기화 작업 기록 저장은 실패했지만 대화 삭제는 완료됐습니다.'}`);
+    }
   } catch (error) {
-    showMessage(error.message || '작업에 실패했습니다. 기존 대화는 유지되었는지 확인해 주세요.', true);
+    showMessage(error.message || '작업에 실패했습니다. 서버 안내에 따라 처리 상태를 확인해 주세요.', true);
   } finally {
     button.disabled = false;
-    triggerButton.disabled = !document.querySelector('#resetReviewTeam').value;
-    triggerButton.textContent = '선택한 팀의 첫 검토 답변 교체';
+    triggerButton.disabled = !document.querySelector('#resetChatTeam').value;
+    triggerButton.textContent = '선택 팀의 대화 전체 초기화';
+    document.querySelector('#resetTeamChatPhrase').value = '';
   }
 });
 document.querySelector('#platformAdminLogout').addEventListener('click', async () => {

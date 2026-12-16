@@ -33,12 +33,16 @@ export function needsTeamResearchContext(question: string, teamResearchWork: str
 export function answersPreviousMentorQuestion(question: string, previousAssistantMessage: string) {
   const answer = String(question || '').trim();
   const previous = String(previousAssistantMessage || '').trim();
-  if (!answer || !previous || answer.length < 8) return false;
+  if (!answer || !previous) return false;
   const assistantAsked = /[?？]|(?:알려주시면|알려\s*주세요|생각해\s*보시겠어요|답해\s*주세요|공유해\s*주세요|적어\s*주세요|말씀해\s*주세요)/.test(previous);
   if (!assistantAsked) return false;
   const explicitlyResponding = /(아니|이전에|앞서|방금|니가|네가|질문에\s*답|답한\s*거|물어본\s*거)/.test(answer);
+  if (explicitlyResponding) return true;
+  const conciseAnswer = answer.length <= 40 && /^(?:네|예|아니요?|맞아요|그렇습니다|아직 모르겠어요|잘 모르겠어요|[^.!?。！？\n]{1,36}(?:이에요|예요|입니다|할게요|하고\s*싶어요|보고\s*싶어요|생각해요|생각입니다|쪽이요|것이요|거예요|요))[.!?。！？]*$/i.test(answer);
+  if (conciseAnswer) return true;
+  if (answer.length < 8) return false;
   const givesResearchAnswer = /(나는|저는|우리는|저희는|보고\s*싶|생각하|정하지\s*않|확정하지\s*않|제안하|비교하|선택하|고르|먼저\s*.+(?:보고|살펴|생각)|(?:하려고|하고\s*싶|할\s*예정)|\b[A-Z가-힣]{2,}(?:성|도|율|량|도|균열|유연성|방수성))/i.test(answer);
-  return explicitlyResponding || givesResearchAnswer;
+  return givesResearchAnswer;
 }
 
 export function identifyHistoricalFollowups(messages: any[]) {

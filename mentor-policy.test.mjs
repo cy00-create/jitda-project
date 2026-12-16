@@ -80,6 +80,7 @@ test('학생이 AI의 점검 질문에 답하면 새 주제 요청으로 오인�
   const correction = '아니 뭔소리야. 이전에 니가 한 질문에 답한거야.';
 
   assert.equal(answersPreviousMentorQuestion(studentAnswer, previousAssistant), true);
+  assert.equal(answersPreviousMentorQuestion('균열이요', '가장 먼저 살펴보고 싶은 물성은 무엇인가요?'), true);
   assert.equal(answersPreviousMentorQuestion(correction, '주제 후보와 각각의 이유를 알려주시면 비교해 드릴게요.'), true);
   assert.equal(answersPreviousMentorQuestion('참고문헌 찾아줘.', previousAssistant), false);
   assert.equal(answersPreviousMentorQuestion(studentAnswer, '답변을 확인해 주세요.'), false);

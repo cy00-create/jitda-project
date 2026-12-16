@@ -1,5 +1,5 @@
 if (new URLSearchParams(location.search).get('cloud') === '1') {
-  await import('./supabase-admin.js?v=7');
+  await import('./supabase-admin.js?v=8');
 } else {
   const legacy = document.createElement('script');
   legacy.src = '/admin.js';
