@@ -6,8 +6,6 @@ function escapeHtml(value) {
 
 const MENTOR_SECTION_TITLES = [
   '참고할 수 있는 점',
-  '새 연구 질문 방향',
-  '일반고 수준으로 발전시키기',
   '연구 윤리',
   '연구윤리',
   '안전 사고',
@@ -30,6 +28,16 @@ export function normalizeMentorAnswerText(content) {
   text = text.replace(/(^|\n\n?)[\t ]*\d+[.)]\s+(20\d{2}년?\s*[·.-][^\n]+)/g, '$1### $2');
   text = text.replace(/(^|\n)(\s*)(제목|공식\s*상세\s*설명)\s*[:：]/g, '$1$2**$3:**');
   text = text.replace(/\s+(?=(?:[-*•]|\d+[.)])\s+)/g, '\n');
+
+  const headingAliases = [
+    { title: '새 연구 질문 방향', aliases: ['새 연구 질문 방향', '새로운 연구 질문 방향'] },
+    { title: '일반고에서 가능한 발전 방향', aliases: ['일반고에서 가능한 발전 방향', '일반고 수준으로 발전시키기', '일반고 수준 발전 방향'] }
+  ];
+  for (const { title, aliases } of headingAliases) {
+    const alternatives = aliases.map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const headingPattern = new RegExp(`(^|[.!?。！？]\\s+|\\n+|[•-]\\s*)(?:\\*\\*)?(?:${alternatives})(?:\\*\\*)?\\s*[:：]?`, 'g');
+    text = text.replace(headingPattern, (_, prefix) => `${prefix.trimEnd()}\n\n**${title}**\n\n`);
+  }
 
   for (const title of MENTOR_SECTION_TITLES) {
     const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

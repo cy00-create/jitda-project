@@ -289,8 +289,18 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
   assert.match(normalized, /\n\n원문: \[전분 필름 연구\]/);
   assert.match(normalized, /\n• 이 작품은/);
-  assert.match(normalized, /\n+\*\*새 연구 질문 방향\*\*\n+•/);
-  assert.match(normalized, /\n+\*\*일반고 수준으로 발전시키기\*\*\n+•/);
+  assert.match(normalized, /\n+\*\*새 연구 질문 방향\*\*\n+\n+•/);
+  assert.match(normalized, /\n+\*\*일반고에서 가능한 발전 방향\*\*\n+\n+•/);
+});
+
+test('선택 후 답변의 발전 방향 제목과 이전 호칭도 앞 문장에 붙어 있으면 각각 새 문단으로 나눈다', () => {
+  const collapsed = '작품에서 폐기물을 필름 소재로 바꾼 점은 참고할 수 있습니다. 새 연구 질문 방향 우리 팀은 전분 종류와 방수성의 관계를 질문할 수 있습니다. 일반고에서 가능한 발전 방향 학교에서 구할 수 있는 전분으로 필름을 비교할 수 있습니다.';
+  const normalized = normalizeMentorAnswerText(collapsed);
+  assert.match(normalized, /참고할 수 있습니다\.\n\n\*\*새 연구 질문 방향\*\*\n\n우리 팀은/);
+  assert.match(normalized, /관계를 질문할 수 있습니다\.\n\n\*\*일반고에서 가능한 발전 방향\*\*\n\n학교에서/);
+
+  const olderHeading = normalizeMentorAnswerText('이 작품은 소재를 재활용한 연구입니다. 새 연구 질문 방향 추가 관점을 생각해 봅니다. 일반고 수준으로 발전시키기 교실에서 할 수 있는 질문으로 좁혀 봅니다.');
+  assert.match(olderHeading, /\*\*일반고에서 가능한 발전 방향\*\*\n\n교실에서/);
 });
 
 test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 문단으로 분리한다', () => {
