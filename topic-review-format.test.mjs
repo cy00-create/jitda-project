@@ -263,7 +263,7 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
   const collapsed = '채민 학생, 참고작 탐색에 동의해 주셔서 감사합니다. 전국과학전람회 공식 자료를 바탕으로 우리 팀 주제와 관련된 작품을 찾아 정리했습니다. 아래 내용은 참고용 사례이며 연구 방향을 배우는 자료로 활용해 주세요. 1. 2025 · 화학 · 우수상 제목: 전분 종류에 따른 복합체 필름 연구 공식 상세 설명: 전분 종류별 성능과 물성을 비교한 연구입니다. 원문: [전분 필름 연구](https://www.science.go.kr/example) • 이 작품은 전분 종류에 따른 차이를 살펴봅니다. 새 연구 질문 방향 • 어떤 비교 기준이 새로울지 생각할 수 있습니다. 일반고 수준으로 발전시키기 • 학교에서 가능한 자료와 방법으로 범위를 좁힐 수 있습니다.';
   const normalized = normalizeMentorAnswerText(collapsed);
 
-  assert.match(normalized, /\n+### 2025 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 종류/);
+  assert.match(normalized, /\n+### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 종류/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
   assert.match(normalized, /\n\n\*\*원문:\*\* \[전분 필름 연구\]/);
   assert.match(normalized, /\n• 이 작품은/);
@@ -274,7 +274,7 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
 test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 문단으로 분리한다', () => {
   const compact = '채민 학생, 참고작을 정리했습니다. 1.2025 화학 우수상 제목: 전분 필름 연구 공식 상세 설명: 흡착 성능과 물성을 비교했습니다. 원문: [작품](https://www.science.go.kr/example)';
   const normalized = normalizeMentorAnswerText(compact);
-  assert.match(normalized, /\n\n### 2025 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 필름 연구/);
+  assert.match(normalized, /\n\n### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 필름 연구/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 흡착 성능/);
   assert.match(normalized, /\n\n\*\*원문:\*\*/);
 });
@@ -296,6 +296,17 @@ test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 �
   assert.match(cleaned, /^채민 학생, 현재 주제인/);
   assert.match(cleaned, /검증 가능한 연구 질문으로 좁히는 방법/);
   assert.match(cleaned, /비교하려는 전분 종류/);
+});
+
+test('연구윤리와 각 작품 소개는 빈 줄로 분리하고 문구 제거기가 줄바꿈을 보존한다', () => {
+  const source = '이채민 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다. [[BOLD]]연구윤리 안내[[/BOLD]] [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]] [[BOLD]]1. 2025년 · 화학 · 우수상[[/BOLD]] 전분 종류에 따른 흡착 필름 연구 원문: [작품 원문](https://www.science.go.kr/example) [[BOLD]]2. 2020년 · 산업및에너지 · 우수상[[/BOLD]] 쌀필름 캡슐피막 연구';
+  const cleaned = removeOptionalAttachmentDisclosure(source);
+  const normalized = normalizeMentorAnswerText(cleaned);
+  assert.match(normalized, /찾아보았습니다\.\n\n\[\[BOLD\]\]연구윤리 안내/);
+  assert.match(normalized, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2025년 · 화학 · 우수상/);
+  assert.match(normalized, /흡착 필름 연구\n\n\*\*원문:\*\*/);
+  assert.match(normalized, /\n\n\[\[BOLD\]\]2\. 2020년 · 산업및에너지 · 우수상/);
+  assert.doesNotMatch(cleaned, /첨부.*(?:없|비어).*반영하지 못/);
 });
 
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {

@@ -242,7 +242,9 @@ export function removeOptionalAttachmentDisclosure(message) {
     .replace(/추가\s*프로젝트\s*자료.{0,35}(?:반영|참고|확인).{0,20}(?:못|않)[^.!?。！？]*[.!?。！？]?\s*/gi, '')
     .replace(/이번\s*답변에는.{0,50}(?:자료|텍스트).{0,20}(?:반영|참고).{0,15}(?:못|않)[^.!?。！？]*[.!?。！？]?\s*/gi, '')
     .replace(/(^|\s)대신\s*(?=현재\s*주제|이\s*주제|우리\s*팀|질문하신|말씀하신)/g, '$1')
-    .replace(/\s{2,}/g, ' ')
+    .replace(/[\t ]{2,}/g, ' ')
+    .replace(/[\t ]+\n/g, '\n')
+    .replace(/\n[\t ]+/g, '\n')
     .trim();
 }
 
