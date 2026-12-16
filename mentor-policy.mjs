@@ -36,6 +36,16 @@ export function needsTeamResearchContext(question, teamResearchWork = []) {
   return !contextual;
 }
 
+export function isTopicLearningRecommendation(question, stage, registeredTopic) {
+  const value = String(question || '').trim();
+  const topic = String(registeredTopic || '').trim();
+  if (stage !== '연구 주제 탐색' || topic.length < 5 || topic === '미정') return false;
+  const asksForLearning = /(지식|공부|배우|학습|공부할|참고할|읽을|자료|알아볼|공부하기)/i.test(value);
+  const asksForSelection = /(추천|선별|골라|알려|무엇|어떤|주제|내용|자료|목록)/i.test(value);
+  const asksForResearchWork = /(계획을\s*(?:작성|완성)|실험\s*방법을?\s*(?:짜|설계|작성)|결론을?\s*(?:작성|내려)|보고서를?\s*(?:작성|완성)|대신\s*(?:해|작성|수행))/i.test(value);
+  return asksForLearning && asksForSelection && !asksForResearchWork;
+}
+
 export function isOutOfScopeResearchRequest(question, teamResearchWork = []) {
   const value = String(question || '').trim();
   const asksSearchStrategy = /(검색어|키워드|검색식|어디서\s*검색|검색\s*방법|어떻게\s*검색)/i.test(value);

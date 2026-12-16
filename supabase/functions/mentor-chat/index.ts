@@ -8,6 +8,7 @@ import {
   countTrailingFollowups,
   countQuestionsForStage,
   identifyHistoricalFollowups,
+  isTopicLearningRecommendation,
   fixedRefusal,
   answersPreviousMentorQuestion,
   isOutOfScopeResearchRequest,
@@ -902,6 +903,7 @@ Deno.serve(async (request: Request) => {
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
     const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
     const scienceFairReferenceRequest = stage === '연구 주제 탐색' && wantsScienceFairReferences(content, latestAssistantMessage?.content || '');
+    const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
     const directAnswerToMentor = scienceFairReferenceRequest || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
@@ -911,8 +913,8 @@ Deno.serve(async (request: Request) => {
       return extractPlainText(String(file.filename || ''), bytes);
     }).filter(Boolean);
     const researchWork = [...priorWork, ...currentAttachmentWork];
-    const outOfScope = !isUnsafe && !directAnswerToMentor && isOutOfScopeResearchRequest(content, researchWork);
-    const needsContext = !isUnsafe && !directAnswerToMentor && needsTeamResearchContext(content, researchWork);
+    const outOfScope = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && isOutOfScopeResearchRequest(content, researchWork);
+    const needsContext = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && needsTeamResearchContext(content, researchWork);
     const guidanceOnly = outOfScope || needsContext;
     const questionLimit = Math.max(0, Number(projectSettings.questionLimit) || 0);
     const usedQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup).length;
@@ -960,7 +962,7 @@ Deno.serve(async (request: Request) => {
       const extraMaterialText = extraMaterials.map((material: any) => `자료: ${material.name}\n${String(material.extracted_text || '').slice(0, 1500)}`).join('\n\n').slice(0, 6000);
       const recent = allMessages.slice(-24).map((message: any) => ({ role: message.role, content: message.role === 'user' ? `[${message.metadata?.authorName || '팀원'}의 질문] ${message.content}` : String(message.content || '') }));
       const topicStageGuard = stage === '연구 주제 탐색'
-        ? `\n\n[주제 탐색 단계 전용 제한]\n‘아직 확인하지 못한 부분’이라는 표현이나 섹션을 절대 사용하지 마세요. 구체적인 실험 설계(변인 통제, 농도·첨가물, 가열·건조 시간, 반복 횟수·표본 수, 측정 방식·도구·단위, 균열 기록 기준, 재료 목록, 대조군·절차)를 먼저 나열하거나 질문하지 마세요. 이 단계에서는 주제의 가치, 범위, 근거, 학교에서 전반적으로 실행 가능한지만 논의하고, 세부 설계는 연구 계획 단계에서 다룹니다.\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}${topicReviewRequest ? `\n\n[이번 질문은 주제 평가 요청입니다. 반드시 따를 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n질문한 학생의 이름(성 제외): ${displayName}\n선행작은 학생의 동의를 얻기 전에는 검색하지 마세요. 이번 답변의 다음 점검 질문에서 관련 작품 탐색을 원하는지 먼저 물어보세요.` : ''}`
+        ? `\n\n[주제 탐색 단계 전용 제한]\n‘아직 확인하지 못한 부분’이라는 표현이나 섹션을 절대 사용하지 마세요. 구체적인 실험 설계(변인 통제, 농도·첨가물, 가열·건조 시간, 반복 횟수·표본 수, 측정 방식·도구·단위, 균열 기록 기준, 재료 목록, 대조군·절차)를 먼저 나열하거나 질문하지 마세요. 이 단계에서는 주제의 가치, 범위, 근거, 학교에서 전반적으로 실행 가능한지를 살핍니다. 학생이 등록된 주제에 관해 공부할 자료 유형이나 기초 개념을 요청하면, 학생 자료가 없어도 그 주제에 직접 연결한 학습 항목·검색어를 추천할 수 있습니다. 세부 설계는 연구 계획 단계에서 다룹니다.\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}${topicReviewRequest ? `\n\n[이번 질문은 주제 평가 요청입니다. 반드시 따를 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n질문한 학생의 이름(성 제외): ${displayName}\n선행작은 학생의 동의를 얻기 전에는 검색하지 마세요. 이번 답변의 다음 점검 질문에서 관련 작품 탐색을 원하는지 먼저 물어보세요.` : ''}`
         : '';
       let scienceFairReferenceContext = '';
       if (scienceFairReferenceRequest) {
@@ -973,7 +975,10 @@ Deno.serve(async (request: Request) => {
       const followupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
         : '';
-      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다. 학생이 첨부 유무나 자료 반영을 직접 묻지 않은 한 “첨부 텍스트가 비어 있다”, “첨부가 없어 자료를 반영하지 못했다” 등 첨부자료의 부재를 알리는 서론·사과·변명을 답변에 넣지 마세요. 특히 AI가 제공한 선택지 버튼으로 이어진 질문에는 바로 선택한 내용에 답하고, 버튼 입력에 첨부가 포함되지 않았다는 안내를 절대 하지 마세요.${followupContextInstruction}${scienceFairReferenceInstruction}
+      const topicLearningInstruction = topicLearningRecommendation
+        ? `\n\n[주제 탐색용 학습 추천 요청 — 답변 가능]\n학생은 등록된 주제를 공부하기 위해 관련 자료 유형이나 공부할 내용을 추천해 달라고 했습니다. 이는 연구 수행·설계 대행이나 참고문헌 검색 대행이 아닙니다. 팀의 등록 주제와 대화를 맥락으로 삼아 관련 개념·기초 내용·비교 관점·안전하고 믿을 만한 자료 유형에서 3~5가지를 고르고, 왜 공부하면 도움이 되는지와 쉬운 학습 순서를 간략히 설명하세요. 가능하면 학생이 직접 찾아볼 검색어를 제시하되, 확인하지 않은 책·논문·URL을 꾸며내지 마세요. 학생에게 먼저 초안이나 자료를 올리라고 요구하지 마세요. 연구 주제 자체나 방법 전체를 대신 정하지 말고, 마지막에는 어떤 항목부터 더 알고 싶은지 한 가지 물어보세요.`
+        : '';
+      const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다. 학생이 첨부 유무나 자료 반영을 직접 묻지 않은 한 “첨부 텍스트가 비어 있다”, “첨부가 없어 자료를 반영하지 못했다” 등 첨부자료의 부재를 알리는 서론·사과·변명을 답변에 넣지 마세요. 특히 AI가 제공한 선택지 버튼으로 이어진 질문에는 바로 선택한 내용에 답하고, 버튼 입력에 첨부가 포함되지 않았다는 안내를 절대 하지 마세요.${followupContextInstruction}${topicLearningInstruction}${scienceFairReferenceInstruction}
 
 [필수 기본 지침: 현재 교사 계정에 설치된 최종운영지침 PDF 전체 원문]
 ${aiGuidance}

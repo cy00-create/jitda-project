@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -200,6 +200,16 @@ test('주제 탐색 초기에 주제 추천 대신 후보와 이유를 요청하
   assert.match(reply, /언제든 바꿀 수/);
   assert.match(reply, /후보 주제와 각각의 선정 이유/);
   assert.match(reply, /비교해/);
+});
+
+test('등록된 주제를 공부하기 위한 자료 유형과 학습 내용 추천은 답변 가능한 요청이다', () => {
+  const question = '내가 전분 필름 자체에 대해 아직 지식이 부족한 듯 해. 더 공부하기 위해 참고할 만한 자료나 공부할 주제가 있다면 선별해서 알려줘';
+  const topic = '플라스틱 대체제 전분 필름 활용 가능성';
+  assert.equal(isTopicLearningRecommendation(question, '연구 주제 탐색', topic), true);
+  assert.equal(needsTeamResearchContext(question, []), true);
+  assert.equal(isTopicLearningRecommendation(question, '연구 계획 수립', topic), false);
+  assert.equal(isTopicLearningRecommendation(question, '연구 주제 탐색', '미정'), false);
+  assert.equal(isTopicLearningRecommendation('전분 필름 실험 방법을 대신 설계해줘', '연구 주제 탐색', topic), false);
 });
 
 test('맥락이 부족해도 현재 단계에 맞는 다음 행동을 친절하게 안내한다', () => {
