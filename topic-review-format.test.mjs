@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
+import { STRUCTURED_ANSWER_FORMAT_RULES, TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
 import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
@@ -20,12 +20,22 @@ test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적
   assert.ok(formatted.indexOf('민지 학생,') < formatted.indexOf('**적합한 점**'));
   assert.ok(formatted.indexOf('**적합한 점**') < formatted.indexOf('**보완이 필요한 점**'));
   assert.ok(formatted.indexOf('**보완이 필요한 점**') < formatted.indexOf('**다음 점검 질문**'));
-  assert.match(formatted, /\*\*적합한 점\*\*\n• 토양 수분량과 발아율의 관계를 비교할 수 있습니다\.\n• 학교 환경에서 관찰 가능한 주제입니다\./);
+  assert.match(formatted, /\*\*적합한 점\*\*\n\n• 토양 수분량과 발아율의 관계를 비교할 수 있습니다\.\n• 학교 환경에서 관찰 가능한 주제입니다\./);
+  assert.doesNotMatch(formatted, /(^|\n)#{1,3}\s/);
   assert.match(formatted, /\n\n주제 문구를 다듬은 뒤/);
   assert.equal(formatTopicReview(formatted), formatted);
   assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /최대 3문장/);
   assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /정중한 경어체/);
   assert.match(TOPIC_REVIEW_RESPONSE_FORMAT, /이름 학생/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /제목 문법은 출력하지 않습니다/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /독립된 줄/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /상·하위 항목/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /Markdown 굵게 문법/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /모든 Markdown 제목 문법/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /절대 사용하지 않습니다/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /굵게 표시/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /독립된 줄/);
+  assert.match(STRUCTURED_ANSWER_FORMAT_RULES, /중복하지 않습니다/);
 });
 
 test('서문과 마무리를 각각 세 문장으로 제한하고 이전 계획 세부사항은 걸러낸다', () => {
@@ -47,15 +57,21 @@ test('일반 텍스트 답변도 같은 세 제목과 항목 형식으로 정돈
   const formatted = formatTopicReview('주제가 흥미롭고 탐구할 가치가 있습니다.\n\n**적합한 점**\n- 대상이 구체적입니다.\n- 비교가 가능합니다.\n\n**보완이 필요한 점**\n- 범위를 조금 좁혀 보세요.\n\n**다음 점검 질문**\n1. 무엇이 가장 궁금하신가요?\n\n차근차근 다듬어 보시면 좋겠습니다.');
 
   assert.deepEqual([...formatted.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1]), ['적합한 점', '보완이 필요한 점', '다음 점검 질문']);
-  assert.match(formatted, /\n• 대상이 구체적입니다\.\n• 비교가 가능합니다\./);
+  assert.match(formatted, /\n\n• 대상이 구체적입니다\.\n• 비교가 가능합니다\./);
   assert.match(formatted, /\n\n차근차근 다듬어 보시면 좋겠습니다\.$/);
+});
+
+test('이전 Markdown 제목도 굵은 독립 소제목으로 변환하고 # 기호를 숨긴다', () => {
+  const normalized = normalizeMentorAnswerText('첫 문단입니다.\n\n### 다음 단계\n\n본문입니다.');
+  assert.equal(normalized, '첫 문단입니다.\n\n**다음 단계**\n\n본문입니다.');
+  assert.doesNotMatch(normalized, /(^|\n)#{1,6}\s/);
 });
 
 test('필수 영역이 비어도 읽기 쉬운 경어체 항목을 제공한다', () => {
   const completed = ensureTopicReviewHasSections('간단히 살펴보았습니다.');
-  assert.match(completed, /\*\*적합한 점\*\*\n•/);
-  assert.match(completed, /\*\*보완이 필요한 점\*\*\n•/);
-  assert.match(completed, /\*\*다음 점검 질문\*\*\n• 이 주제에서 가장 확인하고 싶은 점은 무엇인가요\?/);
+  assert.match(completed, /\*\*적합한 점\*\*\n\n•/);
+  assert.match(completed, /\*\*보완이 필요한 점\*\*\n\n•/);
+  assert.match(completed, /\*\*다음 점검 질문\*\*\n\n• 이 주제에서 가장 확인하고 싶은 점은 무엇인가요\?/);
 });
 
 test('이름 호칭을 서문에 유지하고 설계 세부사항과 미확인 섹션을 모두 제거한다', () => {
@@ -163,7 +179,7 @@ test('실제 참고작 네 개를 목록으로 전달하고 선택된 제목 하
   assert.equal((context.match(/^\[/gm) || []).length, 4);
   assert.deepEqual(selectScienceFairReference(references, references[1].title).map((item) => item.title), [references[1].title]);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /관련 작품 3~4개/);
-  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /각 작품 선택 버튼은 작품 제목을 표시/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /굵은 글씨로 독립된 줄/);
   assert.doesNotMatch(SCIENCE_FAIR_ANSWER_FORMAT, /대회 출품|입상 자격|출품 제외|취소 대상/);
 });
 
@@ -211,8 +227,8 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   const rendered = formatMentorInline(normalizeMentorAnswerText(answer));
   assert.match(answer, /^이채민 학생,/);
   assert.ok(answer.indexOf('[[RED]]') < answer.indexOf('쌀필름을 활용한 캡슐피막'));
-  assert.match(answer, /\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
-  assert.match(answer, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
+  assert.match(answer, /\n\n\*\*연구윤리 안내\*\*\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.match(answer, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\*\*1\. 2020년/);
   assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
   assert.equal((rendered.match(/target="_blank"/g) || []).length, 3);
   assert.doesNotMatch(rendered, /\*\*/);
@@ -220,8 +236,8 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   assert.equal((answer.match(/• 연구 설명:/g) || []).length, 3);
   assert.equal((answer.match(/• 우리 주제와 닮은 점:/g) || []).length, 3);
   assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
-  assert.match(answer, /이채민 학생,[\s\S]*?\n\n\[\[BOLD\]\]연구윤리 안내\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]/);
-  assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2020년/);
+  assert.match(answer, /이채민 학생,[\s\S]*?\n\n\*\*연구윤리 안내\*\*\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\*\*1\. 2020년/);
 });
 
 test('작품 요약을 고등학생 눈높이로 풀고 실제 연구 주제와 닮은 점을 설명한다', () => {
@@ -231,7 +247,7 @@ test('작품 요약을 고등학생 눈높이로 풀고 실제 연구 주제와 
   const rendered = formatMentorInline(normalizeMentorAnswerText(answer));
   assert.match(answer, /전분 종류를 바꾸어 오염 물질을 흡착하는 필름의 성능/);
   assert.match(answer, /우리 주제처럼 전분으로 필름을 만들고/);
-  assert.match(answer, /\[\[BOLD\]\]전분 종류에 따른 복합체 필름 흡착 성능 비교\[\[\/BOLD\]\]/);
+  assert.match(answer, /\*\*전분 종류에 따른 복합체 필름 흡착 성능 비교\*\*/);
   assert.match(rendered, /원문: <a class="mentor-source-link"/);
   assert.doesNotMatch(rendered, /<strong>원문:/);
   assert.doesNotMatch(rendered, /<strong><a class="mentor-source-link"/);
@@ -308,7 +324,7 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
   const collapsed = '채민 학생, 참고작 탐색에 동의해 주셔서 감사합니다. 전국과학전람회 공식 자료를 바탕으로 우리 팀 주제와 관련된 작품을 찾아 정리했습니다. 아래 내용은 참고용 사례이며 연구 방향을 배우는 자료로 활용해 주세요. 1. 2025 · 화학 · 우수상 제목: 전분 종류에 따른 복합체 필름 연구 공식 상세 설명: 전분 종류별 성능과 물성을 비교한 연구입니다. 원문: [전분 필름 연구](https://www.science.go.kr/example) • 이 작품은 전분 종류에 따른 차이를 살펴봅니다. 새 연구 질문 방향 • 어떤 비교 기준이 새로울지 생각할 수 있습니다. 일반고 수준으로 발전시키기 • 학교에서 가능한 자료와 방법으로 범위를 좁힐 수 있습니다.';
   const normalized = normalizeMentorAnswerText(collapsed);
 
-  assert.match(normalized, /\n+### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 종류/);
+  assert.match(normalized, /\n+\*\*1\. 2025년 · 화학 · 우수상\*\*\n\n\*\*제목:\*\* 전분 종류/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
   assert.match(normalized, /\n\n원문: \[전분 필름 연구\]/);
   assert.match(normalized, /\n• 이 작품은/);
@@ -324,12 +340,17 @@ test('선택 후 답변의 발전 방향 제목과 이전 호칭도 앞 문장�
 
   const olderHeading = normalizeMentorAnswerText('이 작품은 소재를 재활용한 연구입니다. 새 연구 질문 방향 추가 관점을 생각해 봅니다. 일반고 수준으로 발전시키기 교실에서 할 수 있는 질문으로 좁혀 봅니다.');
   assert.match(olderHeading, /\*\*일반고에서 가능한 발전 방향\*\*\n\n교실에서/);
+
+  const hashTitles = normalizeMentorAnswerText('작품 요약입니다. ### 새 연구 질문 방향 질문 예시입니다. ### 일반고에서 가능한 발전 방향 학교에서 가능한 접근입니다.');
+  assert.match(hashTitles, /작품 요약입니다\.\n\n\*\*새 연구 질문 방향\*\*\n\n질문 예시/);
+  assert.match(hashTitles, /\*\*일반고에서 가능한 발전 방향\*\*\n\n학교에서 가능한 접근/);
+  assert.doesNotMatch(hashTitles, /(^|\n)#{1,3}\s/);
 });
 
 test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 문단으로 분리한다', () => {
   const compact = '채민 학생, 참고작을 정리했습니다. 1.2025 화학 우수상 제목: 전분 필름 연구 공식 상세 설명: 흡착 성능과 물성을 비교했습니다. 원문: [작품](https://www.science.go.kr/example)';
   const normalized = normalizeMentorAnswerText(compact);
-  assert.match(normalized, /\n\n### 2025년 · 화학 · 우수상\n\n\*\*제목:\*\* 전분 필름 연구/);
+  assert.match(normalized, /\n\n\*\*1\. 2025년 · 화학 · 우수상\*\*\n\n\*\*제목:\*\* 전분 필름 연구/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 흡착 성능/);
   assert.match(normalized, /\n\n원문:/);
 });
@@ -367,9 +388,9 @@ test('연구윤리와 각 작품 소개는 빈 줄로 분리하고 문구 제거
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {
   const recovered = ensureTopicReviewHasSections('**적합한 점**\n\n**보완이 필요한 점**\n\n**다음 점검 질문(우선 1~2개부터 답해 주세요)**', '김민지');
   assert.match(recovered, /^민지 학생,/);
-  assert.match(recovered, /\*\*적합한 점\*\*\n•/);
-  assert.match(recovered, /\*\*보완이 필요한 점\*\*\n•/);
-  assert.match(recovered, /\*\*다음 점검 질문\*\*\n•/);
+  assert.match(recovered, /\*\*적합한 점\*\*\n\n•/);
+  assert.match(recovered, /\*\*보완이 필요한 점\*\*\n\n•/);
+  assert.match(recovered, /\*\*다음 점검 질문\*\*\n\n•/);
   assert.doesNotMatch(recovered, /다음 점검 질문\(/);
 });
 

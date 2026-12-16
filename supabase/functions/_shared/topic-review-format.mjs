@@ -1,4 +1,17 @@
-export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목까지 그대로 따르는 JSON 객체 하나만 출력합니다. intro는 질문한 학생의 성을 제외한 이름 뒤에 ‘학생,’을 붙여 부르고, closing은 정중한 경어체로 작성합니다. intro와 closing은 각각 최대 3문장만 작성합니다. 각 배열 항목은 각각 독립된 설명으로 작성하고, 서버가 항목 앞에 • 기호를 붙여 표시합니다. 제목 필드는 만들지 않습니다.
+export const STRUCTURED_ANSWER_FORMAT_RULES = `
+[필수 화면 출력 및 문단 구성]
+- 소제목은 반드시 Markdown 굵게 문법 **소제목**으로 표시하고 독립된 줄에 둡니다. 화면에는 별표 기호가 노출되지 않고 굵은 글씨로 보이게 합니다. #, ##, ### 제목 문법은 출력하지 않습니다.
+- 답변에서 모든 Markdown 제목 문법(#, ##, ### 등)은 쓰지 않습니다. 제목은 굵은 소제목으로 표기하고, 별표 기호가 화면에 그대로 노출되지 않게 합니다.
+- 소제목을 앞 문장 끝에 붙이거나 글머리 항목 속에 넣지 않습니다. 소제목 바로 아래 본문은 새 문단에서 시작합니다.
+- 서로 다른 주요 내용은 별도 문단이나 별도 • 항목으로 분리합니다. 긴 문단에 작품 설명·학생 연구와의 연결·질문·발전 방향을 섞지 않습니다.
+- 독립된 주요 질문·발전 방향은 • 항목으로, 그 항목을 구체화하는 하위 설명만 들여쓴 - 항목으로 표시합니다. 상·하위 내용을 같은 수준으로 나열하지 않습니다.
+- 제목 아래 의미 없는 도입 문장을 반복하지 않습니다. 연구 질문과 발전 방향은 서로 다른 내용으로 작성하고 중복하지 않습니다.
+- 답변의 주요 영역은 각각 독립된 굵은 소제목으로 구분하고, 본문과 분리합니다. 전람회 답변은 서문, 연구윤리, 작품 목록, 새 연구 질문 방향, 일반고 발전 방향의 역할을 섞지 않습니다.
+- 소제목은 Markdown 굵게 표시(**소제목**) 문법으로만 표시합니다. 이 서식은 화면에서 굵은 글씨로 렌더링되며 별표 문자가 그대로 보이지 않습니다. #, ##, ### Markdown 제목 문법은 절대 사용하지 않습니다.
+- 모든 소제목은 독립된 줄에 놓고 제목 앞뒤에는 빈 줄을 둡니다. 소제목을 앞 문장 끝이나 글머리 항목 안에 붙이지 않습니다.
+- 보내기 직전 소제목과 본문이 서로 다른 문단인지, 상·하위 항목이 구분되는지, 훑어보기만 해도 구조가 보이는지 점검하고 고칩니다.`;
+
+export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목까지 그대로 따르는 JSON 객체 하나만 출력합니다. ${STRUCTURED_ANSWER_FORMAT_RULES} intro는 질문한 학생의 성을 제외한 이름 뒤에 ‘학생,’을 붙여 부르고, closing은 정중한 경어체로 작성합니다. intro와 closing은 각각 최대 3문장만 작성합니다. 각 배열 항목은 각각 독립된 설명으로 작성하고, 서버가 항목 앞에 • 기호를 붙여 표시합니다. 제목 필드는 만들지 않습니다.
 {
   "intro":"학생 이름을 부르며 주제 적합성을 평가하는 서문, 최대 3문장",
   "fit":["적합한 점과 근거를 담은 항목", "또 다른 강점과 근거"],
@@ -6,7 +19,7 @@ export const TOPIC_REVIEW_RESPONSE_FORMAT = `아래 형식을 순서와 제목�
   "nextQuestions":["학생이 답해 볼 우선 점검 질문"],
   "closing":"격려와 다음 단계 안내를 담은 마무리, 최대 3문장"
 }
-출력 순서는 서문, ‘적합한 점’, ‘보완이 필요한 점’, ‘다음 점검 질문’, 마무리입니다. 세 제목만 굵게 표시하며, 제목을 바꾸거나 다른 제목·중간 제목을 추가하지 않습니다. 모든 목록 항목은 각각 • 기호가 붙은 별도 항목으로 표시합니다. 모든 문장은 학생에게 직접 말하는 정중한 경어체로 작성하고, 서문에서는 질문한 학생을 성을 뺀 이름으로 ‘이름 학생,’처럼 불러 주세요. 주제에서 확인되는 장점과 학교 환경에서의 전반적인 실행 가능성을 설명합니다. ‘아직 확인하지 못한 부분’ 문구나 섹션은 절대 만들지 않습니다. 주제 선정 단계에서는 구체적인 실험 설계를 논하지 않습니다. 변인 통제, 농도·첨가물, 물·글리세린·식초, 가열·건조 시간, 반복 실험·표본 수, 인장 강도 측정 방식, 균열 기록 기준, 구체적인 측정 도구·재료, 대조군, 절차는 언급하거나 질문하지 않습니다. 실행 가능성은 학교에서 진행할 수 있는 주제인지의 높은 수준에서만 다루고, 세부 설계는 학생이 연구 계획 단계에서 요청할 때 다룹니다.`;
+출력 순서는 서문, ‘적합한 점’, ‘보완이 필요한 점’, ‘다음 점검 질문’, 마무리입니다. 세 소제목은 Markdown 굵게 표시 문법으로 각각 독립된 줄에 씁니다. #, ##, ###을 사용하지 않습니다. 모든 목록 항목은 각각 • 기호가 붙은 별도 항목으로 표시합니다. 모든 문장은 학생에게 직접 말하는 정중한 경어체로 작성하고, 서문에서는 질문한 학생을 성을 뺀 이름으로 ‘이름 학생,’처럼 불러 주세요. 주제에서 확인되는 장점과 학교 환경에서의 전반적인 실행 가능성을 설명합니다. ‘아직 확인하지 못한 부분’ 문구나 섹션은 절대 만들지 않습니다. 주제 선정 단계에서는 구체적인 실험 설계를 논하지 않습니다. 변인 통제, 농도·첨가물, 물·글리세린·식초, 가열·건조 시간, 반복 실험·표본 수, 인장 강도 측정 방식, 균열 기록 기준, 구체적인 측정 도구·재료, 대조군, 절차는 언급하거나 질문하지 않습니다. 실행 가능성은 학교에서 진행할 수 있는 주제인지의 높은 수준에서만 다루고, 세부 설계는 학생이 연구 계획 단계에서 요청할 때 다룹니다.`;
 
 const FUTURE_PLAN_DETAIL = /(변인\s*통제|통제\s*변인|조작\s*변인|종속\s*변인|농도|글리세린|식초|전분\s*종류만\s*바꾸|가열|건조\s*(시간|조건)|(?:구체적|구체적인|세부)?\s*측정\s*(도구|단위|간격|방법|방식)|측정\s*(인장\s*강도|강도|방식|방법)|인장\s*강도|균열.{0,16}(기록|비교|기준)|표본\s*수|반복\s*(실험|횟수|제작)|대조군|실험\s*절차|제작\s*조건|제조\s*조건|학교에서\s*(?:사용할|쓸)\s*(?:수\s*있는\s*)?(?:측정\s*)?(?:도구|재료))/i;
 
@@ -38,7 +51,7 @@ function reviewItems(value, max, filterFutureDetails = false) {
 }
 
 function section(title, items, fallback) {
-  return `**${title}**\n${items.length ? items.map((item) => `• ${item}`).join('\n') : `• ${fallback}`}`;
+  return `**${title}**\n\n${items.length ? items.map((item) => `• ${item}`).join('\n') : `• ${fallback}`}`;
 }
 
 function studentGivenName(value) {
@@ -94,13 +107,13 @@ function removeUnknownSection(text) {
   const lines = String(text || '').split('\n');
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const plain = line.trim().replace(/^\*\*|\*\*$/g, '').replace(/^#+\s*/, '').replace(/[:：]$/, '').trim();
+  const plain = line.trim().replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').trim();
     if (/^아직\s*확인하지\s*못한\s*부분/.test(plain)) { skipping = true; continue; }
     if (skipping && !plain) {
       let next = index + 1;
       while (next < lines.length && !lines[next].trim()) next += 1;
       const nextLine = lines[next] || '';
-      const nextHeading = nextLine.trim().replace(/^\*\*|\*\*$/g, '').replace(/^#+\s*/, '').replace(/[:：]$/, '').trim();
+      const nextHeading = nextLine.trim().replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').trim();
       const isNextSection = /^(적합한 점|보완이 필요한 점|다음 점검 질문|마무리|마무리 문장)$/.test(nextHeading);
       const isListItem = /^(?:[-*•]|\d+[.)])\s*/.test(nextLine.trim());
       if (!isNextSection && !isListItem) skipping = false;
@@ -140,7 +153,7 @@ export function formatTopicReview(raw, studentName = '') {
   const sections = { intro: [], fit: [], improvements: [], nextQuestions: [], closing: [] };
   let active = 'intro';
   for (const line of lines) {
-    const heading = line.replace(/^#{1,4}\s*/, '').replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').replace(/[（(].*?[）)]/g, '').trim();
+    const heading = line.replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').replace(/[（(].*?[）)]/g, '').trim();
     if (/^적합한 점/.test(heading)) { active = 'fit'; continue; }
     if (/^보완이 필요한 점/.test(heading)) { active = 'improvements'; continue; }
     if (/^다음 점검 질문/.test(heading)) { active = 'nextQuestions'; continue; }
