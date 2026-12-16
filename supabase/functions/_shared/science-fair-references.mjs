@@ -6,11 +6,11 @@ export const SCIENCE_FAIR_REFERENCE_CHARTER = `
 [연구 주제 탐색 단계의 전국과학전람회 선행작 참고 및 연구윤리 보충 헌장]
 이 규칙은 최종운영지침과 함께 항상 적용합니다. 학생 주제와 관련성이 높은 공식 전국과학전람회 출품작이 실제 검색으로 확인되면, 이를 독창성·연구 수준을 비교해 생각할 참고 사례로 제안할 수 있습니다. 검색을 시작하기 전에 학생에게 참고 사례 탐색을 원하는지 선택권을 줍니다. 이 선택지는 챗봇 메시지 아래 버튼으로 표시하며, 대화 본문에 선택 권유 문장을 넣지 않습니다. 학생이 버튼을 누르거나, AI가 제안한 참고작 탐색을 직접 이어서 질문하면 명확한 동의로 간주하고 바로 답합니다. 학생이 AI가 먼저 제안한 주제 발전 방향·참고자료·방법의 학교 수준 조정 등을 선택해 후속 질문하면, AI 자신의 제안도 유효한 대화 맥락입니다. “학생이 먼저 아이디어·방법·자료를 제시해야 한다”는 고정 안내로 돌려보내지 말고, 이전 AI 제안을 실제로 수행·설명해 학생 질문에 답합니다. AI가 제안한 내용은 학생이 직접 수행한 사실로 꾸며 말하지 않고, 참고 제안임을 구분합니다. 학생이 동의하기 전에는 작품 제목·수상 내역을 말하거나 유사작을 찾았다고 암시하지 않습니다. 동의한 뒤 검색 결과가 확인되면 제목·연도와 검증 가능한 연구 방향을 간결히 소개합니다.
 출품작의 제목만 보고 방법·결과·완성도를 추정하지 않습니다. 공식 상세 페이지에서 실제 확인한 설명과 원문을 구분해 요약하고, 확인한 작품마다 [작품 제목](공식 상세 URL) 형식의 클릭 가능한 마크다운 링크로 제시합니다. 화면에서는 링크가 새 탭으로 열립니다. 첨부 원문을 읽지 못했으면 읽었다고 말하지 말고, 상세 페이지에서 확인한 요약만 바탕으로 설명합니다. 검색 결과가 없거나 검색에 실패하면 작품이 없다고 단정하거나 사례를 만들어내지 않습니다.
-출품작의 연구 질문·문구·설계·절차·자료·결과를 복사하거나 그대로 재현하도록 제안하지 않습니다. 기존 작품을 그대로 복제·재현해 자신의 창안·연구인 것처럼 제출하는 것은 연구윤리 위반입니다. 이미 공개된 유사 작품은 전국과학전람회 규칙상 출품할 수 없고, 출품 시 입상 제외나 취소 대상이 될 수 있음을 분명히 안내합니다. 출품작은 탐구 방향을 배우는 참고자료로만 사용하고 적절히 출처를 표시합니다. 그 뒤 학생 스스로 새로운 질문·비교 기준·대상·조건을 찾도록 돕거나, 핵심 질문은 살리되 일반 고등학교의 장비·시간·안전·자료 여건에서 수행 가능한 수준으로 낮추는 방향을 제안합니다. 세부 실험 설계는 학생이 연구 계획 단계에서 원할 때 다룹니다. 수상작이라는 이유만으로 과학적 타당성이나 우수성을 단정하지 않습니다.`;
+출품작의 질문·설계·절차·자료·결과를 복사하거나 그대로 재현하도록 제안하지 않습니다. 기존 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다. 출품작은 새 질문을 떠올리는 참고자료로만 사용하고 출처를 표시합니다. 이 단계에서는 연구윤리 안내 외의 부가 주의를 덧붙이지 않습니다. 수상작이라는 이유만으로 과학적 타당성이나 우수성을 단정하지 않습니다.`;
 
 export const SCIENCE_FAIR_ANSWER_FORMAT = `
 [전람회 참고 답변 서식]
-출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 작품별 참고 정보, 새 연구 질문·일반고 수준 발전 방향입니다. 연구윤리 안내를 작품 목록보다 먼저 별도 문단으로 씁니다. ‘이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 출품 제외 또는 입상 취소 대상이 될 수 있습니다.’처럼 핵심 경고 문장 전체를 **굵게** 쓰고 [[RED]]와 [[/RED]]로 감싸 붉게 표시합니다. 이 단계의 참고작 안내에서는 안전사고·실험 안전 유의사항을 추가하지 마세요. 안전 안내는 연구 계획 단계이거나 학생이 안전에 관해 직접 질문했을 때 제공합니다. 각 단락 제목과 ‘연구 윤리’ 같은 유의사항 제목도 마크다운 **굵은 글씨**로 씁니다. 개별 학생 행동 지침은 일반 글씨로 두고, 문장 일부만 따로 굵게 하지 않습니다.`;
+출품작은 공식 상세 페이지 링크를 반드시 [작품 제목](실제 공식 URL) 형태로 씁니다. URL을 지어내지 않습니다. 답변 순서는 학생 이름을 부르는 짧은 서문, 연구윤리 안내, 관련 작품 3~4개의 목록입니다. 연구윤리 안내는 반드시 작품 목록보다 먼저 별도 문단으로 씁니다. 핵심 경고는 [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]로 표시합니다. 검색 결과가 부족하면 확인된 작품만 소개하고, 관련성이 낮은 사례를 억지로 채우거나 만들지 않습니다. 각 작품의 제목·연도·분야·확인된 수상·상세 설명·원문 링크는 각각 읽기 쉬운 문단으로 나눕니다. 목록 답변에서는 발전 방향을 미리 길게 풀지 않습니다. 각 작품 선택 버튼은 작품 제목을 표시하고 선택된 제목을 시스템에 전달합니다. 답변에는 Markdown 별표 기호를 직접 출력하지 않습니다.`;
 
 function decodeHtml(value) {
   return String(value || '').replace(/&nbsp;|&#160;/gi, ' ')
@@ -28,7 +28,12 @@ function textOnly(html) {
 
 export function scienceFairSearchTerms(topic, studentMessage = '') {
   const words = `${topic || ''} ${studentMessage || ''}`.match(/[가-힣A-Za-z0-9]{2,}/g) || [];
-  const unique = [...new Set(words.map((word) => word.trim()).filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
+  let unique = [...new Set(words.map((word) => word.trim()).filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
+  const topicText = String(topic || '').toLocaleLowerCase();
+  if (/전분|스타치/.test(topicText) && /필름/.test(topicText)) {
+    unique = unique.filter((word) => !['플라스틱', '대체제'].includes(word));
+    for (const expanded of ['생분해성', '물성', '흡착']) if (!unique.includes(expanded)) unique.push(expanded);
+  }
   return unique.slice(0, 3);
 }
 
@@ -50,6 +55,38 @@ export function wantsScienceFairReferences(question, previousAssistantMessage = 
 export function isScienceFairConsentPrompt(message) {
   const text = String(message || '');
   return /(?:동의|원하는지).{0,24}(?:확인|선택|먼저).{0,35}(?:아래|버튼|참고\s*사례|탐색)|(?:아래|버튼).{0,35}(?:동의|참고\s*사례|탐색)/i.test(text);
+}
+
+export function selectScienceFairReference(references, selectedTitle) {
+  const target = String(selectedTitle || '').trim().toLocaleLowerCase();
+  if (!target) return [];
+  const exact = (references || []).find((item) => String(item.title || '').trim().toLocaleLowerCase() === target);
+  if (exact) return [exact];
+  const partial = (references || []).find((item) => {
+    const title = String(item.title || '').trim().toLocaleLowerCase();
+    return title.includes(target) || target.includes(title);
+  });
+  return partial ? [partial] : [];
+}
+
+export function ensureScienceFairEthicsLead(answer, studentName = '') {
+  const name = String(studentName || '').replace(/\s*(?:학생|님)$/, '').trim();
+  let text = String(answer || '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '[[BOLD]]$1[[/BOLD]]')
+    .replace(/\*\*/g, '').trim();
+  text = text.replace(/(?:전국\s*과학\s*전람회|대회)\s*(?:규칙|규정).{0,70}(?:출품|입상|취소)[^.!?。！？]*[.!?。！？]?/gi, '');
+  text = text.replace(/(?:출품\s*(?:제외|금지)|입상\s*(?:제외|취소)|취소\s*대상)[^.!?。！？]*[.!?。！？]?/gi, '');
+  text = text.split(/(?<=[.!?。！？])\s+/)
+    .filter((sentence) => !/이미\s*공개된.{0,110}(?:연구윤리\s*위반|복제.{0,12}재현)/i.test(sentence)
+      && !/(?:전국\s*과학\s*전람회|대회).{0,35}(?:규정|규칙|입상\s*자격).{0,50}(?:출품|입상|취소|제외)/i.test(sentence)
+      && !/(?:출품\s*(?:제외|금지)|입상\s*(?:제외|취소)|취소\s*대상)/i.test(sentence))
+    .join(' ').trim();
+  text = text.replace(/^(?:#{1,4}\s*)?(?:연구\s*윤리(?:\s*안내)?\s*[:：]?\s*)/i, '');
+  text = text.replace(/^\[\[BOLD\]\](?:연구\s*윤리(?:\s*안내)?)[\s\S]*?\[\[\/BOLD\]\]\s*/i, '');
+  if (name) text = text.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*학생[,，]?\\s*`), '');
+  const salutation = name ? `${name} 학생, 관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.` : '관련 작품은 새 연구 질문을 찾기 위한 참고 자료로 살펴보겠습니다.';
+  const ethics = '[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
+  return [salutation, ethics, text].filter(Boolean).join('\n\n');
 }
 
 export function parseScienceFairSearchResults(html, queryTerm = '') {
@@ -94,14 +131,15 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
   const terms = scienceFairSearchTerms(topic, studentMessage);
   if (!terms.length) return [];
   const byId = new Map();
-  for (const term of terms) {
+  const searchJobs = terms.flatMap((term) => [1, 2, 3].map((page) => ({ term, page })));
+  await Promise.all(searchJobs.map(async ({ term, page }) => {
     try {
       const url = new URL(SEARCH_URL);
-      url.search = new URLSearchParams({ searchKrwd2: 'entry', searchCnd: 'nttCn', searchKrwd: term, page: '1' }).toString();
+      url.search = new URLSearchParams({ searchKrwd2: 'entry', searchCnd: 'nttCn', searchKrwd: term, page: String(page) }).toString();
       const response = await fetcher(url, { signal: AbortSignal.timeout(6500), headers: { 'User-Agent': 'JitdaResearchMentor/1.0 (educational topic reference)', Accept: 'text/html' } });
-      if (!response.ok) continue;
+      if (!response.ok) return;
       const html = (await response.text()).slice(0, 1_200_000);
-      if (!html.includes('전람회 통합검색')) continue;
+      if (!html.includes('전람회 통합검색')) return;
       for (const result of parseScienceFairSearchResults(html, term)) {
         const previous = byId.get(result.id);
         if (!previous) byId.set(result.id, result);
@@ -111,11 +149,11 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
         }
       }
     } catch {}
-  }
+  }));
   const candidates = [...byId.values()].filter((item) => item.relevance > 0)
     .map((item) => ({ ...item, topicality: item.matchedTerms.reduce((score, term) => score + (item.title.toLocaleLowerCase().includes(term.toLocaleLowerCase()) ? 4 : 1), 0) }))
-    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year)).slice(0, 5);
-  const detailed = await Promise.all(candidates.slice(0, 4).map(async (item) => {
+    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year)).slice(0, 18);
+  const detailed = await Promise.all(candidates.slice(0, 12).map(async (item) => {
     try {
       const response = await fetcher(item.url, { signal: AbortSignal.timeout(6500), headers: { 'User-Agent': 'JitdaResearchMentor/1.0 (educational topic reference)', Accept: 'text/html' } });
       if (!response.ok) return item;
@@ -123,14 +161,23 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
       return { ...item, summary: extractScienceFairDetail(html, item.title) };
     } catch { return item; }
   }));
-  const minimumOverlap = Math.min(2, terms.length);
+  const topicText = String(topic || '').toLocaleLowerCase();
   return detailed.map((item) => {
     const combined = `${item.title} ${item.summary || ''}`.toLocaleLowerCase();
-    const matchedTopicTerms = terms.filter((term) => combined.includes(term.toLocaleLowerCase()));
-    return { ...item, matchedTopicTerms, topicality: matchedTopicTerms.length };
-  }).filter((item) => item.matchedTopicTerms.length >= minimumOverlap)
-    .sort((a, b) => b.matchedTopicTerms.length - a.matchedTopicTerms.length || b.year.localeCompare(a.year))
-    .slice(0, 3);
+    const titleText = String(item.title || '').toLocaleLowerCase();
+    const materialText = combined.replace(/바이오필름|biofilm/gi, '');
+    const isMaterialFilm = /(?:전분|스타치|아밀로오스|아밀로펙틴|쌀|생분해성|친환경|멀칭|농업용|복합체|고체|고분자|포장|알지네이트|키토산)\s*필름|(?:흡착|흡수)\s*필름|(?:필름|film)\s*(?:제작|개발|제조|의|에|을|이|은|과|특성|성능|물성|소재)|\bfilm\b/i.test(materialText);
+    const matchedTopicTerms = terms.filter((term) => term === '필름' ? isMaterialFilm : materialText.includes(term.toLocaleLowerCase()));
+    let topicality = matchedTopicTerms.length * 2;
+    if (/전분|스타치/.test(topicText)) {
+      if (/(전분|스타치|아밀로오스|아밀로펙틴|쌀)/.test(materialText) && isMaterialFilm) topicality += 9;
+      else if (isMaterialFilm && /(흡착|흡수|물성|강도|수분|차단|생분해|친환경|코팅)/.test(materialText)) topicality += 5;
+      if (/(전분|스타치|아밀로오스|아밀로펙틴|쌀)/.test(titleText) && isMaterialFilm) topicality += 12;
+    }
+    return { ...item, matchedTopicTerms, topicality };
+  }).filter((item) => item.matchedTopicTerms.length > 0 && item.topicality >= 5)
+    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year))
+    .slice(0, 4);
 }
 
 export function formatScienceFairReferenceContext(references) {
@@ -139,9 +186,8 @@ export function formatScienceFairReferenceContext(references) {
 }
 
 export const SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT = `
-[전람회 참고 후 기존 답변 형식 유지]
-이전에 사용한 것처럼 먼저 학생을 이름으로 부르며, 참고작을 찾았다는 짧은 서문으로 시작합니다. 다음에는 실제 검색으로 확인한 작품 1~3건을 각각 번호, 연도·분야·수상, 제목, 공식 상세 설명, 클릭 가능한 원문 링크 순서로 충분히 소개합니다. 그 뒤 세 부분을 나눠 답합니다: ‘새 연구 질문 방향’에서는 기존 주제와 구별되는 새 비교 기준이나 관점을 구체적인 예로 제안합니다. ‘일반고 수준으로 발전시키기’에서는 일반고의 재료·장비·시간으로 가능한 범위와 핵심 한계를 설명합니다. ‘학생이 선택할 다음 단계’에서는 버튼으로 제공되므로 본문에서 반복 질문하지 않습니다. 문장은 친근하고 충분한 정중체로 쓰며, 너무 짧은 한두 문장 요약으로 줄이지 않습니다. 검색 결과에 없는 사실·수상·상세 내용은 만들지 않습니다.
-연구윤리 문장은 반드시 굵게 강조합니다. 특히 ‘이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다.’와 같은 핵심 경고 문장은 [[RED]]와 [[/RED]] 사이에 넣어 붉고 굵게 표시합니다. 출품 규정상 공개된 유사 작품은 출품할 수 없고 입상 제외·취소 대상이 될 수 있다는 설명도 덧붙입니다. 안전 관련 유의 문구도 굵게 강조하고, 중대한 위험 경고는 붉게 표시합니다.`;
+[학생이 선택한 참고작 발전 답변]
+학생이 목록에서 작품을 하나 선택한 뒤에는 그 작품 하나에 초점을 맞춥니다. 작품의 제목·확인된 설명·원문 링크를 간단히 상기시킨 다음, 새 연구 질문 방향과 일반고에서 가능한 발전 방향을 각각 별도 문단으로 충분히 설명합니다. 연구윤리 안내를 반복하지 않습니다. Markdown 별표 기호를 답변에 직접 출력하지 않습니다.`;
 
 export function isAIProposedDirectionFollowup(question, previousAssistantMessage = '') {
   const answer = String(question || '').trim();
@@ -171,4 +217,10 @@ export function removeOptionalAttachmentDisclosure(message) {
     .replace(/(^|\s)대신\s*(?=현재\s*주제|이\s*주제|우리\s*팀|질문하신|말씀하신)/g, '$1')
     .replace(/\s{2,}/g, ' ')
     .trim();
+}
+
+export function stripMarkdownEmphasisArtifacts(message) {
+  return String(message || '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '[[BOLD]]$1[[/BOLD]]')
+    .replace(/\*\*/g, '');
 }

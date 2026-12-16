@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -902,7 +902,9 @@ Deno.serve(async (request: Request) => {
 
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
     const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
-    const scienceFairReferenceRequest = stage === '연구 주제 탐색' && (body.scienceFairConsent === 'explore' || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
+    const scienceFairConsent = ['explore', 'select'].includes(body.scienceFairConsent) ? body.scienceFairConsent : '';
+    const scienceFairSelectedTitle = String(body.scienceFairSelectedTitle || '').trim();
+    const scienceFairReferenceRequest = stage === '연구 주제 탐색' && (Boolean(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
     const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
     const directAnswerToMentor = scienceFairReferenceRequest || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
@@ -951,6 +953,7 @@ Deno.serve(async (request: Request) => {
     let understandingLevel = '확인 중';
     let coachingStep = '학생이 직접 작성한 연구 내용과 다음 행동을 확인합니다.';
     let contextGate = guidanceOnly || isUnsafe;
+    let scienceFairReferences: any[] = [];
     const topicReviewRequest = isTopicReviewRequest(stage, content);
     if (isUnsafe) answer = fixedRefusal;
     else if (outOfScope && !topicReviewRequest) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
@@ -966,11 +969,17 @@ Deno.serve(async (request: Request) => {
         : '';
       let scienceFairReferenceContext = '';
       if (scienceFairReferenceRequest) {
-        const references = await fetchScienceFairReferences(team.topic);
+        const foundReferences = await fetchScienceFairReferences(team.topic);
+        scienceFairReferences = scienceFairConsent === 'select'
+          ? selectScienceFairReference(foundReferences, scienceFairSelectedTitle)
+          : foundReferences;
+        const references = scienceFairReferences;
         scienceFairReferenceContext = formatScienceFairReferenceContext(references);
       }
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
-        ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n학생의 요청은 버튼 선택 또는 직접 질문을 통한 명시적인 검색 동의입니다. 동의를 다시 묻거나 추가 확인 버튼을 요구하지 말고 지금 제공된 공식 검색 결과를 바로 소개하세요. 답변 첫 문단에서 친근하게 학생을 부른 뒤, 작품 목록을 보여주기 전에 연구윤리 핵심 안내를 먼저 별도 문단으로 제시하세요. 이어서 작품별 제목·연도·분야·수상·상세 설명·원문 링크를 충분히 설명하고, 새 연구 질문 방향과 일반고 수준 발전 방향을 각각 구분해 설명하세요. 검색 결과에 없는 방법·결과·수상 내용을 추정하지 마세요. 핵심 연구윤리 경고 문장 전체만 [[RED]]와 [[/RED]] 사이에 넣어 붉고 굵게 표시하고, 행동 지침을 별도로 굵게 만들지 마세요. 참고작 답변에는 안전사고나 실험 안전 유의사항을 넣지 마세요. 안전 안내는 연구 계획 단계 또는 학생이 안전을 직접 질문했을 때만 합니다. 다음 선택은 챗봇 아래 버튼으로 제공하므로 본문에서 선택을 다시 묻지 마세요. 세부 실험 절차·조건은 이 단계에서 나열하지 마세요.`
+        ? scienceFairConsent === 'select'
+           ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n학생이 목록에서 특정 작품을 직접 골랐으므로, 새 자료나 동의를 더 요구하지 말고 그 작품을 바탕으로 새 연구 질문 방향과 일반고 수준 발전 방향을 설명하세요. 작품 목록 전체를 다시 나열하지 말고 선택한 작품 하나만 다룹니다. 제목만 확인된 경우 상세 방법을 추정하지 마세요. 연구 내용과 연구윤리 외의 부가 정책 설명은 하지 마세요.`
+          : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고 확인된 관련 작품을 3~4개까지 목록으로 소개하세요. 각 작품의 번호·연도·분야·수상(확인된 경우)·제목·상세 설명·클릭 가능한 원문 링크를 별도 문단으로 나눕니다. 윤리 안내는 작품 목록보다 먼저 한 문단으로 씁니다. 각 작품 아래에 선택 버튼이 생기며, 선택한 뒤 발전 의견을 제공하므로 이 답변에서는 새 연구 질문이나 일반고 발전안을 미리 풀지 마세요. 답변은 작품 내용과 연구윤리에만 집중하세요.`
         : '';
       const followupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
@@ -1015,12 +1024,15 @@ ${extraMaterialText || '추가 자료 없음'}
         : scienceFairReferenceRequest ? answer.trim() : sanitizeTopicExplorationAnswer(answer);
     }
     if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
+    answer = stripMarkdownEmphasisArtifacts(answer);
+    if (scienceFairReferenceRequest && scienceFairConsent !== 'select' && scienceFairReferences.length) answer = ensureScienceFairEthicsLead(answer, displayName);
     answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);
 
     const assistantMessageId = crypto.randomUUID();
-    const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest ? (isScienceFairConsentPrompt(answer) ? 'explore' : 'develop') : '';
-    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, provider: aiProvider || null };
+    const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest && scienceFairConsent === 'select' ? '' : scienceFairReferenceRequest && scienceFairConsent === 'explore' ? (scienceFairReferences.length ? 'select' : '') : scienceFairReferenceRequest && !scienceFairConsent ? (isScienceFairConsentPrompt(answer) ? 'explore' : scienceFairReferences.length ? 'select' : '') : '';
+    const safeScienceFairReferences = scienceFairOptions === 'select' ? scienceFairReferences.map((item) => ({ title: item.title, year: item.year, field: item.field, award: item.award, url: item.url })) : [];
+    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
     if (answerInsertError) return fail(500, 'AI 답변을 팀 기록에 저장하지 못했습니다. 같은 질문은 다시 보내지 말고 교사에게 알려 주세요.');
     answerSaved = true;
@@ -1031,7 +1043,7 @@ ${extraMaterialText || '추가 자료 없음'}
     return response(200, {
       answer, messageId: assistantMessageId, userMessageId, authorName: displayName, attachments: uploaded,
       sources: [], understandingLevel, coachingStep, contextGate, stage: inferredStageState, isFollowup: directAnswerToMentor,
-      quotaStage: stage, stageUsage: stageCount, stageLimit, scienceFairOptions, provider: aiProvider || null,
+      quotaStage: stage, stageUsage: stageCount, stageLimit, scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null,
       questionCount: newUsage.filter((item: any) => !item.metadata?.contextGate && !item.metadata?.isFollowup).length, questionLimit
     });
   } catch (error) {

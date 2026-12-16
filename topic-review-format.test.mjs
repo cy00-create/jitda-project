@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 
@@ -124,9 +124,10 @@ test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약
 test('전람회 참고 헌장은 재현 금지와 새 질문·일반고 재설계를 요구한다', () => {
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /선택권을 줍니다/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /그대로 재현/);
-  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /규칙상 출품할 수 없고/);
-  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /새로운 질문/);
-  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /일반 고등학교/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /연구윤리 위반/);
+  assert.doesNotMatch(SCIENCE_FAIR_REFERENCE_CHARTER, /입상 제외|취소 대상|대회 출품 규정/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /새 질문/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /학교 수준/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /학생이 AI가 먼저 제안한/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /고정 안내로 돌려보내지 말고/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /버튼으로 표시하며/);
@@ -146,14 +147,51 @@ test('주제 검토 본문에 넣을 전람회 권유는 제거하고 UI 선택�
 test('전람회 상세 답변은 원래처럼 작품별 요약·원문 링크와 구체적 발전 방향을 제공한다', () => {
   const context = formatScienceFairReferenceContext([{ year: '2025', field: '화학', award: '우수상', title: '전분 종류에 따른 복합체 필름의 흡착 성능', summary: '전분 종류별 흡착 성능과 물성을 비교한 연구입니다.', url: 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttDetail.do?nttSn=47852' }]);
   assert.match(context, /원문: \[전분 종류에 따른 복합체 필름의 흡착 성능\]\(https:\/\/www\.science\.go\.kr/);
-  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /이름으로 부르며/);
   assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /새 연구 질문 방향/);
-  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /일반고 수준으로 발전시키기/);
-  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /\[\[RED\]\]/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /일반고에서 가능한 발전 방향/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /작품을 하나 선택한 뒤/);
+});
+
+test('실제 참고작 네 개를 목록으로 전달하고 선택된 제목 하나만 후속 분석에 연결한다', () => {
+  const references = [
+    { title: '전분 복합체 필름 흡착 연구', year: '2025', field: '화학', url: 'https://www.science.go.kr/a' },
+    { title: '전분 생분해성 필름 물성 비교', year: '2024', field: '화학', url: 'https://www.science.go.kr/b' },
+    { title: '식물성 필름의 수분 차단 특성', year: '2023', field: '환경', url: 'https://www.science.go.kr/c' },
+    { title: '친환경 포장 필름 활용성 탐구', year: '2022', field: '화학', url: 'https://www.science.go.kr/d' }
+  ];
+  const context = formatScienceFairReferenceContext(references);
+  assert.equal((context.match(/^\[/gm) || []).length, 4);
+  assert.deepEqual(selectScienceFairReference(references, references[1].title).map((item) => item.title), [references[1].title]);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /관련 작품 3~4개/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /각 작품 선택 버튼은 작품 제목을 표시/);
+  assert.doesNotMatch(SCIENCE_FAIR_ANSWER_FORMAT, /대회 출품|입상 자격|출품 제외|취소 대상/);
+});
+
+test('작품 선택 신호는 검색 결과 한 편만 발전 피드백으로 넘긴다', () => {
+  const references = [
+    { title: '전분 복합체 필름 흡착 연구', year: '2025', summary: '복합 필름을 비교했다.' },
+    { title: '전분 생분해성 필름 물성 비교', year: '2024', summary: '전분 필름을 제작했다.' },
+    { title: '식물성 필름의 수분 차단 특성', year: '2023', summary: '수분 차단을 조사했다.' },
+    { title: '친환경 포장 필름 활용성 탐구', year: '2022', summary: '포장 활용을 살펴봤다.' }
+  ];
+  assert.deepEqual(selectScienceFairReference(references, '식물성 필름의 수분 차단 특성').map((item) => item.year), ['2023']);
+  assert.equal(selectScienceFairReference(references, '목록에 없는 작품').length, 0);
+});
+
+test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대회 문구와 Markdown 별표를 제거한다', () => {
+  const answer = ensureScienceFairEthicsLead('채민 학생, 먼저 연구윤리 안내를 드립니다. 이미 공개된 유사 작품을 그대로 복제하여 자신의 연구로 제출하는 것은 연구윤리 위반입니다. 전국과학전람회 규정상 출품 제외 또는 입상 취소 대상입니다. **참고 작품**을 확인해 주세요. [1] 전분 필름 제목', '이채민');
+  assert.match(answer, /^이채민 학생,/);
+  assert.ok(answer.indexOf('[[BOLD]]') < answer.indexOf('참고 작품'));
+  assert.match(answer, /\n\n\[\[BOLD\]\]\[\[RED\]\]/);
+  assert.doesNotMatch(answer, /전국과학전람회 규정|입상 취소|출품 제외|\*\*/);
+  assert.match(answer, /\[\[BOLD\]\]참고 작품\[\[\/BOLD\]\]/);
+  assert.ok(answer.indexOf('[[BOLD]][[RED]]') < answer.indexOf('[1] 전분 필름 제목'));
+  assert.doesNotMatch(stripMarkdownEmphasisArtifacts('핵심 **문장** 강조'), /\*\*/);
+  assert.match(formatMentorInline(answer), /<strong class="mentor-critical-warning">이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
 });
 
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {
-  assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['플라스틱', '전분', '필름']);
+  assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['전분', '필름', '생분해성']);
 });
 
 test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한다', () => {
@@ -169,14 +207,14 @@ test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한�
 });
 
 test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고는 붉고 굵게 표시한다', () => {
-  const rendered = formatMentorInline('출처: [전분 필름 작품](https://www.science.go.kr/detail?a=1&b=2) **연구 윤리** **안전 사고** 연구 윤리 위반을 기억해 주세요. 기존 작품을 그대로 복제해 제출하지 마세요. [[RED]]이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다.[[/RED]] <script>alert(1)</script>');
+  const rendered = formatMentorInline('출처: [전분 필름 작품](https://www.science.go.kr/detail?a=1&b=2) [[BOLD]]연구 윤리[[/BOLD]] [[BOLD]]안전 사고[[/BOLD]] 연구 윤리 위반을 기억해 주세요. 기존 작품을 그대로 복제해 제출하지 마세요. [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]] <script>alert(1)</script>');
   assert.match(rendered, /href="https:\/\/www\.science\.go\.kr\/detail\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"/);
   assert.match(rendered, /<strong>연구 윤리<\/strong>/);
   assert.match(rendered, /<strong>안전 사고<\/strong>/);
   assert.match(rendered, /연구 윤리 위반을 기억해 주세요\. 기존 작품을 그대로 복제해 제출하지 마세요\./);
   assert.doesNotMatch(rendered, /<strong>연구 윤리 위반<\/strong>/);
   assert.doesNotMatch(rendered, /<strong>그대로 복제<\/strong>/);
-  assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
+  assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
   assert.doesNotMatch(rendered, /<script>/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /\[\[RED\]\]/);
 });
@@ -202,12 +240,12 @@ test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 
 });
 
 test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단계 안전 안내를 제외한다', () => {
-  const ethicsIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('연구윤리 안내, 작품별 참고 정보');
-  const listingIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('작품별 참고 정보');
+  const ethicsIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('연구윤리 안내');
+  const listingIndex = SCIENCE_FAIR_ANSWER_FORMAT.indexOf('관련 작품 3~4개의 목록');
   assert.ok(ethicsIndex >= 0 && listingIndex > ethicsIndex);
-  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /이 단계의 참고작 안내에서는 안전사고/);
-  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /연구 계획 단계이거나 학생이 안전에 관해 직접 질문했을 때/);
-  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /연구윤리 위반/);
+  assert.doesNotMatch(SCIENCE_FAIR_ANSWER_FORMAT, /안전사고|대회 규정|입상 자격|출품 제외/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /각 작품 선택 버튼은 작품 제목을 표시/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /작품을 하나 선택한 뒤/);
 });
 
 test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 제거하고 실제 답변은 보존한다', () => {

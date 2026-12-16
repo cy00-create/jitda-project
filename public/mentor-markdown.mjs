@@ -43,6 +43,7 @@ export function normalizeMentorAnswerText(content) {
 export function formatMentorInline(text) {
   const links = [];
   const redPhrases = [];
+  const boldPhrases = [];
   let source = String(text ?? '').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
     const index = links.push({ label, url }) - 1;
     return `MENTORLINKTOKEN${index}END`;
@@ -51,20 +52,22 @@ export function formatMentorInline(text) {
     const index = redPhrases.push(phrase) - 1;
     return `MENTORREDTOKEN${index}END`;
   });
+  source = source.replace(/\[\[BOLD\]\]([\s\S]+?)\[\[\/BOLD\]\]/g, (_, phrase) => {
+    const index = boldPhrases.push(phrase) - 1;
+    return `MENTORBOLDTOKEN${index}END`;
+  });
 
   let output = escapeHtml(source)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|\s)\*(.+?)\*(?=\s|$)/g, '$1<em>$2</em>');
 
-  output = output.replace(/MENTORREDTOKEN(\d+)END/g, (_, rawIndex) => {
-    const phrase = redPhrases[Number(rawIndex)] ?? '';
-    return `<strong class="mentor-critical-warning">${escapeHtml(phrase)}</strong>`;
-  });
-  output = output.replace(/MENTORLINKTOKEN(\d+)END/g, (_, rawIndex) => {
-    const link = links[Number(rawIndex)];
-    if (!link) return '';
-    return `<a class="mentor-source-link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`;
-  });
-  return output;
+  const renderTokens = (value) => value
+    .replace(/MENTORREDTOKEN(\d+)END/g, (_, rawIndex) => `<strong class="mentor-critical-warning">${escapeHtml(redPhrases[Number(rawIndex)] ?? '')}</strong>`)
+    .replace(/MENTORLINKTOKEN(\d+)END/g, (_, rawIndex) => {
+      const link = links[Number(rawIndex)];
+      return link ? `<a class="mentor-source-link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>` : '';
+    })
+    .replace(/MENTORBOLDTOKEN(\d+)END/g, (_, rawIndex) => `<strong>${renderTokens(escapeHtml(boldPhrases[Number(rawIndex)] ?? ''))}</strong>`);
+  return renderTokens(output).replace(/\*\*/g, '');
 }
