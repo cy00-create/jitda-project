@@ -1,0 +1,125 @@
+const SEARCH_URL = 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttList.do';
+const DETAIL_URL = 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttDetail.do';
+const STOP_WORDS = new Set(['연구', '주제', '탐구', '활용', '가능성', '개발', '관한', '대한', '영향', '분석', '특성', '비교', '통한', '방법', '학생', '학교', '수준', '어떤', '대한', '관련', '대체제']);
+
+export const SCIENCE_FAIR_REFERENCE_CHARTER = `
+[연구 주제 탐색 단계의 전국과학전람회 선행작 참고 및 연구윤리 보충 헌장]
+이 규칙은 최종운영지침과 함께 항상 적용합니다. 학생 주제와 관련성이 높은 공식 전국과학전람회 출품작이 실제 검색으로 확인되면, 이를 독창성·연구 수준을 비교해 생각할 참고 사례로 제안할 수 있습니다. 검색을 시작하기 전에 학생에게 참고 사례 탐색을 원하는지 묻고, 동의한 뒤에만 작품을 검색·요약합니다. 학생이 동의하기 전에는 작품 제목·수상 내역을 말하거나 유사작을 찾았다고 암시하지 않습니다. 최초 주제 검토에서는 관련 사례 탐색을 원하는지 선택권을 제시하고, 동의한 뒤 검색 결과가 확인되면 제목·연도와 검증 가능한 연구 방향을 간결히 소개합니다.
+출품작의 제목만 보고 방법·결과·완성도를 추정하지 않습니다. 공식 상세 페이지에서 실제 확인한 설명과 원문을 구분해 요약하고, 확인한 작품마다 원문 링크를 제시합니다. 첨부 원문을 읽지 못했으면 읽었다고 말하지 말고, 상세 페이지에서 확인한 요약만 바탕으로 설명합니다. 검색 결과가 없거나 검색에 실패하면 작품이 없다고 단정하거나 사례를 만들어내지 않습니다.
+출품작의 연구 질문·문구·설계·절차·자료·결과를 복사하거나 그대로 재현하도록 제안하지 않습니다. 기존 작품을 그대로 복제·재현해 자신의 창안·연구인 것처럼 제출하는 것은 연구윤리 위반입니다. 이미 공개된 유사 작품은 전국과학전람회 규칙상 출품할 수 없고, 출품 시 입상 제외나 취소 대상이 될 수 있음을 분명히 안내합니다. 출품작은 탐구 방향을 배우는 참고자료로만 사용하고 적절히 출처를 표시합니다. 그 뒤 학생 스스로 새로운 질문·비교 기준·대상·조건을 찾도록 돕거나, 핵심 질문은 살리되 일반 고등학교의 장비·시간·안전·자료 여건에서 수행 가능한 수준으로 낮추는 방향을 제안합니다. 세부 실험 설계는 학생이 연구 계획 단계에서 원할 때 다룹니다. 수상작이라는 이유만으로 과학적 타당성이나 우수성을 단정하지 않습니다.`;
+
+function decodeHtml(value) {
+  return String(value || '').replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, number) => String.fromCodePoint(Number(number)))
+    .replace(/&#x([\da-f]+);/gi, (_, number) => String.fromCodePoint(parseInt(number, 16)));
+}
+
+function textOnly(html) {
+  return decodeHtml(String(html || '').replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?\s*>|<\/(?:p|div|li|tr|h[1-6])\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')).replace(/[\t\f\v ]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+}
+
+export function scienceFairSearchTerms(topic, studentMessage = '') {
+  const words = `${topic || ''} ${studentMessage || ''}`.match(/[가-힣A-Za-z0-9]{2,}/g) || [];
+  const unique = [...new Set(words.map((word) => word.trim()).filter((word) => word.length >= 2 && !STOP_WORDS.has(word)))];
+  return unique.slice(0, 3);
+}
+
+export function wantsScienceFairReferences(question, previousAssistantMessage = '') {
+  const previous = String(previousAssistantMessage || '');
+  const answer = String(question || '').trim();
+  if (!/(전국과학전람회|과학전람회\s*출품작|출품작\s*참고|선행\s*출품작)/.test(previous)) return false;
+  const previousOfferedChoice = /(원하시면|원하시면.*(?:찾|살펴|비교|확인)|참고(?:해|할).*?(?:까요|볼)|수준을\s*높|새로운\s*질문|학교.*(?:수준|수행)|찾아볼까요)/s.test(previous);
+  if (!previousOfferedChoice) return false;
+  return /^(?:(?:네|예|응|좋아|좋아요|그래|그래요|해줘|해주세요|부탁해|부탁드려요|찾아줘|보여줘|알려줘|원해요|희망해요|보고\s*싶어요|궁금해요|그렇게\s*해줘)[,，\s]*(?:출품작|관련\s*사례|전람회|찾아줘|보여줘|알려줘|요약해줘|그렇게\s*해줘)?)[.!?。！？\s]*$/i.test(answer)
+    || /(출품작|전람회|선행작|참고\s*사례|수준을\s*높|새로운\s*질문|일반\s*고등학교|학교\s*수준).{0,25}(찾|알려|보여|요약|추천|비교|살펴|하고\s*싶|원하|좋|부탁)|(?:찾아|알려|보여|요약|추천|비교|살펴).{0,25}(출품작|전람회|선행작|참고\s*사례)/i.test(answer);
+}
+
+export function parseScienceFairSearchResults(html, queryTerm = '') {
+  const results = [];
+  const rows = String(html || '').match(/<tbody\b[^>]*class=["'][^"']*singlerow[^"']*["'][^>]*>[\s\S]*?<\/tbody>/gi) || [];
+  for (const row of rows) {
+    const link = row.match(/onclick=["']fn_moveBbsNttDetail\(["']?(\d+)["']?,\s*["']?(\d*)["']?\)["']/i);
+    const titleMatch = row.match(/<a\b[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link || !titleMatch) continue;
+    const title = textOnly(titleMatch[1]).replace(/\s+/g, ' ').trim();
+    if (!title || /^\(지도논문\)/i.test(title)) continue;
+    const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((match) => textOnly(match[1]).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const haystack = `${title} ${textOnly(row)}`.toLocaleLowerCase();
+    const term = String(queryTerm || '').toLocaleLowerCase();
+    const relevance = term && haystack.includes(term) ? (title.toLocaleLowerCase().includes(term) ? 3 : 1) : 0;
+    results.push({
+      id: link[1], title,
+      year: cells.find((cell) => /^20\d{2}$/.test(cell)) || '',
+      field: cells.find((cell) => /^(화학|물리|생물|지구및환경|환경|산업및에너지|식물|동물|지구과학|공업|농림수산)$/.test(cell)) || '',
+      award: cells.find((cell) => /(상$|상,|등급|표창|기타$)/.test(cell)) || '',
+      url: `${DETAIL_URL}?nttSn=${encodeURIComponent(link[1])}`,
+      relevance, matchedTerms: term && haystack.includes(term) ? [String(queryTerm)] : []
+    });
+  }
+  return results;
+}
+
+export function extractScienceFairDetail(html, title) {
+  const clean = textOnly(html);
+  const location = clean.lastIndexOf(String(title || ''));
+  if (location < 0) return '';
+  const afterTitle = clean.slice(location + String(title).length);
+  const end = afterTitle.search(/첨부파일|이전글|다음글|연관사이트 보기/);
+  const section = (end >= 0 ? afterTitle.slice(0, end) : afterTitle).replace(/사전예약 하러가기/g, '').trim();
+  const awardLine = section.match(/수상\s+(?:대통령상|국무총리상|특별상|특상|최우수상|우수상|장려상|노력상|등급\s*외|\d+등급(?:\([^)]*\))?)/);
+  const summaryStart = awardLine ? awardLine.index + awardLine[0].length : 0;
+  const summary = section.slice(summaryStart).replace(/^(?:지도교사|수상자|학교|대회명)\s*[^\n]*\n?/g, '').replace(/\s+/g, ' ').trim();
+  return summary.length >= 35 ? summary.slice(0, 850) : '';
+}
+
+export async function fetchScienceFairReferences(topic, studentMessage = '', fetcher = fetch) {
+  const terms = scienceFairSearchTerms(topic, studentMessage);
+  if (!terms.length) return [];
+  const byId = new Map();
+  for (const term of terms) {
+    try {
+      const url = new URL(SEARCH_URL);
+      url.search = new URLSearchParams({ searchKrwd2: 'entry', searchCnd: 'nttCn', searchKrwd: term, page: '1' }).toString();
+      const response = await fetcher(url, { signal: AbortSignal.timeout(6500), headers: { 'User-Agent': 'JitdaResearchMentor/1.0 (educational topic reference)', Accept: 'text/html' } });
+      if (!response.ok) continue;
+      const html = (await response.text()).slice(0, 1_200_000);
+      if (!html.includes('전람회 통합검색')) continue;
+      for (const result of parseScienceFairSearchResults(html, term)) {
+        const previous = byId.get(result.id);
+        if (!previous) byId.set(result.id, result);
+        else {
+          previous.relevance = Math.max(previous.relevance, result.relevance);
+          previous.matchedTerms = [...new Set([...(previous.matchedTerms || []), ...(result.matchedTerms || [])])];
+        }
+      }
+    } catch {}
+  }
+  const candidates = [...byId.values()].filter((item) => item.relevance > 0)
+    .map((item) => ({ ...item, topicality: item.matchedTerms.reduce((score, term) => score + (item.title.toLocaleLowerCase().includes(term.toLocaleLowerCase()) ? 4 : 1), 0) }))
+    .sort((a, b) => b.topicality - a.topicality || b.year.localeCompare(a.year)).slice(0, 5);
+  const detailed = await Promise.all(candidates.slice(0, 4).map(async (item) => {
+    try {
+      const response = await fetcher(item.url, { signal: AbortSignal.timeout(6500), headers: { 'User-Agent': 'JitdaResearchMentor/1.0 (educational topic reference)', Accept: 'text/html' } });
+      if (!response.ok) return item;
+      const html = (await response.text()).slice(0, 1_200_000);
+      return { ...item, summary: extractScienceFairDetail(html, item.title) };
+    } catch { return item; }
+  }));
+  const minimumOverlap = Math.min(2, terms.length);
+  return detailed.map((item) => {
+    const combined = `${item.title} ${item.summary || ''}`.toLocaleLowerCase();
+    const matchedTopicTerms = terms.filter((term) => combined.includes(term.toLocaleLowerCase()));
+    return { ...item, matchedTopicTerms, topicality: matchedTopicTerms.length };
+  }).filter((item) => item.matchedTopicTerms.length >= minimumOverlap)
+    .sort((a, b) => b.matchedTopicTerms.length - a.matchedTopicTerms.length || b.year.localeCompare(a.year))
+    .slice(0, 3);
+}
+
+export function formatScienceFairReferenceContext(references) {
+  if (!references?.length) return '공식 전국과학전람회 출품작 검색에서 학생 주제와 직접 관련 있는 작품을 확인하지 못했습니다. 검색 실패 또는 결과 없음은 유사 작품이 전혀 없다는 증거가 아니므로, 작품이 없다고 단정하거나 사례를 만들어내지 마세요.';
+  return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: ${item.url}`).join('\n\n');
+}

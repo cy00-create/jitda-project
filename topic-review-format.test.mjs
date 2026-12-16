@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
+import { SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, parseScienceFairSearchResults, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -76,6 +77,46 @@ test('주제 평가 요청을 새 형식으로 분류하고 주제 탐색 답변
 test('모든 연구 단계 응답에서 미확인 섹션을 제거한다', () => {
   const cleaned = removeUnconfirmedSection('현재 주제를 검토했습니다.\n\n**아직 확인하지 못한 부분(추정하지 않음)**\n- 측정 도구\n- 반복 횟수\n\n다음 단계의 자료를 살펴보겠습니다.');
   assert.equal(cleaned, '현재 주제를 검토했습니다.\n\n다음 단계의 자료를 살펴보겠습니다.');
+});
+
+test('전람회 검색은 학생 동의 이후에만 실행하도록 의사를 판별한다', () => {
+  const offer = '원하시면 전국과학전람회 출품작 중 관련 사례를 찾아 새 연구 질문을 생각해 볼까요?';
+  assert.equal(wantsScienceFairReferences('네, 찾아줘.', offer), true);
+  assert.equal(wantsScienceFairReferences('관련 출품작을 요약해 주세요.', offer), true);
+  assert.equal(wantsScienceFairReferences('저는 균열과 방수성을 보고 싶어요.', offer), false);
+  assert.equal(wantsScienceFairReferences('네, 찾아줘.', '어떤 물성이 가장 궁금하신가요?'), false);
+});
+
+test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약·원문 링크를 파싱한다', () => {
+  const listHtml = `<tbody class="singlerow" onclick="fn_moveBbsNttDetail('47852', '1')"><td>2025</td><td>화학</td><td><a title="제목">전분 종류에 따른 생분해 필름의 흡착 성능과 물성 비교</a></td><td>우수상</td></tbody>
+    <tbody class="singlerow" onclick="fn_moveBbsNttDetail('47853', '1')"><td>2025</td><td>화학</td><td><a title="제목">(지도논문) 전분 필름 탐구 지도</a></td></tbody>`;
+  const results = parseScienceFairSearchResults(listHtml, '전분');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].id, '47852');
+  assert.equal(results[0].year, '2025');
+  assert.equal(results[0].field, '화학');
+  assert.equal(results[0].award, '우수상');
+  assert.match(results[0].url, /nttSn=47852/);
+
+  const detail = `<html><body><nav>전람회 통합검색</nav><h2>전분 종류에 따른 생분해 필름의 흡착 성능과 물성 비교</h2><p>대회명 제72회 전국과학전람회</p><p>서로 다른 전분 필름의 흡착 성능과 물성을 비교하고 활용 가능성을 탐구하였다.</p><p>첨부파일 sample.pdf</p></body></html>`;
+  const summary = extractScienceFairDetail(detail, results[0].title);
+  assert.match(summary, /서로 다른 전분 필름의 흡착 성능/);
+  assert.doesNotMatch(summary, /첨부파일/);
+  const context = formatScienceFairReferenceContext([{ ...results[0], summary }]);
+  assert.match(context, /원문: https:\/\/www\.science\.go\.kr/);
+  assert.match(context, /공식 상세 설명/);
+});
+
+test('전람회 참고 헌장은 재현 금지와 새 질문·일반고 재설계를 요구한다', () => {
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /탐색을 원하는지 묻고/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /그대로 재현/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /규칙상 출품할 수 없고/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /새로운 질문/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /일반 고등학교/);
+});
+
+test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {
+  assert.deepEqual(scienceFairSearchTerms('플라스틱 대체제 전분 필름 활용 가능성'), ['플라스틱', '전분', '필름']);
 });
 
 test('제목만 저장된 예전 답변도 빈 화면 대신 정중한 안내 항목을 보여준다', () => {
