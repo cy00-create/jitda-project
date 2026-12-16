@@ -163,10 +163,14 @@ test('수업과 학급을 선택하면 해당 범위의 연구팀만 표시한�
 });
 
 test('공식 작품 링크는 안전하게 새 탭으로 열리고 핵심 경고는 붉고 굵게 표시한다', () => {
-  const rendered = formatMentorInline('출처: [전분 필름 작품](https://www.science.go.kr/detail?a=1&b=2) **연구윤리 위반** [[RED]]이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반[[/RED]] <script>alert(1)</script>');
+  const rendered = formatMentorInline('출처: [전분 필름 작품](https://www.science.go.kr/detail?a=1&b=2) **연구 윤리** **안전 사고** 연구 윤리 위반을 기억해 주세요. 기존 작품을 그대로 복제해 제출하지 마세요. [[RED]]이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다.[[/RED]] <script>alert(1)</script>');
   assert.match(rendered, /href="https:\/\/www\.science\.go\.kr\/detail\?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"/);
-  assert.match(rendered, /<strong>연구윤리 위반<\/strong>/);
-  assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반<\/strong>/);
+  assert.match(rendered, /<strong>연구 윤리<\/strong>/);
+  assert.match(rendered, /<strong>안전 사고<\/strong>/);
+  assert.match(rendered, /연구 윤리 위반을 기억해 주세요\. 기존 작품을 그대로 복제해 제출하지 마세요\./);
+  assert.doesNotMatch(rendered, /<strong>연구 윤리 위반<\/strong>/);
+  assert.doesNotMatch(rendered, /<strong>그대로 복제<\/strong>/);
+  assert.match(rendered, /<strong class="mentor-critical-warning">이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다\.<\/strong>/);
   assert.doesNotMatch(rendered, /<script>/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /\[\[RED\]\]/);
 });
