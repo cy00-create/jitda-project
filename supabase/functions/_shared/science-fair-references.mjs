@@ -130,8 +130,13 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
 
 export function formatScienceFairReferenceContext(references) {
   if (!references?.length) return '공식 전국과학전람회 출품작 검색에서 학생 주제와 직접 관련 있는 작품을 확인하지 못했습니다. 검색 실패 또는 결과 없음은 유사 작품이 전혀 없다는 증거가 아니므로, 작품이 없다고 단정하거나 사례를 만들어내지 마세요.';
-  return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: ${item.url}`).join('\n\n');
+  return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: [${item.title}](${item.url})`).join('\n\n');
 }
+
+export const SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT = `
+[전람회 참고 후 기존 답변 형식 유지]
+이전에 사용한 것처럼 먼저 학생을 이름으로 부르며, 참고작을 찾았다는 짧은 서문으로 시작합니다. 다음에는 실제 검색으로 확인한 작품 1~3건을 각각 번호, 연도·분야·수상, 제목, 공식 상세 설명, 클릭 가능한 원문 링크 순서로 충분히 소개합니다. 그 뒤 세 부분을 나눠 답합니다: ‘새 연구 질문 방향’에서는 기존 주제와 구별되는 새 비교 기준이나 관점을 구체적인 예로 제안합니다. ‘일반고 수준으로 발전시키기’에서는 일반고의 재료·장비·시간으로 가능한 범위와 핵심 한계를 설명합니다. ‘학생이 선택할 다음 단계’에서는 버튼으로 제공되므로 본문에서 반복 질문하지 않습니다. 문장은 친근하고 충분한 정중체로 쓰며, 너무 짧은 한두 문장 요약으로 줄이지 않습니다. 검색 결과에 없는 사실·수상·상세 내용은 만들지 않습니다.
+연구윤리 문장은 반드시 굵게 강조합니다. 특히 ‘이미 공개된 유사 작품을 그대로 복제하거나 재현해 자신의 연구로 제출하는 것은 연구윤리 위반입니다.’와 같은 핵심 경고 문장은 [[RED]]와 [[/RED]] 사이에 넣어 붉고 굵게 표시합니다. 출품 규정상 공개된 유사 작품은 출품할 수 없고 입상 제외·취소 대상이 될 수 있다는 설명도 덧붙입니다. 안전 관련 유의 문구도 굵게 강조하고, 중대한 위험 경고는 붉게 표시합니다.`;
 
 export function isAIProposedDirectionFollowup(question, previousAssistantMessage = '') {
   const answer = String(question || '').trim();

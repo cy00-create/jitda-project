@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { filterTeamsToScope, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline } from './public/mentor-markdown.mjs';
 
@@ -111,7 +111,7 @@ test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약
   assert.match(summary, /서로 다른 전분 필름의 흡착 성능/);
   assert.doesNotMatch(summary, /첨부파일/);
   const context = formatScienceFairReferenceContext([{ ...results[0], summary }]);
-  assert.match(context, /원문: https:\/\/www\.science\.go\.kr/);
+  assert.match(context, /원문: \[전분 종류에 따른 생분해 필름의 흡착 성능과 물성 비교\]\(https:\/\/www\.science\.go\.kr/);
   assert.match(context, /공식 상세 설명/);
 });
 
@@ -135,6 +135,15 @@ test('주제 검토 본문에 넣을 전람회 권유는 제거하고 UI 선택�
   }), '김민지');
   assert.doesNotMatch(formatted, /전국과학전람회|원하시면/);
   assert.match(formatted, /주제를 다듬어 가시는 과정에서/);
+});
+
+test('전람회 상세 답변은 원래처럼 작품별 요약·원문 링크와 구체적 발전 방향을 제공한다', () => {
+  const context = formatScienceFairReferenceContext([{ year: '2025', field: '화학', award: '우수상', title: '전분 종류에 따른 복합체 필름의 흡착 성능', summary: '전분 종류별 흡착 성능과 물성을 비교한 연구입니다.', url: 'https://www.science.go.kr/mps/1079/bbs/423/moveBbsNttDetail.do?nttSn=47852' }]);
+  assert.match(context, /원문: \[전분 종류에 따른 복합체 필름의 흡착 성능\]\(https:\/\/www\.science\.go\.kr/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /이름으로 부르며/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /새 연구 질문 방향/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /일반고 수준으로 발전시키기/);
+  assert.match(SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, /\[\[RED\]\]/);
 });
 
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {

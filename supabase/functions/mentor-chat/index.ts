@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -970,7 +970,7 @@ Deno.serve(async (request: Request) => {
         scienceFairReferenceContext = formatScienceFairReferenceContext(references);
       }
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
-        ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n이 실제 검색 결과에서 주제와 가까운 작품 1~3건만 제목·연도·분야·상세 페이지의 요약에 근거해 짧게 소개하고 공식 링크를 붙이세요. 공식 링크는 반드시 [작품 제목](실제 상세 URL) 마크다운 링크로 작성합니다. 목록의 상세 설명이 빈 경우 제목만 근거로 방법·결과를 추정하지 마세요. 학생이 이 작품을 베끼거나 동일하게 재현하도록 제안하지 마세요. 기존 작품을 그대로 복제·재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 이미 공개된 유사 작품은 대회 규칙상 출품할 수 없고 입상 제외·취소 대상이 될 수 있다고 명확히 말하세요. 이 연구윤리 위반 핵심 경고 문장은 [[RED]]와 [[/RED]] 사이에 감싸 붉고 굵게 표시하세요. 안전 관련 유의 사항도 굵게 표시하고, 핵심 위험 경고가 있으면 같은 방식으로 붉게 강조하세요. 대신 학생 본인의 새 연구 질문 방향과 핵심 질문을 유지하면서 일반 고등학교에서 가능한 발전 방향을 설명하세요. 다음 선택은 챗봇 아래 버튼으로 제공하므로, 본문에서 선택을 묻는 질문을 추가하지 마세요. 세부 실험 절차·조건은 아직 나열하지 마세요.`
+        ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT}\n공식 상세 설명과 원문 링크를 포함해 참고작마다 제목·연도·분야·수상을 충분히 요약하고, 이전 답변에서 하던 것처럼 구체적인 새 연구 질문 예시와 일반고 수준 발전 방향을 별도 구획으로 설명하세요. 검색 결과에 없는 방법·결과·수상 내용을 추정하지 마세요. 목록의 상세 설명이 빈 경우 제목만 근거로 연구 방법이나 결과를 만들지 마세요. 기존 작품을 그대로 복제·재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 이미 공개된 유사 작품은 대회 규칙상 출품할 수 없고 입상 제외·취소 대상이 될 수 있다고 명확히 말하세요. 핵심 연구윤리 경고 문장은 [[RED]]와 [[/RED]] 사이에 넣어 붉고 굵게 표시하세요. 다음 선택은 챗봇 아래 버튼으로 제공하므로 본문에서 선택을 다시 묻지 마세요. 세부 실험 절차·조건은 이 단계에서 나열하지 마세요.`
         : '';
       const followupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
