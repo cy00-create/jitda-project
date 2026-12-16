@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeScienceFairInvitation, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -764,7 +764,7 @@ Deno.serve(async (request: Request) => {
       if (existingReviewError) return fail(503, '저장된 주제 검토를 확인하지 못했습니다.');
       if (existingReviews?.length) {
         const saved = existingReviews[0];
-        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, topic: team.topic }, alreadyExisted: true });
+        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, scienceFairOptions: saved.metadata?.scienceFairOptions || 'explore', topic: team.topic }, alreadyExisted: true });
       }
       const { data: lockAcquired, error: reviewLockError } = await service.rpc('acquire_team_chat_slot', { target_team_id: team.id, target_user_id: user.id });
       if (reviewLockError) return fail(503, '주제 검토 중복 방지 설정을 확인하지 못했습니다.');
@@ -774,7 +774,7 @@ Deno.serve(async (request: Request) => {
       if (latestReviewError) return fail(503, '저장된 주제 검토를 확인하지 못했습니다.');
       if (latestReviews?.length) {
         const saved = latestReviews[0];
-        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, topic: team.topic }, alreadyExisted: true });
+        return response(200, { review: { id: saved.id, role: 'assistant', content: ensureTopicReviewHasSections(saved.content, member.student_roster?.display_name || '학생'), authorName: saved.metadata?.authorName || '탐구결 AI 멘토', createdAt: saved.created_at, conversationId: saved.metadata?.conversationId || `${team.id}-team-chat`, topicReview: true, scienceFairOptions: saved.metadata?.scienceFairOptions || 'explore', topic: team.topic }, alreadyExisted: true });
       }
       const { data: credentialRows, error: credentialError } = await service.rpc('get_teacher_ai_credential', { target_teacher_id: project.owner_id });
       const credential = Array.isArray(credentialRows) ? credentialRows[0] : credentialRows;
@@ -784,16 +784,16 @@ Deno.serve(async (request: Request) => {
       catch (error) { return fail(400, `${error instanceof Error ? error.message : '최종 지침 확인 실패'}`); }
       const studentName = member.student_roster?.display_name || '학생';
       const displayStudentName = studentName.replace(/\s*(?:학생|님)$/, '');
-      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n질문한 학생의 이름(성 제외): ${displayStudentName}\n\n[연구 주제 탐색 중 공식 선행 출품작을 참고할 선택지]\n공식 작품 검색은 학생이 원하는지 먼저 묻고, 이 첫 답변에서는 실제 작품 검색이나 유사 작품 존재를 주장하지 마세요. 주제 피드백 끝에 ‘원하시면 전국과학전람회 출품작 중 관련 사례를 찾아 새 연구 질문을 생각하거나 일반 고등학교에서 가능한 수준으로 발전시켜 볼까요?’라고 선택권을 제시해 주세요.\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
+      const system = `학생이 연구 주제를 확정한 직후의 첫 검토입니다. 학생이 제공하지 않은 동기나 수행 사실은 추정하지 않습니다.\n\n[반드시 따를 첫 주제 검토 항목형 응답 형식]\n${TOPIC_REVIEW_RESPONSE_FORMAT}\n\n질문한 학생의 이름(성 제외): ${displayStudentName}\n\n[연구 주제 탐색 중 공식 선행 출품작을 참고할 선택지]\n공식 작품 검색은 학생이 원하는지 먼저 묻고, 이 첫 답변에서는 실제 작품 검색이나 유사 작품 존재를 주장하지 마세요. 출품작 참고 권유는 챗봇 메시지 아래 선택 버튼으로 표시하므로, 대화 본문·서문·마무리에는 권유 문장을 쓰지 마세요.\n\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n\n[현재 적용 중인 새 통합 최종운영지침 PDF 전체 원문]\n${currentFinalGuidance}`;
       let review: string;
       try { review = ensureTopicReviewHasSections(await providerAnswer(credential.provider, credential.api_key, system, [{ role: 'user', content: `연구 유형: ${normalizedType}\n확정한 연구 주제: ${team.topic}\n학생: ${studentName}\n팀명: ${team.name}\n지정된 다섯 부분의 순서를 지키고, 세 개의 고정 제목만 굵게 표시해 주세요. 적합한 점·보완할 점·질문은 각각 • 기호가 붙은 개별 항목으로 작성해 주세요. 서문에서 반드시 ${displayStudentName} 학생이라고 부르고, 서문과 마무리는 각각 세 문장 이내로 작성해 주세요. 전체는 정중한 경어체로 작성해 주세요.` }]), studentName); }
       catch (error) { return fail(Number((error as any)?.status) || 503, error instanceof Error ? error.message : '주제 검토를 생성하지 못했습니다.'); }
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
-      const message = { id, team_id: team.id, author_id: null, role: 'assistant', content: review, metadata: { authorName: '탐구결 AI 멘토', conversationId: `${team.id}-team-chat`, topicReview: true, topic: team.topic, researchType: normalizedType, reviewingMemberId: binding.member_id, stage: '연구 주제 탐색' }, created_at: createdAt };
+      const message = { id, team_id: team.id, author_id: null, role: 'assistant', content: review, metadata: { authorName: '탐구결 AI 멘토', conversationId: `${team.id}-team-chat`, topicReview: true, scienceFairOptions: 'explore', topic: team.topic, researchType: normalizedType, reviewingMemberId: binding.member_id, stage: '연구 주제 탐색' }, created_at: createdAt };
       const { error: insertError } = await service.from('messages').insert(message);
       if (insertError) return fail(400, `검토 의견은 생성됐지만 팀 대화에 저장하지 못했습니다: ${insertError.message}`);
-      const result = { id, role: 'assistant', content: review, authorName: '탐구결 AI 멘토', createdAt, conversationId: `${team.id}-team-chat`, topicReview: true, topic: team.topic };
+      const result = { id, role: 'assistant', content: review, authorName: '탐구결 AI 멘토', createdAt, conversationId: `${team.id}-team-chat`, topicReview: true, scienceFairOptions: 'explore', topic: team.topic };
       return response(200, { review: result });
     }
     if (['preview-xlsx-roster', 'teacher-diagnostics', 'generate-growth', 'create-team-batch', 'create-class', 'update-class', 'delete-class', 'bootstrap-guideline', 'upload-material', 'delete-material', 'update-material'].includes(String(body.action || ''))) {
@@ -870,7 +870,7 @@ Deno.serve(async (request: Request) => {
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
     const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
     const scienceFairReferenceRequest = stage === '연구 주제 탐색' && wantsScienceFairReferences(content, latestAssistantMessage?.content || '');
-    const directAnswerToMentor = scienceFairReferenceRequest || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
+    const directAnswerToMentor = scienceFairReferenceRequest || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -936,10 +936,10 @@ Deno.serve(async (request: Request) => {
         scienceFairReferenceContext = formatScienceFairReferenceContext(references);
       }
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
-        ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${scienceFairReferenceContext}\n\n이 실제 검색 결과에서 주제와 가까운 작품 1~3건만 제목·연도·분야·상세 페이지의 요약에 근거해 짧게 소개하고 공식 링크를 붙이세요. 목록의 상세 설명이 빈 경우 제목만 근거로 방법·결과를 추정하지 마세요. 학생이 이 작품을 베끼거나 동일하게 재현하도록 제안하지 마세요. 기존 작품을 그대로 복제·재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 이미 공개된 유사 작품은 대회 규칙상 출품할 수 없고 입상 제외·취소 대상이 될 수 있다고 명확히 말하세요. 대신 학생 본인의 새 연구 질문을 만들 방향 하나와, 핵심 질문은 살리되 일반 고등학교에서 수행 가능한 수준으로 조정하는 방향 하나를 제안하고 무엇을 원하는지 물어보세요. 세부 실험 절차·조건은 아직 나열하지 마세요.`
+        ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${scienceFairReferenceContext}\n\n이 실제 검색 결과에서 주제와 가까운 작품 1~3건만 제목·연도·분야·상세 페이지의 요약에 근거해 짧게 소개하고 공식 링크를 붙이세요. 목록의 상세 설명이 빈 경우 제목만 근거로 방법·결과를 추정하지 마세요. 학생이 이 작품을 베끼거나 동일하게 재현하도록 제안하지 마세요. 기존 작품을 그대로 복제·재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 이미 공개된 유사 작품은 대회 규칙상 출품할 수 없고 입상 제외·취소 대상이 될 수 있다고 명확히 말하세요. 대신 학생 본인의 새 연구 질문 방향과 핵심 질문을 유지하면서 일반 고등학교에서 가능한 발전 방향을 설명하세요. 다음 선택은 챗봇 아래 버튼으로 제공하므로, 본문에서 선택을 묻는 질문을 추가하지 마세요. 세부 실험 절차·조건은 아직 나열하지 마세요.`
         : '';
       const followupContextInstruction = directAnswerToMentor
-        ? `\n\n[대화 이어가기] 학생의 이번 메시지는 바로 앞 AI 답변의 점검 질문에 대한 직접적인 답변입니다. 앞서 받은 학생의 답과 대화 기록을 읽고 그 내용에 이어서 구체적으로 피드백하세요. 주제 후보를 다시 요청하거나, 연구 맥락을 다시 설명하라는 고정 안내를 하지 마세요. 학생이 선택한 기준과 계획을 인정하고, 현재 단계에 맞는 다음 생각을 한 가지 이어 주세요.`
+        ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
         : '';
       const system = `당신은 담당 교사가 업로드한 최종 통합 운영지침을 그대로 따르는 고등학교 과학 연구 멘토입니다. 학생이 가져온 질문에 직접 답하고, 확인되지 않은 사실은 추측하지 않으며, 연구를 대신 수행하지 않습니다. 근거에 기반해 짧고 명확한 한국어 존댓말로 답합니다.${followupContextInstruction}${scienceFairReferenceInstruction}
 
@@ -977,10 +977,12 @@ ${extraMaterialText || '추가 자료 없음'}
         ? ensureTopicReviewHasSections(answer, displayName)
         : scienceFairReferenceRequest ? answer.trim() : sanitizeTopicExplorationAnswer(answer);
     }
+    if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
     answer = removeUnconfirmedSection(answer);
 
     const assistantMessageId = crypto.randomUUID();
-    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], provider: aiProvider || null };
+    const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest ? 'develop' : '';
+    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, provider: aiProvider || null };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
     if (answerInsertError) return fail(500, 'AI 답변을 팀 기록에 저장하지 못했습니다. 같은 질문은 다시 보내지 말고 교사에게 알려 주세요.');
     answerSaved = true;
@@ -991,7 +993,7 @@ ${extraMaterialText || '추가 자료 없음'}
     return response(200, {
       answer, messageId: assistantMessageId, userMessageId, authorName: displayName, attachments: uploaded,
       sources: [], understandingLevel, coachingStep, contextGate, stage: inferredStageState, isFollowup: directAnswerToMentor,
-      quotaStage: stage, stageUsage: stageCount, stageLimit, provider: aiProvider || null,
+      quotaStage: stage, stageUsage: stageCount, stageLimit, scienceFairOptions, provider: aiProvider || null,
       questionCount: newUsage.filter((item: any) => !item.metadata?.contextGate && !item.metadata?.isFollowup).length, questionLimit
     });
   } catch (error) {

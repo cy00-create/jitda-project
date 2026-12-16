@@ -18,7 +18,9 @@ function limitSentences(value, max = 3) {
   const text = cleanText(value);
   const sentences = text.match(/[^.!?。！？]+[.!?。！？]?/g) || [];
   return sentences.map((sentence) => sentence.trim()).filter(Boolean)
-    .filter((sentence) => !FUTURE_PLAN_DETAIL.test(sentence) && !/아직\s*확인하지\s*못한\s*부분/i.test(sentence))
+    .filter((sentence) => !FUTURE_PLAN_DETAIL.test(sentence)
+      && !/아직\s*확인하지\s*못한\s*부분/i.test(sentence)
+      && !/(?:원하시면|원하면|관련\s*사례를\s*찾아).{0,100}(?:전국\s*과학\s*전람회|과학\s*전람회|출품작).{0,100}(?:까요|볼까요|해볼까요|발전시켜\s*볼까요)/i.test(sentence))
     .slice(0, max).join(' ');
 }
 

@@ -4,7 +4,7 @@ const STOP_WORDS = new Set(['연구', '주제', '탐구', '활용', '가능성',
 
 export const SCIENCE_FAIR_REFERENCE_CHARTER = `
 [연구 주제 탐색 단계의 전국과학전람회 선행작 참고 및 연구윤리 보충 헌장]
-이 규칙은 최종운영지침과 함께 항상 적용합니다. 학생 주제와 관련성이 높은 공식 전국과학전람회 출품작이 실제 검색으로 확인되면, 이를 독창성·연구 수준을 비교해 생각할 참고 사례로 제안할 수 있습니다. 검색을 시작하기 전에 학생에게 참고 사례 탐색을 원하는지 묻고, 동의한 뒤에만 작품을 검색·요약합니다. 학생이 동의하기 전에는 작품 제목·수상 내역을 말하거나 유사작을 찾았다고 암시하지 않습니다. 최초 주제 검토에서는 관련 사례 탐색을 원하는지 선택권을 제시하고, 동의한 뒤 검색 결과가 확인되면 제목·연도와 검증 가능한 연구 방향을 간결히 소개합니다.
+이 규칙은 최종운영지침과 함께 항상 적용합니다. 학생 주제와 관련성이 높은 공식 전국과학전람회 출품작이 실제 검색으로 확인되면, 이를 독창성·연구 수준을 비교해 생각할 참고 사례로 제안할 수 있습니다. 검색을 시작하기 전에 학생에게 참고 사례 탐색을 원하는지 선택권을 줍니다. 이 선택지는 챗봇 메시지 아래 버튼으로 표시하며, 대화 본문에 선택 권유 문장을 넣지 않습니다. 학생이 버튼을 누르거나, AI가 제안한 참고작 탐색을 직접 이어서 질문하면 명확한 동의로 간주하고 바로 답합니다. 학생이 AI가 먼저 제안한 주제 발전 방향·참고자료·방법의 학교 수준 조정 등을 선택해 후속 질문하면, AI 자신의 제안도 유효한 대화 맥락입니다. “학생이 먼저 아이디어·방법·자료를 제시해야 한다”는 고정 안내로 돌려보내지 말고, 이전 AI 제안을 실제로 수행·설명해 학생 질문에 답합니다. AI가 제안한 내용은 학생이 직접 수행한 사실로 꾸며 말하지 않고, 참고 제안임을 구분합니다. 학생이 동의하기 전에는 작품 제목·수상 내역을 말하거나 유사작을 찾았다고 암시하지 않습니다. 동의한 뒤 검색 결과가 확인되면 제목·연도와 검증 가능한 연구 방향을 간결히 소개합니다.
 출품작의 제목만 보고 방법·결과·완성도를 추정하지 않습니다. 공식 상세 페이지에서 실제 확인한 설명과 원문을 구분해 요약하고, 확인한 작품마다 원문 링크를 제시합니다. 첨부 원문을 읽지 못했으면 읽었다고 말하지 말고, 상세 페이지에서 확인한 요약만 바탕으로 설명합니다. 검색 결과가 없거나 검색에 실패하면 작품이 없다고 단정하거나 사례를 만들어내지 않습니다.
 출품작의 연구 질문·문구·설계·절차·자료·결과를 복사하거나 그대로 재현하도록 제안하지 않습니다. 기존 작품을 그대로 복제·재현해 자신의 창안·연구인 것처럼 제출하는 것은 연구윤리 위반입니다. 이미 공개된 유사 작품은 전국과학전람회 규칙상 출품할 수 없고, 출품 시 입상 제외나 취소 대상이 될 수 있음을 분명히 안내합니다. 출품작은 탐구 방향을 배우는 참고자료로만 사용하고 적절히 출처를 표시합니다. 그 뒤 학생 스스로 새로운 질문·비교 기준·대상·조건을 찾도록 돕거나, 핵심 질문은 살리되 일반 고등학교의 장비·시간·안전·자료 여건에서 수행 가능한 수준으로 낮추는 방향을 제안합니다. 세부 실험 설계는 학생이 연구 계획 단계에서 원할 때 다룹니다. 수상작이라는 이유만으로 과학적 타당성이나 우수성을 단정하지 않습니다.`;
 
@@ -31,11 +31,16 @@ export function scienceFairSearchTerms(topic, studentMessage = '') {
 export function wantsScienceFairReferences(question, previousAssistantMessage = '') {
   const previous = String(previousAssistantMessage || '');
   const answer = String(question || '').trim();
+  const explicitInquiry = /(?:전국\s*과학\s*전람회|과학\s*전람회).{0,50}(?:출품작|작품).{0,70}(?:뭐|무엇|어떤|있었|찾|알려|보여|요약|추천|관련|목록)|(?:출품작|작품).{0,50}(?:전분|필름|주제|우리\s*연구|우리\s*주제).{0,45}(?:뭐|무엇|어떤|있었|찾|알려|보여|요약|추천|관련|목록)|(?:뭐|무엇|어떤|있었|찾|알려|보여|요약|추천).{0,45}(?:전국\s*과학\s*전람회|과학\s*전람회|출품작)/i.test(answer);
+  if (explicitInquiry) return true;
+  if (/(?:전국\s*과학\s*전람회|과학\s*전람회).{0,70}(?:출품작|작품)/i.test(answer)
+    && /(?:뭐\s*뭐|무엇|어떤|있었|찾아|알려|요약|추천|목록)/i.test(answer)) return true;
   if (!/(전국과학전람회|과학전람회\s*출품작|출품작\s*참고|선행\s*출품작)/.test(previous)) return false;
   const previousOfferedChoice = /(원하시면|원하시면.*(?:찾|살펴|비교|확인)|참고(?:해|할).*?(?:까요|볼)|수준을\s*높|새로운\s*질문|학교.*(?:수준|수행)|찾아볼까요)/s.test(previous);
   if (!previousOfferedChoice) return false;
-  return /^(?:(?:네|예|응|좋아|좋아요|그래|그래요|해줘|해주세요|부탁해|부탁드려요|찾아줘|보여줘|알려줘|원해요|희망해요|보고\s*싶어요|궁금해요|그렇게\s*해줘)[,，\s]*(?:출품작|관련\s*사례|전람회|찾아줘|보여줘|알려줘|요약해줘|그렇게\s*해줘)?)[.!?。！？\s]*$/i.test(answer)
-    || /(출품작|전람회|선행작|참고\s*사례|수준을\s*높|새로운\s*질문|일반\s*고등학교|학교\s*수준).{0,25}(찾|알려|보여|요약|추천|비교|살펴|하고\s*싶|원하|좋|부탁)|(?:찾아|알려|보여|요약|추천|비교|살펴).{0,25}(출품작|전람회|선행작|참고\s*사례)/i.test(answer);
+  const explicitYes = /^(?:(?:네|예|응|좋아|좋아요|그래|그래요|해줘|해주세요|부탁해|부탁드려요|찾아줘|보여줘|알려줘|원해요|희망해요|보고\s*싶어요|궁금해요|그렇게\s*해줘)[,，\s]*(?:출품작|관련\s*사례|전람회|찾아줘|보여줘|알려줘|요약해줘|그렇게\s*해줘)?)[.!?。！？\s]*$/i.test(answer);
+  const answerYes = /(찾아보고\s*싶|살펴보고\s*싶|참고하고\s*싶|알아보고\s*싶|찾아\s*주세요|찾아줘|요약해\s*주세요|원합니다|원해요|희망합니다|좋아요|좋겠습니다)/i.test(answer);
+  return explicitYes || answerYes;
 }
 
 export function parseScienceFairSearchResults(html, queryTerm = '') {
@@ -122,4 +127,24 @@ export async function fetchScienceFairReferences(topic, studentMessage = '', fet
 export function formatScienceFairReferenceContext(references) {
   if (!references?.length) return '공식 전국과학전람회 출품작 검색에서 학생 주제와 직접 관련 있는 작품을 확인하지 못했습니다. 검색 실패 또는 결과 없음은 유사 작품이 전혀 없다는 증거가 아니므로, 작품이 없다고 단정하거나 사례를 만들어내지 마세요.';
   return references.map((item, index) => `[${index + 1}] ${item.year || '연도 확인 불가'} · ${item.field || '분야 확인 불가'} · ${item.award || '수상 정보 없음'}\n제목: ${item.title}\n공식 상세 설명: ${item.summary || '상세 요약문을 읽지 못했습니다. 제목만 근거로 연구 방법이나 결과를 추정하지 마세요.'}\n원문: ${item.url}`).join('\n\n');
+}
+
+export function isAIProposedDirectionFollowup(question, previousAssistantMessage = '') {
+  const answer = String(question || '').trim();
+  const previous = String(previousAssistantMessage || '');
+  const priorOfferedChoice = /(?:원하시면|버튼을\s*눌러|원하는\s*방향|선택해\s*주세요|선택할\s*수\s*있어요)/s.test(previous)
+    && /(?:주제|연구|출품작|질문|발전|수준|가능)/.test(previous);
+  if (!answer || !priorOfferedChoice) return false;
+  return /^(?:네|예|응|좋아|좋아요|그렇게|해줘|해주세요|부탁해|부탁드려요|원해요|원합니다|희망해요|희망합니다)[,，\s]/i.test(answer)
+    || /(?:AI가|네가|니가|앞서|위에|버튼|제안).{0,30}(?:말한|추천한|제안한|있던).{0,35}(?:방향|질문|주제|참고)|(?:새로운\s*질문|일반\s*고등학교|학교\s*수준|현재\s*주제).{0,35}(?:발전|구체화|찾|계속|해보|싶|원하)/i.test(answer);
+}
+
+export function hasScienceFairOffer(message) {
+  return /(?:전국\s*과학\s*전람회|과학\s*전람회\s*출품작)/i.test(String(message || ''))
+    && /(?:원하시면|버튼을\s*눌러|원하는\s*방향|선택해\s*주세요)/i.test(String(message || ''));
+}
+
+export function removeScienceFairInvitation(message) {
+  return String(message || '').replace(/(?:원하시면|원하면|관련\s*사례를\s*찾아).{0,100}(?:전국\s*과학\s*전람회|과학\s*전람회|출품작).{0,100}(?:까요|볼까요|해볼까요|발전시켜\s*볼까요)[?？]?/gi, '')
+    .replace(/\n[\t ]*\n[\t ]*\n/g, '\n\n').replace(/[\t ]{2,}/g, ' ').trim();
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, parseScienceFairSearchResults, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_REFERENCE_CHARTER, extractScienceFairDetail, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseScienceFairSearchResults, removeScienceFairInvitation, scienceFairSearchTerms, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 
 test('평가, 세 개의 굵은 제목, 마무리 순서와 항목 기호를 적용한다', () => {
   const formatted = formatTopicReview(JSON.stringify({
@@ -85,6 +85,12 @@ test('전람회 검색은 학생 동의 이후에만 실행하도록 의사를 �
   assert.equal(wantsScienceFairReferences('관련 출품작을 요약해 주세요.', offer), true);
   assert.equal(wantsScienceFairReferences('저는 균열과 방수성을 보고 싶어요.', offer), false);
   assert.equal(wantsScienceFairReferences('네, 찾아줘.', '어떤 물성이 가장 궁금하신가요?'), false);
+  assert.equal(wantsScienceFairReferences('전국과학전람회 출품작에 전분 필름 관련한 주제 뭐뭐있었어?', '원하시면 전국과학전람회 출품작 관련 사례를 찾아볼까요?'), true);
+  assert.equal(wantsScienceFairReferences('전국과학전람회 출품작에 전분 필름 관련한 주제 뭐뭐있었어?', '팀 연구 맥락을 먼저 설명해 주세요.'), true);
+  assert.equal(isAIProposedDirectionFollowup('네, 일반고 수준으로 발전시켜 주세요.', '원하시면 새 연구 질문 찾기 또는 일반고 수준으로 발전시키기 중 골라주세요.'), true);
+  assert.equal(isAIProposedDirectionFollowup('네, 전람회 출품작 참고하기를 선택합니다.', '연구 주제를 더 발전시킬지 선택할 수 있어요.'), true);
+  assert.equal(isAIProposedDirectionFollowup('현재 필름의 방수성을 측정하려면?', '주제 후보를 알려주세요.'), false);
+  assert.doesNotMatch(removeScienceFairInvitation('주제가 구체적입니다. 원하시면 전국과학전람회 출품작을 참고해 발전시켜 볼까요?'), /원하시면/);
 });
 
 test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약·원문 링크를 파싱한다', () => {
@@ -108,11 +114,25 @@ test('공식 검색 결과에서 출품작을 가려내고 제목·상세 요약
 });
 
 test('전람회 참고 헌장은 재현 금지와 새 질문·일반고 재설계를 요구한다', () => {
-  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /탐색을 원하는지 묻고/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /선택권을 줍니다/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /그대로 재현/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /규칙상 출품할 수 없고/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /새로운 질문/);
   assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /일반 고등학교/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /학생이 AI가 먼저 제안한/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /고정 안내로 돌려보내지 말고/);
+  assert.match(SCIENCE_FAIR_REFERENCE_CHARTER, /버튼으로 표시하며/);
+});
+
+test('주제 검토 본문에 넣을 전람회 권유는 제거하고 UI 선택지로 남긴다', () => {
+  const formatted = formatTopicReview(JSON.stringify({
+    intro: '민지 학생, 주제가 흥미롭고 구체적입니다.',
+    fit: ['비교할 대상이 분명합니다.'], improvements: ['범위를 조금 좁히시면 좋겠습니다.'],
+    nextQuestions: ['어느 기준이 가장 궁금하신가요?'],
+    closing: '원하시면 전국과학전람회 출품작 중 관련 사례를 찾아 새 연구 질문을 생각하거나 일반 고등학교에서 가능한 수준으로 발전시켜 볼까요?'
+  }), '김민지');
+  assert.doesNotMatch(formatted, /전국과학전람회|원하시면/);
+  assert.match(formatted, /주제를 다듬어 가시는 과정에서/);
 });
 
 test('연구 주제 핵심 낱말로 공식 검색어 후보를 고른다', () => {

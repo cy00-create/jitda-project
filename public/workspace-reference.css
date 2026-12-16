@@ -2050,3 +2050,9 @@ body:not(.student-mode) #appShell .view-root .dashboard-side-stack{gap:22px!impo
   body:not(.student-mode) #appShell .view-root .dashboard-team-grid{row-gap:13px!important;margin-bottom:22px!important}
   body:not(.student-mode) #appShell .view-root .dashboard-side-stack{gap:18px!important;margin-top:22px!important}
 }
+body.student-mode #appShell .science-fair-choice-prompts{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:11px;padding:10px 12px;border:1px solid #e4eaf2;border-radius:11px;background:#f7f9fc}
+body.student-mode #appShell .science-fair-choice-prompts>span{flex-basis:100%;color:#62768e;font-size:11px;font-weight:650}
+body.student-mode #appShell .science-fair-choice-prompts>button{min-height:34px;padding:6px 11px;border:1px solid #cbd8e8;border-radius:18px;background:#fff;color:#315779;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:11px;line-height:1.4;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+body.student-mode #appShell .science-fair-choice-prompts>button:hover{border-color:#8caaca;background:#eef4fb;transform:translateY(-1px)}
+body.student-mode #appShell .science-fair-choice-prompts>button:focus-visible{outline:3px solid #83a9d4;outline-offset:2px}
+@media(max-width:520px){body.student-mode #appShell .science-fair-choice-prompts{gap:5px;padding:8px}body.student-mode #appShell .science-fair-choice-prompts>button{min-height:30px;padding:5px 8px;font-size:10px}}

@@ -729,6 +729,18 @@ function mentorFollowupPrompt(message, question) {
   return `${context} ${question}`;
 }
 
+function scienceFairOptionPrompts(message) {
+  if (!message?.scienceFairOptions) return [];
+  if (message.scienceFairOptions === 'develop') return [
+    ['네, 새 연구 질문 방향을 제안해 주세요. 참고작을 그대로 재현하지 않고 우리 주제만의 차별점을 생각하고 싶어요.', '새 연구 질문 찾기'],
+    ['네, 참고작을 그대로 재현하지 않고 일반 고등학교에서 가능한 새로운 탐구 방향으로 조정해 주세요.', '일반고 수준으로 발전하기']
+  ];
+  return [
+    ['네, 전국과학전람회 출품작 중 우리 팀의 연구 주제와 관련된 작품을 찾아 간단히 요약해 주세요. 이를 그대로 재현하지 않고 새로운 연구 질문이나 일반 고등학교에서 가능한 발전 방향도 제안해 주세요.', '관련 출품작 참고하기'],
+    ['아니요, 출품작 검색은 하지 않고 현재 주제로 새로운 연구 질문을 구체화해 보고 싶어요.', '현재 주제로 계속 탐색하기']
+  ];
+}
+
 function enhanceStudentMentorLayout() {
   const page = $('#viewRoot .student-mentor-page');
   if (!page || page.dataset.redesigned === 'true') return;
@@ -968,10 +980,15 @@ function messageHtml(message) {
   const followups = document.body.classList.contains('student-mode') && message.role === 'assistant' && message.id !== 'welcome' && message.id !== 'loading' && !message.contextGate && message.authorId === 'mentor-coach'
     ? `<div class="mentor-followup-prompts"><span>${esc(mentorFollowupStage(message) || '현재 연구')} 이어서 물어보기</span>${mentorFollowupSuggestions(message).map(([question, label]) => `<button type="button" data-followup-question="${esc(mentorFollowupPrompt(message, question))}">${esc(label)}</button>`).join('')}</div>`
     : '';
+  const scienceFairPrompts = document.body.classList.contains('student-mode') && message.role === 'assistant' && message.id !== 'welcome' && message.id !== 'loading' && !message.contextGate
+    ? scienceFairOptionPrompts(message).length
+      ? `<div class="science-fair-choice-prompts"><span>${message.scienceFairOptions === 'develop' ? '다음 방향을 선택해 주세요' : '원하시면 주제의 수준을 더 높여 볼 수 있어요'}</span>${scienceFairOptionPrompts(message).map(([question, label]) => `<button type="button" data-quick-research-question="${esc(mentorFollowupPrompt(message, question))}">${esc(label)}</button>`).join('')}</div>`
+      : ''
+    : '';
   const userLabel = message.role === 'user' ? '' : '<strong>탐구결 AI 멘토</strong>';
   const content = message.role === 'assistant' ? formatMentorAnswer(message.content) : `<p>${esc(message.content).replace(/\n/g, '<br>')}</p>`;
   const bubbleAuthor = message.role === 'user' ? `<span class="message-author-inline">${esc(message.authorName || '학생')}</span>` : '';
-  return `<article class="message ${message.role === 'user' ? 'user-message' : 'assistant-message'} ${message.contextGate ? 'coaching-gate-message' : ''}" data-message-id="${esc(message.id)}" data-stage-keys="${esc(JSON.stringify(linkedStages))}">${message.role === 'assistant' ? '<span class="assistant-avatar"><img src="/assets/robot-scientist.png" alt="탐구결 AI 멘토"></span>' : ''}<div class="message-body"><div class="message-meta">${userLabel}<time>${fmt(message.createdAt)}</time></div>${gateLabel}<div class="message-bubble">${bubbleAuthor}${content}${(message.attachments || []).map((file) => `<a class="message-attachment" href="/api/attachments/${encodeURIComponent(file.id)}">${esc(file.filename)}</a>`).join('')}</div>${evidence}${coach}${stageLabels}${followups}</div>${message.role === 'user' ? `<span class="student-message-avatar" aria-label="${esc(message.authorName || '학생')} 질문 작성자">${esc((message.authorName || '학').slice(0, 1))}</span>` : ''}</article>`;
+  return `<article class="message ${message.role === 'user' ? 'user-message' : 'assistant-message'} ${message.contextGate ? 'coaching-gate-message' : ''}" data-message-id="${esc(message.id)}" data-stage-keys="${esc(JSON.stringify(linkedStages))}">${message.role === 'assistant' ? '<span class="assistant-avatar"><img src="/assets/robot-scientist.png" alt="탐구결 AI 멘토"></span>' : ''}<div class="message-body"><div class="message-meta">${userLabel}<time>${fmt(message.createdAt)}</time></div>${gateLabel}<div class="message-bubble">${bubbleAuthor}${content}${(message.attachments || []).map((file) => `<a class="message-attachment" href="/api/attachments/${encodeURIComponent(file.id)}">${esc(file.filename)}</a>`).join('')}</div>${evidence}${coach}${stageLabels}${followups}${scienceFairPrompts}</div>${message.role === 'user' ? `<span class="student-message-avatar" aria-label="${esc(message.authorName || '학생')} 질문 작성자">${esc((message.authorName || '학').slice(0, 1))}</span>` : ''}</article>`;
 }
 
 function appendStudentTeamMessage(message) {
@@ -3455,7 +3472,7 @@ function bindMentor() {
     studentTeamSource = supabase.channel(`student-team-${data.team.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `team_id=eq.${data.team.id}` }, ({ new: row }) => {
         const metadata = row.metadata || {};
-        appendStudentTeamMessage({ id: row.id, role: row.role, content: row.content, authorId: row.author_id, authorName: metadata.authorName || (row.role === 'assistant' ? '탐구결 AI 멘토' : '팀원'), studentNumber: metadata.studentNumber || '', createdAt: row.created_at, conversationId: metadata.conversationId, replyToMessageId: metadata.replyToMessageId, attachments: metadata.attachments || [], sources: metadata.sources || [], understandingLevel: metadata.understandingLevel, coachingStep: metadata.coachingStep, contextGate: metadata.contextGate, isFollowup: metadata.isFollowup, stageKeys: metadata.stageKeys || [] });
+        appendStudentTeamMessage({ id: row.id, role: row.role, content: row.content, authorId: row.author_id, authorName: metadata.authorName || (row.role === 'assistant' ? '탐구결 AI 멘토' : '팀원'), studentNumber: metadata.studentNumber || '', createdAt: row.created_at, conversationId: metadata.conversationId, replyToMessageId: metadata.replyToMessageId, attachments: metadata.attachments || [], sources: metadata.sources || [], understandingLevel: metadata.understandingLevel, coachingStep: metadata.coachingStep, contextGate: metadata.contextGate, isFollowup: metadata.isFollowup, scienceFairOptions: metadata.scienceFairOptions || (metadata.topicReview ? 'explore' : ''), topicReview: Boolean(metadata.topicReview), topic: metadata.topic || '', stageKeys: metadata.stageKeys || [] });
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${data.team.id}` }, ({ new: row }) => {
         const metadata = row.metadata || {};
@@ -3484,6 +3501,13 @@ function bindMentor() {
     });
   }
   conversation?.addEventListener('click', (event) => {
+    const quickQuestion = event.target.closest('[data-quick-research-question]');
+    if (quickQuestion && input && form) {
+      input.value = quickQuestion.dataset.quickResearchQuestion || '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      form.requestSubmit();
+      return;
+    }
     const suggestion = event.target.closest('[data-followup-question]');
     if (!suggestion || !input || !form) return;
     input.value = suggestion.dataset.followupQuestion || '';
@@ -3534,7 +3558,7 @@ function bindMentor() {
       const response = await api('/api/student/chat', { method: 'POST', body: JSON.stringify({ content: localMessage.content, authorId, conversationId: chatThreadId, attachments }) });
       $('[data-message-id="loading"]')?.remove();
   const userMsg = { ...localMessage, id: response.userMessageId, conversationId: chatThreadId, authorId, attachments: response.attachments, quotaStage: response.quotaStage || response.stage?.current, stageKeys: [response.quotaStage || response.stage?.current].filter(Boolean), stage: { current: response.stage.current }, contextGate: Boolean(response.contextGate), isFollowup: Boolean(response.isFollowup) };
-      const assistantMsg = { id: response.messageId, role: 'assistant', authorName: '탐구결 AI 멘토', authorId: 'mentor-coach', replyToMessageId: response.userMessageId, content: response.answer, sources: response.sources || [], understandingLevel: response.understandingLevel, coachingStep: response.coachingStep, contextGate: Boolean(response.contextGate), createdAt: new Date().toISOString() };
+       const assistantMsg = { id: response.messageId, role: 'assistant', authorName: '탐구결 AI 멘토', authorId: 'mentor-coach', replyToMessageId: response.userMessageId, content: response.answer, sources: response.sources || [], understandingLevel: response.understandingLevel, coachingStep: response.coachingStep, contextGate: Boolean(response.contextGate), scienceFairOptions: response.scienceFairOptions || '', createdAt: new Date().toISOString() };
       $('[data-message-id="' + localMessage.id + '"]')?.remove(); appendStudentTeamMessage(userMsg); appendStudentTeamMessage(assistantMsg);
       if (saveIndicator) saveIndicator.textContent = '대화 저장됨';
       data.team.stage = response.stage; data.team.stageHistory = response.stageHistory;
