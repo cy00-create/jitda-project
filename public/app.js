@@ -554,7 +554,7 @@ function teamTopicLabel(team) {
 }
 function stageQuestionQuota(stage) {
   const limit = Math.max(0, Number(data?.project?.settings?.stageQuestionLimits?.[stage]) || 0);
-  const used = (data?.messages || []).filter((message) => message.role === 'user' && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
+  const used = (data?.messages || []).filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
   const remaining = limit > 0 ? Math.max(0, limit - used) : null;
   return { limit, used, remaining };
 }
@@ -850,7 +850,7 @@ function renderStudentOrientationStep() {
     { title: canSetProfile ? '먼저 연구 주제를 입력해 주세요' : '팀원이 연구 주제를 입력해요', body: '팀원 중 한 명이 팀에서 정한 주제를 위 입력란에 적어주세요.\n주제는 연구 주제 탐색 단계에서 언제든 수정할 수 있습니다.' },
     { title: '연구 유형도 선택해 주세요', body: '연구 유형 선택 칸에서 실험연구·문헌연구·기타연구 중 팀 연구에 맞는 유형을 골라주세요.\n팀원 중 한 명이 주제와 유형을 확정하면 팀 전체에 반영됩니다.' },
     { title: '연구 내용과 궁금한 점을 공유해요', body: '진행한 연구나 자료를 채팅창에 공유해 주세요.\nAI 멘토가 연구 방법을 점검하고 다음 방향을 제안합니다.\n연구를 대신 수행하지는 않아요.', placement: 'above' },
-    { title: '질문 사용량을 확인해요', body: `새 질문은 단계별 배정 횟수에서 차감됩니다.\n질문 횟수가 제한되어 있으니 신중하게 사용해 주세요.\n같은 대화에서 이어 묻기는 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}입니다.\n각 연구 단계를 눌러 그 단계에서 나눈 대화로 이동할 수 있어요.` }
+    { title: '질문 사용량을 확인해요', body: `새로운 연구 질문은 단계별 배정 횟수에서 차감됩니다.\nAI가 확인 질문을 했을 때 그 질문에 답하는 내용은 꼬리질문으로 보고, 단계별·전체 질문 횟수에서 차감하지 않습니다.\n이런 꼬리질문은 한 대화 흐름에서 최대 ${followupLimit > 0 ? `${followupLimit}회` : '무제한'}까지 이어갈 수 있습니다.\n각 연구 단계를 누르면 그 단계에서 나눈 대화로 이동할 수 있어요.` }
   ];
   const current = steps[step];
   const setupForm = $('#topicSetupForm');
@@ -3442,7 +3442,7 @@ function bindMentor() {
     studentTeamSource = supabase.channel(`student-team-${data.team.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `team_id=eq.${data.team.id}` }, ({ new: row }) => {
         const metadata = row.metadata || {};
-        appendStudentTeamMessage({ id: row.id, role: row.role, content: row.content, authorId: row.author_id, authorName: metadata.authorName || (row.role === 'assistant' ? '탐구결 AI 멘토' : '팀원'), studentNumber: metadata.studentNumber || '', createdAt: row.created_at, conversationId: metadata.conversationId, replyToMessageId: metadata.replyToMessageId, attachments: metadata.attachments || [], sources: metadata.sources || [], understandingLevel: metadata.understandingLevel, coachingStep: metadata.coachingStep, contextGate: metadata.contextGate, stageKeys: metadata.stageKeys || [] });
+        appendStudentTeamMessage({ id: row.id, role: row.role, content: row.content, authorId: row.author_id, authorName: metadata.authorName || (row.role === 'assistant' ? '탐구결 AI 멘토' : '팀원'), studentNumber: metadata.studentNumber || '', createdAt: row.created_at, conversationId: metadata.conversationId, replyToMessageId: metadata.replyToMessageId, attachments: metadata.attachments || [], sources: metadata.sources || [], understandingLevel: metadata.understandingLevel, coachingStep: metadata.coachingStep, contextGate: metadata.contextGate, isFollowup: metadata.isFollowup, stageKeys: metadata.stageKeys || [] });
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'teams', filter: `id=eq.${data.team.id}` }, ({ new: row }) => {
         const metadata = row.metadata || {};
@@ -3520,7 +3520,7 @@ function bindMentor() {
     try {
       const response = await api('/api/student/chat', { method: 'POST', body: JSON.stringify({ content: localMessage.content, authorId, conversationId: chatThreadId, attachments }) });
       $('[data-message-id="loading"]')?.remove();
-  const userMsg = { ...localMessage, id: response.userMessageId, conversationId: chatThreadId, authorId, attachments: response.attachments, quotaStage: response.quotaStage || response.stage?.current, stageKeys: [response.quotaStage || response.stage?.current].filter(Boolean), stage: { current: response.stage.current } };
+  const userMsg = { ...localMessage, id: response.userMessageId, conversationId: chatThreadId, authorId, attachments: response.attachments, quotaStage: response.quotaStage || response.stage?.current, stageKeys: [response.quotaStage || response.stage?.current].filter(Boolean), stage: { current: response.stage.current }, contextGate: Boolean(response.contextGate), isFollowup: Boolean(response.isFollowup) };
       const assistantMsg = { id: response.messageId, role: 'assistant', authorName: '탐구결 AI 멘토', authorId: 'mentor-coach', replyToMessageId: response.userMessageId, content: response.answer, sources: response.sources || [], understandingLevel: response.understandingLevel, coachingStep: response.coachingStep, contextGate: Boolean(response.contextGate), createdAt: new Date().toISOString() };
       $('[data-message-id="' + localMessage.id + '"]')?.remove(); appendStudentTeamMessage(userMsg); appendStudentTeamMessage(assistantMsg);
       if (saveIndicator) saveIndicator.textContent = '대화 저장됨';

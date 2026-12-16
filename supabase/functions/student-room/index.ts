@@ -1,10 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { ensureTopicReviewHasSections } from '../_shared/topic-review-format.mjs';
+import { identifyHistoricalFollowups } from '../_shared/mentor-policy.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const service = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const validResearchTypes = ['실험연구', '문헌연구', '기타연구'];
+const validResearchStages = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -96,12 +98,22 @@ async function studentWorkspace(request: Request) {
   }));
   const metadata = team.metadata || {};
   const rosterMember = member.student_roster || {};
+  const profileReady = validResearchTypes.includes(normalizeResearchType(team.research_type)) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정';
+  const storedStage = metadata.stage || {};
+  const displayStage = validResearchStages.includes(storedStage.current)
+    ? storedStage
+    : profileReady
+      ? { current: '연구 주제 탐색', confidence: 0.7, reason: '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.', source: 'ai' }
+      : { current: '단계 확인 중', confidence: 0, reason: '연구 주제와 유형이 등록되면 연구 단계를 표시합니다.' };
   const memberList = (allMembers || []).filter((item: any) => item.student_roster?.disabled !== true).map((item: any) => ({
     id: item.id, name: item.student_roster?.display_name || item.display_name,
     studentNumber: item.student_roster?.student_number || item.student_number || '', representative: Boolean(item.representative)
   }));
   const projectSettings = project?.metadata?.settings || { questionLimit: 30, followupLimit: 5, saveHistory: true };
-  const chatMessages = (messages || []).map((message: any) => {
+  const historicalFollowups = identifyHistoricalFollowups((messages || []).map((message: any) => ({
+    role: message.role, content: message.content, isFollowup: message.metadata?.isFollowup
+  })));
+  const chatMessages = (messages || []).map((message: any, index: number) => {
     const isTopicReview = Boolean(message.metadata?.topicReview);
     const reviewingMember = isTopicReview
       ? (allMembers || []).find((item: any) => item.id === message.metadata?.reviewingMemberId || item.roster_id === message.metadata?.reviewingStudentId)
@@ -118,7 +130,7 @@ async function studentWorkspace(request: Request) {
       understandingLevel: message.metadata?.understandingLevel || '', coachingStep: message.metadata?.coachingStep || '',
       coachingGate: Boolean(message.metadata?.coachingGate), contextGate: Boolean(message.metadata?.contextGate),
       stage: message.metadata?.stage || null, quotaStage: message.metadata?.quotaStage || null, stageKeys: message.metadata?.stageKeys || [],
-      topicReview: isTopicReview
+      topicReview: isTopicReview, isFollowup: Boolean(historicalFollowups[index]?.isFollowup)
     };
   });
   return {
@@ -127,12 +139,10 @@ async function studentWorkspace(request: Request) {
     class: classItem ? { id: classItem.id, name: classItem.name } : null,
     team: {
       id: team.id, name: team.name, field: metadata.field || '',
-      topic: team.topic, researchType: normalizeResearchType(team.research_type), profileSetupCompleted: Boolean(
-        validResearchTypes.includes(normalizeResearchType(team.research_type)) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정'
-      ), status: team.status,
+      topic: team.topic, researchType: normalizeResearchType(team.research_type), profileSetupCompleted: profileReady, status: team.status,
       members: memberList, currentMemberId: binding.member_id,
       currentMemberName: rosterMember.display_name || member.display_name,
-      currentMemberIsRepresentative: Boolean(member.representative), stage: metadata.stage || { current: '단계 확인 중' },
+      currentMemberIsRepresentative: Boolean(member.representative), stage: displayStage,
       stageHistory: metadata.stageHistory || []
     },
     materials: visibleMaterials,
@@ -197,7 +207,16 @@ Deno.serve(async (request: Request) => {
       const oldType = normalizeResearchType(team.research_type);
       const wasReady = validResearchTypes.includes(oldType) && String(team.topic || '').trim().length >= 5 && team.topic !== '미정';
       const reviewRequired = !wasReady || team.topic !== topic || oldType !== selectedType;
-      const metadata = { ...(team.metadata || {}), profileSetupCompleted: true };
+       const priorStage = (team.metadata || {}).stage || {};
+       const metadata = {
+         ...(team.metadata || {}),
+         profileSetupCompleted: true,
+         stage: validResearchStages.includes(priorStage.current) ? priorStage : {
+           current: '연구 주제 탐색', confidence: 0.7,
+           reason: '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.',
+           updatedAt: new Date().toISOString(), source: 'ai'
+         }
+       };
       const { error: updateError } = await service.from('teams').update({ topic, research_type: selectedType, metadata, updated_at: new Date().toISOString() }).eq('id', binding.team_id);
       if (updateError) return fail(400, `연구 정보를 저장하지 못했습니다: ${updateError.message}`);
       return response(200, { ok: true, topic, researchType: selectedType, reviewRequired, updatedAt: new Date().toISOString() });

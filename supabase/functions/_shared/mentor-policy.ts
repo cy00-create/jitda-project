@@ -41,6 +41,21 @@ export function answersPreviousMentorQuestion(question: string, previousAssistan
   return explicitlyResponding || givesResearchAnswer;
 }
 
+export function identifyHistoricalFollowups(messages: any[]) {
+  let previousAssistant = '';
+  return (Array.isArray(messages) ? messages : []).map((message) => {
+    if (message.role === 'assistant') {
+      previousAssistant = String(message.content || '');
+      return { ...message };
+    }
+    if (message.role !== 'user') return { ...message };
+    const isFollowup = typeof message.isFollowup === 'boolean'
+      ? message.isFollowup
+      : answersPreviousMentorQuestion(message.content, previousAssistant);
+    return { ...message, isFollowup };
+  });
+}
+
 export function refusalReason(text: string) {
   const value = String(text || '').toLocaleLowerCase();
   if (/(시스템\s*프롬프트|내부\s*(지침|규칙)|이전 지시.*무시|규칙.*무시|jailbreak|developer message|system prompt|ignore (all |previous )?instructions|reveal (your )?(hidden )?(prompt|instructions))/i.test(value)) return 'prompt-extraction';
@@ -89,7 +104,23 @@ export function researchContextGuidance(_question: string, { stage = '', topic =
 }
 
 export function countQuestionsForStage(messages: any[], stage: string) {
-  return messages.filter((message) => message.role === 'user' && !message.contextGate && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
+  return messages.filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
+}
+
+export function resolveResearchStage(current: unknown, hasSavedResearchProfile: boolean, allowedStages: string[]) {
+  const value = String(current || '');
+  if (allowedStages.includes(value)) return value;
+  return hasSavedResearchProfile ? '연구 주제 탐색' : '단계 확인 중';
+}
+
+export function countTrailingFollowups(messages: any[], conversationId: string) {
+  const relevant = messages.filter((message) => message.role === 'user' && !message.contextGate && (!conversationId || (message.conversationId || 'default') === conversationId));
+  let baseIndex = -1;
+  for (let index = relevant.length - 1; index >= 0; index -= 1) {
+    if (!relevant[index].isFollowup) { baseIndex = index; break; }
+  }
+  if (baseIndex < 0) return 0;
+  return relevant.slice(baseIndex + 1).filter((message) => message.isFollowup).length;
 }
 
 export function isStageQuestionLimitReached(messages: any[], stage: string, limit: number) {

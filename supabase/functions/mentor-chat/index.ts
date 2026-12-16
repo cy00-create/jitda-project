@@ -4,7 +4,9 @@ import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
 import {
   conciseOutOfScopeResponse,
+  countTrailingFollowups,
   countQuestionsForStage,
+  identifyHistoricalFollowups,
   fixedRefusal,
   answersPreviousMentorQuestion,
   isOutOfScopeResearchRequest,
@@ -12,7 +14,8 @@ import {
   needsTeamResearchContext,
   outOfScopePrompt,
   refusalReason,
-  researchContextGuidance
+  researchContextGuidance,
+  resolveResearchStage
 } from '../_shared/mentor-policy.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -88,6 +91,7 @@ async function authBinding(request: Request) {
 function quotaMessage(row: any) {
   return {
     id: row.id, role: row.role, content: row.content, contextGate: Boolean(row.metadata?.contextGate),
+    isFollowup: Boolean(row.metadata?.isFollowup),
     quotaStage: row.metadata?.quotaStage, stageKeys: row.metadata?.stageKeys || [],
     conversationId: row.metadata?.conversationId || 'default', createdAt: row.created_at
   };
@@ -852,9 +856,15 @@ Deno.serve(async (request: Request) => {
     const allMessages = freshMessages || [];
     const teamMetadata = team.metadata || {};
     const projectSettings = project.metadata?.settings || { questionLimit: 30, followupLimit: 5, stageQuestionLimits: {} };
-    const stage = stageNames.includes(teamMetadata.stage?.current) ? teamMetadata.stage.current : stageNames[0];
+    const stage = resolveResearchStage(teamMetadata.stage?.current, hasSavedResearchProfile, stageNames);
+    const inferredStageState = stageNames.includes(teamMetadata.stage?.current)
+      ? teamMetadata.stage
+      : { current: stage, confidence: hasSavedResearchProfile ? 0.7 : 0, reason: hasSavedResearchProfile ? '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.' : '연구 기록이 쌓이면 연구 단계를 확인합니다.', updatedAt: new Date().toISOString(), source: 'ai' };
+    if (hasSavedResearchProfile && teamMetadata.stage?.current !== stage) {
+      await service.from('teams').update({ metadata: { ...teamMetadata, stage: inferredStageState }, updated_at: new Date().toISOString() }).eq('id', team.id);
+    }
     const stageLimit = Math.max(0, Number(projectSettings.stageQuestionLimits?.[stage]) || 0);
-    const counted = allMessages.map(quotaMessage);
+    const counted = identifyHistoricalFollowups(allMessages.map(quotaMessage));
     const isUnsafe = Boolean(refusalReason(content));
     const safeAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
     let uploaded: any[] = [];
@@ -892,11 +902,11 @@ Deno.serve(async (request: Request) => {
     const needsContext = !isUnsafe && !directAnswerToMentor && needsTeamResearchContext(content, researchWork);
     const guidanceOnly = outOfScope || needsContext;
     const questionLimit = Math.max(0, Number(projectSettings.questionLimit) || 0);
-    const usedQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate).length;
+    const usedQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup).length;
     const followupLimit = Math.max(0, Number(projectSettings.followupLimit) || 0);
-    const currentConversationQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate).length;
+    const currentFollowupCount = countTrailingFollowups(counted, `${team.id}-team-chat`);
     if (!guidanceOnly && questionLimit > 0 && usedQuestions >= questionLimit) return fail(429, '프로젝트 질문 횟수를 모두 사용했습니다. 교사에게 추가 이용을 요청해 주세요.');
-    if (!guidanceOnly && followupLimit > 0 && currentConversationQuestions >= followupLimit + 1) return fail(429, `연구팀 대화의 후속 질문 ${followupLimit}회를 사용했습니다. 담당 교사에게 문의해 주세요.`);
+    if (!guidanceOnly && directAnswerToMentor && followupLimit > 0 && currentFollowupCount >= followupLimit) return fail(429, `AI의 확인 질문에 답하는 후속 질문 ${followupLimit}회를 사용했습니다. 새 질문을 시작하거나 담당 교사에게 문의해 주세요.`);
     if (!guidanceOnly && isStageQuestionLimitReached(counted, stage, stageLimit)) return fail(429, `「${stage}」 단계의 팀 질문 한도 ${stageLimit}회를 사용했습니다. 담당 교사에게 문의해 주세요.`);
     let aiProvider = '';
     let aiApiKey = '';
@@ -916,7 +926,7 @@ Deno.serve(async (request: Request) => {
     const now = new Date().toISOString();
     const userMessageId = crypto.randomUUID();
     const conversationId = `${team.id}-team-chat`;
-    const userMeta = { authorName: displayName, studentNumber, conversationId, attachments: uploaded, quotaStage: stage, stageKeys: [stage], contextGate: guidanceOnly, authorMemberId: member.id };
+    const userMeta = { authorName: displayName, studentNumber, conversationId, attachments: uploaded, quotaStage: stage, stageKeys: [stage], contextGate: guidanceOnly, isFollowup: directAnswerToMentor, authorMemberId: member.id };
     const { error: userInsertError } = await service.from('messages').insert({ id: userMessageId, team_id: team.id, author_id: user.id, role: 'user', content, metadata: userMeta, created_at: now });
     if (userInsertError) return fail(400, '질문을 저장하지 못했습니다. 다시 시도해 주세요.');
     savedQuestionId = userMessageId;
@@ -987,13 +997,13 @@ ${extraMaterialText || '추가 자료 없음'}
     answerSaved = true;
     savedQuestionId = null;
     await service.from('activities').insert({ project_id: project.id, class_id: team.class_id, team_id: team.id, actor_id: user.id, activity_type: 'question', message: `${displayName}: ${content.slice(0, 120)}`, metadata: { messageId: userMessageId }, created_at: now });
-    const stageCount = countQuestionsForStage([...counted, { role: 'user', quotaStage: stage, stageKeys: [stage], contextGate }], stage);
+    const stageCount = countQuestionsForStage([...counted, { role: 'user', quotaStage: stage, stageKeys: [stage], contextGate, isFollowup: directAnswerToMentor }], stage);
     const newUsage = (await service.from('messages').select('id, role, content, metadata, created_at').eq('team_id', team.id).eq('role', 'user')).data || [];
     return response(200, {
       answer, messageId: assistantMessageId, userMessageId, authorName: displayName, attachments: uploaded,
-      sources: [], understandingLevel, coachingStep, contextGate, stage: team.metadata?.stage || { current: stage },
+      sources: [], understandingLevel, coachingStep, contextGate, stage: inferredStageState, isFollowup: directAnswerToMentor,
       quotaStage: stage, stageUsage: stageCount, stageLimit, provider: aiProvider || null,
-      questionCount: newUsage.filter((item: any) => !item.metadata?.contextGate).length, questionLimit
+      questionCount: newUsage.filter((item: any) => !item.metadata?.contextGate && !item.metadata?.isFollowup).length, questionLimit
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '질문을 처리하지 못했습니다.';

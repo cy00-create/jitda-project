@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -83,6 +83,36 @@ test('학생이 AI의 점검 질문에 답하면 새 주제 요청으로 오인�
   assert.equal(answersPreviousMentorQuestion(correction, '주제 후보와 각각의 이유를 알려주시면 비교해 드릴게요.'), true);
   assert.equal(answersPreviousMentorQuestion('참고문헌 찾아줘.', previousAssistant), false);
   assert.equal(answersPreviousMentorQuestion(studentAnswer, '답변을 확인해 주세요.'), false);
+});
+
+test('미분류된 팀의 등록 주제는 연구 주제 탐색 단계로 표시한다', () => {
+  const stages = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
+  assert.equal(resolveResearchStage('단계 확인 중', true, stages), '연구 주제 탐색');
+  assert.equal(resolveResearchStage('', false, stages), '단계 확인 중');
+  assert.equal(resolveResearchStage('연구 수행', true, stages), '연구 수행');
+});
+
+test('AI 확인 질문에 대한 꼬리답변은 배정 질문에서 제외하고 5회 한도만 센다', () => {
+  const messages = [
+    { role: 'user', quotaStage: '연구 주제 탐색', contextGate: false, isFollowup: false, conversationId: 'team-chat' },
+    ...Array.from({ length: 5 }, (_, index) => ({ role: 'user', quotaStage: '연구 주제 탐색', contextGate: false, isFollowup: true, conversationId: 'team-chat', id: `followup-${index}` }))
+  ];
+  assert.equal(countQuestionsForStage(messages, '연구 주제 탐색'), 1);
+  assert.equal(countTrailingFollowups(messages, 'team-chat'), 5);
+  assert.equal(countTrailingFollowups([...messages, { role: 'user', isFollowup: false, contextGate: false, conversationId: 'team-chat' }], 'team-chat'), 0);
+  assert.equal(countTrailingFollowups([...messages, { role: 'user', isFollowup: true, contextGate: true, conversationId: 'team-chat' }], 'team-chat'), 5);
+});
+
+test('저장된 isFollowup 표시가 없는 예전 대화도 앞선 AI 질문을 읽어 사용량을 바로잡는다', () => {
+  const priorMessages = [
+    { role: 'user', content: '우리 연구 주제는 토양 수분량과 발아율입니다.', quotaStage: '연구 주제 탐색' },
+    { role: 'assistant', content: '무엇이 가장 궁금하신가요?' },
+    { role: 'user', content: '저는 발아율의 차이를 보고 싶어요.', quotaStage: '연구 주제 탐색' }
+  ];
+  const corrected = identifyHistoricalFollowups(priorMessages);
+  assert.equal(corrected[2].isFollowup, true);
+  assert.equal(countQuestionsForStage(corrected, '연구 주제 탐색'), 1);
+  assert.equal(countTrailingFollowups(corrected, 'default'), 1);
 });
 
 test('팀 공용 대화 맥락에는 모든 팀원의 AI 질문과 첨부 근거가 포함된다', () => {

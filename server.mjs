@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { jsonrepair } from 'jsonrepair';
-import { collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, distributeStageQuestionLimit, fixedRefusal, filterScopeChunks, getUnansweredTeamQuestions, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, outOfScopePrompt, rankChunks, refusalReason, researchContextGuidance, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, fixedRefusal, filterScopeChunks, getUnansweredTeamQuestions, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, needsTeamResearchContext, outOfScopePrompt, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDir = join(root, 'public');
@@ -1236,16 +1236,19 @@ function studentWorkspace(user) {
   const visibleMaterials = state.materials.filter((material) => material.access === 'student' && ((material.scope === 'global' && material.teacherId === project.teacherId) || (material.projectId === project.id && (material.scope === 'project' || (material.scope === 'team' && team?.id === material.teamId))))).map((item) => ({ id: item.id, name: item.name, type: item.type, size: item.size, scope: item.scope, updatedAt: item.updatedAt, href: `/api/materials/${item.id}/file` }));
   if (!user.registrationComplete || !team) return { registrationRequired: true, user: { name: user.name }, project: { id: project.id, name: project.name }, class: classItem ? { id: classItem.id, name: classItem.name, filledTeams: classTeamData(project.id, classItem.id).length } : null, fields, materials: visibleMaterials };
   const currentMemberId = studentMember(user, team)?.id || null;
+  const profileReady = isTeamResearchSetupComplete(team, researchTypeOptions);
+  const resolvedStage = resolveResearchStage(team.stage?.current, profileReady, stageNames);
+  if (profileReady && resolvedStage !== team.stage?.current) team.stage = { current: resolvedStage, confidence: 0.7, reason: '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.', updatedAt: new Date().toISOString(), source: 'ai' };
   const memberMessages = teamMessages(team.id).filter((message) => message.projectId === project.id && message.teamId === team.id && ['user', 'assistant'].includes(message.role));
   const memberMessageIds = new Set(memberMessages.map((message) => message.id));
   return {
     registrationRequired: false, demoNoSave: Boolean(user.noSaveDemo || (user.demoAccount && team.id === 'team-3')), project: { id: project.id, name: project.name, year: project.year, settings: project.settings },
     class: classItem ? { id: classItem.id, name: classItem.name } : null,
-     team: { id: team.id, name: team.name, field: team.field, researchType: team.researchType, topic: team.topic, profileSetupCompleted: isTeamResearchSetupComplete(team, researchTypeOptions), status: team.status, members: team.members.map((member) => ({ id: member.id, name: member.name, studentNumber: member.studentNumber, representative: Boolean(member.representative) })), currentMemberId, currentMemberName: studentMember(user, team)?.name || user.name, currentMemberIsRepresentative: Boolean(studentMember(user, team)?.representative), stage: team.stage, stageHistory: team.stageHistory },
+      team: { id: team.id, name: team.name, field: team.field, researchType: team.researchType, topic: team.topic, profileSetupCompleted: profileReady, status: team.status, members: team.members.map((member) => ({ id: member.id, name: member.name, studentNumber: member.studentNumber, representative: Boolean(member.representative) })), currentMemberId, currentMemberName: studentMember(user, team)?.name || user.name, currentMemberIsRepresentative: Boolean(studentMember(user, team)?.representative), stage: team.stage, stageHistory: team.stageHistory },
     materials: visibleMaterials,
-      messages: memberMessages.map((item) => ({ id: item.id, role: item.role, content: item.content, authorId: item.authorId, authorName: item.authorName, studentNumber: item.studentNumber || '', createdAt: item.createdAt, conversationId: item.conversationId || 'default', replyToMessageId: item.replyToMessageId || null, attachments: item.attachments || [], sources: item.sources || [], understandingLevel: item.understandingLevel || '', coachingStep: item.coachingStep || '', coachingGate: Boolean(item.coachingGate), contextGate: Boolean(item.contextGate), stage: item.stage || null, quotaStage: item.quotaStage || null, stageKeys: item.stageKeys || [] })),
+      messages: identifyHistoricalFollowups(memberMessages).map((item) => ({ id: item.id, role: item.role, content: item.content, authorId: item.authorId, authorName: item.authorName, studentNumber: item.studentNumber || '', createdAt: item.createdAt, conversationId: item.conversationId || 'default', replyToMessageId: item.replyToMessageId || null, attachments: item.attachments || [], sources: item.sources || [], understandingLevel: item.understandingLevel || '', coachingStep: item.coachingStep || '', coachingGate: Boolean(item.coachingGate), contextGate: Boolean(item.contextGate), isFollowup: Boolean(item.isFollowup), stage: item.stage || null, quotaStage: item.quotaStage || null, stageKeys: item.stageKeys || [] })),
      activities: state.activities.filter((item) => item.teamId === team.id && item.messageId && memberMessageIds.has(item.messageId)).slice(-30),
-    questionCount: teamMessages(team.id).filter((item) => item.role === 'user').length,
+     questionCount: teamMessages(team.id).filter((item) => item.role === 'user' && !item.contextGate && !item.isFollowup).length,
     questionLimit: project.settings.questionLimit || 0,
     pending: team.status !== 'approved'
   };
@@ -1426,6 +1429,13 @@ async function handleStudentChat(req, res, user) {
   if (team.status !== 'approved') return sendJson(res, 403, { error: '연구팀 정보가 교사 확인 중입니다. 승인 후 대화를 시작할 수 있습니다.' });
     if (!isTeamResearchSetupComplete({ ...team, researchType: normalizeResearchType(team.researchType) }, researchTypeOptions)) return sendJson(res, 409, { error: '질문을 시작하기 전에 팀원 중 한 명이 연구 주제와 연구 유형을 먼저 등록해야 합니다.' });
   const conversationId = `${team.id}-team-chat`;
+  const historicalFollowups = identifyHistoricalFollowups(teamMessages(team.id));
+  for (const message of historicalFollowups) {
+    if (message.role === 'user' && message.isFollowup && typeof message.isFollowup !== 'undefined') {
+      const savedMessage = state.messages.find((item) => item.id === message.id && item.teamId === team.id);
+      if (savedMessage && typeof savedMessage.isFollowup !== 'boolean') savedMessage.isFollowup = true;
+    }
+  }
   const unansweredBefore = getUnansweredTeamQuestions(teamMessages(team.id), { projectId: project.id, teamId: team.id, conversationId });
   if (unansweredBefore.length) {
     const createdAt = new Date().toISOString();
@@ -1440,9 +1450,14 @@ async function handleStudentChat(req, res, user) {
   const author = team.members.find((member) => member.id === user.memberId) || team.members.find((member) => member.studentId === user.id) || team.members.find((member) => member.id === body.authorId && (!member.studentId || member.studentId === user.id));
   if (!author) return sendJson(res, 403, { error: '이 계정은 연구팀 구성원으로 등록되어 있지 않습니다.' });
   if (typeof body.content !== 'string' || !body.content.trim() || body.content.length > 6000) return sendJson(res, 400, { error: '질문을 입력해 주세요. (최대 6,000자)' });
-  const quotaStage = stageNames.includes(team.stage?.current) ? team.stage.current : stageNames[0];
+  const quotaStage = resolveResearchStage(team.stage?.current, isTeamResearchSetupComplete({ ...team, researchType: normalizeResearchType(team.researchType) }, researchTypeOptions), stageNames);
+  if (!stageNames.includes(team.stage?.current) && quotaStage === '연구 주제 탐색') {
+    team.stage = { current: quotaStage, confidence: 0.7, reason: '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.', updatedAt: new Date().toISOString(), source: 'ai' };
+  }
   const stageLimit = Math.max(0, Number(project.settings.stageQuestionLimits?.[quotaStage]) || 0);
   const stageUsage = countQuestionsForStage(teamMessages(team.id), quotaStage);
+  const previousAssistant = teamMessages(team.id).filter((message) => message.role === 'assistant').at(-1);
+  const isFollowup = answersPreviousMentorQuestion(body.content.trim(), previousAssistant?.content || '');
   const incomingAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
   const addedAttachments = [];
   const attachmentIds = [];
@@ -1462,6 +1477,7 @@ async function handleStudentChat(req, res, user) {
   userMessage.conversationId = conversationId;
   userMessage.quotaStage = quotaStage;
   userMessage.stageKeys = [quotaStage];
+  userMessage.isFollowup = isFollowup;
   const priorTeamWork = collectTeamResearchContext(teamMessages(team.id), state.attachments, { projectId: project.id, teamId: team.id, conversationId });
   const registeredTeamContext = team.topic && team.topic !== '미정'
     ? [`팀이 등록한 연구 주제: ${team.topic}; 연구 유형: ${team.researchType || '미정'}; 현재 연구 단계: ${team.stage?.current || '연구 주제 탐색'}`]
@@ -1469,21 +1485,21 @@ async function handleStudentChat(req, res, user) {
   const currentAttachmentWork = state.attachments.filter((file) => attachmentIds.includes(file.id) && file.projectId === project.id && file.teamId === team.id && file.conversationId === conversationId && file.authorId === author.id).map((file) => file.extractedText || '');
   const studentResearchContext = [...priorTeamWork, ...currentAttachmentWork];
   const researchContext = [...registeredTeamContext, ...studentResearchContext];
-  const outOfScope = !refusalReason(body.content) && isOutOfScopeResearchRequest(body.content, researchContext);
-  const needsContext = !refusalReason(body.content) && needsTeamResearchContext(body.content, studentResearchContext);
+  const outOfScope = !refusalReason(body.content) && !isFollowup && isOutOfScopeResearchRequest(body.content, researchContext);
+  const needsContext = !refusalReason(body.content) && !isFollowup && needsTeamResearchContext(body.content, studentResearchContext);
   const isGuidanceOnly = needsContext || outOfScope;
   const removeUnpersistedAttachments = () => {
     if (attachmentIds.length) state.attachments = state.attachments.filter((file) => !attachmentIds.includes(file.id));
   };
-  if (!isGuidanceOnly && project.settings.questionLimit > 0 && teamMessages(team.id).filter((item) => item.role === 'user' && !item.contextGate).length >= project.settings.questionLimit) {
+  if (!isGuidanceOnly && project.settings.questionLimit > 0 && teamMessages(team.id).filter((item) => item.role === 'user' && !item.contextGate && !item.isFollowup).length >= project.settings.questionLimit) {
     removeUnpersistedAttachments();
     return sendJson(res, 429, { error: '프로젝트의 질문 횟수를 모두 사용했습니다. 교사에게 추가 이용을 요청해 주세요.' });
   }
-  if (!isGuidanceOnly && followupLimit > 0 && teamMessages(team.id).filter((item) => item.role === 'user' && item.conversationId === conversationId && !item.contextGate).length >= followupLimit + 1) {
+  if (!isGuidanceOnly && isFollowup && followupLimit > 0 && countTrailingFollowups(teamMessages(team.id), conversationId) >= followupLimit) {
     removeUnpersistedAttachments();
-    return sendJson(res, 429, { error: `이 연구팀 대화의 후속 질문 ${followupLimit}회를 사용했습니다. 담당 교사에게 이용 조건을 확인해 주세요.` });
+    return sendJson(res, 429, { error: `AI의 확인 질문에 답하는 후속 질문 ${followupLimit}회를 사용했습니다. 새 질문을 시작하거나 담당 교사에게 문의해 주세요.` });
   }
-  if (!isGuidanceOnly && isStageQuestionLimitReached(teamMessages(team.id), quotaStage, stageLimit)) {
+  if (!isGuidanceOnly && !isFollowup && isStageQuestionLimitReached(teamMessages(team.id), quotaStage, stageLimit)) {
     removeUnpersistedAttachments();
     return sendJson(res, 429, { error: `「${quotaStage}」 단계의 팀 질문 한도 ${stageLimit}회를 사용했습니다. 연구 과정을 진행한 뒤 담당 교사에게 단계 조정을 요청해 주세요.`, quotaStage, stageUsage, stageLimit });
   }
@@ -1570,7 +1586,7 @@ async function handleStudentChat(req, res, user) {
     await persist();
     publishTeamEvent(team.id, { type: 'message-tags', messageIds: [savedUser.id, assistantMessage.id], stageKeys: linkedStages });
     publishTeamEvent(team.id, { type: 'stage', stage: team.stage, stageHistory: team.stageHistory, memory: team.researchMemory });
-    return sendJson(res, 200, { answer: assistantMessage.content, messageId: assistantMessage.id, userMessageId: userMessage.id, authorName: author.name, attachments: addedAttachments, sources: usedSources.map(({ id, documentName, page, section, excerpt, kind }) => ({ id, documentName, page, section, excerpt, kind })), understandingLevel: mentorPayload.understandingLevel, coachingStep: mentorPayload.coachingStep, stage: team.stage, quotaStage, stageUsage: stageUsage + 1, stageLimit, stageHistory: team.stageHistory, questionCount: teamMessages(team.id).filter((item) => item.role === 'user').length, questionLimit: project.settings.questionLimit });
+    return sendJson(res, 200, { answer: assistantMessage.content, messageId: assistantMessage.id, userMessageId: userMessage.id, authorName: author.name, attachments: addedAttachments, sources: usedSources.map(({ id, documentName, page, section, excerpt, kind }) => ({ id, documentName, page, section, excerpt, kind })), understandingLevel: mentorPayload.understandingLevel, coachingStep: mentorPayload.coachingStep, stage: team.stage, quotaStage, stageUsage: stageUsage + (isFollowup ? 0 : 1), stageLimit, stageHistory: team.stageHistory, questionCount: teamMessages(team.id).filter((item) => item.role === 'user' && !item.contextGate && !item.isFollowup).length, questionLimit: project.settings.questionLimit, isFollowup });
   } catch (error) {
     team.activeChatUntil = 0;
     const existingReply = teamMessages(team.id).find((message) => message.role === 'assistant' && message.replyToMessageId === userMessage.id);
@@ -1969,6 +1985,7 @@ async function handler(req, res) {
     team.topic = body.topic.trim(); team.updatedAt = new Date().toISOString();
     team.researchType = body.researchType;
     team.profileSetupCompleted = Boolean(team.topic && team.researchType && team.topic !== '미정');
+    if (!stageNames.includes(team.stage?.current) && team.profileSetupCompleted) team.stage = { current: '연구 주제 탐색', confidence: 0.7, reason: '연구 주제와 유형이 등록되어 연구 주제 탐색 단계로 표시합니다.', updatedAt: team.updatedAt, source: 'ai' };
     state.activities.push({ id: randomUUID(), projectId: team.projectId, classId: team.classId, teamId: team.id, type: 'topic-registered', message: `${team.name} 연구 주제 등록: ${team.topic}`, createdAt: new Date().toISOString() });
     let welcomeMessage = null;
     if (isFirstProfileSetup && team.profileSetupCompleted) {

@@ -126,7 +126,23 @@ export function isStageAllocationValid(total, allocations) {
 }
 
 export function countQuestionsForStage(messages, stage) {
-  return (Array.isArray(messages) ? messages : []).filter((message) => message.role === 'user' && !message.contextGate && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
+  return (Array.isArray(messages) ? messages : []).filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup && (message.quotaStage === stage || (!message.quotaStage && (message.stageKeys || []).includes(stage)))).length;
+}
+
+export function resolveResearchStage(current, hasSavedResearchProfile, allowedStages) {
+  const value = String(current || '');
+  if (allowedStages.includes(value)) return value;
+  return hasSavedResearchProfile ? '연구 주제 탐색' : '단계 확인 중';
+}
+
+export function countTrailingFollowups(messages, conversationId) {
+  const relevant = (Array.isArray(messages) ? messages : []).filter((message) => message.role === 'user' && !message.contextGate && (!conversationId || (message.conversationId || 'default') === conversationId));
+  let baseIndex = -1;
+  for (let index = relevant.length - 1; index >= 0; index -= 1) {
+    if (!relevant[index].isFollowup) { baseIndex = index; break; }
+  }
+  if (baseIndex < 0) return 0;
+  return relevant.slice(baseIndex + 1).filter((message) => message.isFollowup).length;
 }
 
 export function isStageQuestionLimitReached(messages, stage, limit) {
@@ -143,6 +159,21 @@ export function answersPreviousMentorQuestion(question, previousAssistantMessage
   const explicitlyResponding = /(아니|이전에|앞서|방금|니가|네가|질문에\s*답|답한\s*거|물어본\s*거)/.test(answer);
   const givesResearchAnswer = /(나는|저는|우리는|저희는|보고\s*싶|생각하|정하지\s*않|확정하지\s*않|제안하|비교하|선택하|고르|먼저\s*.+(?:보고|살펴|생각)|(?:하려고|하고\s*싶|할\s*예정)|\b[A-Z가-힣]{2,}(?:성|도|율|량|균열|유연성|방수성))/i.test(answer);
   return explicitlyResponding || givesResearchAnswer;
+}
+
+export function identifyHistoricalFollowups(messages) {
+  let previousAssistant = '';
+  return (Array.isArray(messages) ? messages : []).map((message) => {
+    if (message.role === 'assistant') {
+      previousAssistant = String(message.content || '');
+      return { ...message };
+    }
+    if (message.role !== 'user') return { ...message };
+    const isFollowup = typeof message.isFollowup === 'boolean'
+      ? message.isFollowup
+      : answersPreviousMentorQuestion(message.content, previousAssistant);
+    return { ...message, isFollowup };
+  });
 }
 
 export function refusalReason(text) {
