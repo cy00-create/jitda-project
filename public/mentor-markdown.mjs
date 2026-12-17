@@ -21,6 +21,7 @@ export function normalizeMentorAnswerText(content) {
 
   // Recover paragraph boundaries if the model put headings, source labels, and
   // bullets on the same line instead of emitting Markdown newlines.
+  text = text.replace(/\s*(\[\[BOLD\]\]\[\[RED\]\]※ 연구 윤리 안내 ※\[\[\/RED\]\]\[\[\/BOLD\]\])/g, '\n\n$1\n\n');
   text = text.replace(/\s*(\[\[BOLD\]\]연구\s*윤리\s*안내\[\[\/BOLD\]\])/g, '\n\n$1\n\n');
   text = text.replace(/(\[\[BOLD\]\]연구\s*윤리\s*안내\[\[\/BOLD\]\])\s*(?=\[\[BOLD\]\]\[\[RED\]\])/g, '$1\n\n');
   text = text.replace(/\s*(\[\[BOLD\]\]\d+\.\s*20\d{2}년?\s*[·•-]\s*[^\[\n]+?\[\[\/BOLD\]\])/g, '\n\n$1\n\n');

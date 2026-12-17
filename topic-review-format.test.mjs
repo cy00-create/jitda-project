@@ -209,11 +209,14 @@ test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대�
   const answer = ensureScienceFairEthicsLead('채민 학생, 먼저 연구윤리 안내를 드립니다. 이미 공개된 유사 작품을 그대로 복제하여 자신의 연구로 제출하는 것은 연구윤리 위반입니다. 전국과학전람회 규정상 출품 제외 또는 입상 취소 대상입니다. **참고 작품**을 확인해 주세요. [1] 전분 필름 제목', '이채민');
   assert.match(answer, /^이채민 학생,/);
   assert.ok(answer.indexOf('[[BOLD]]') < answer.indexOf('참고 작품'));
-  assert.match(answer, /※ 연구 윤리 안내 ※\n\n이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구 윤리 위반입니다\./);
+  assert.match(answer, /\[\[BOLD\]\]\[\[RED\]\]※ 연구 윤리 안내 ※\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구 윤리 위반입니다\./);
   assert.doesNotMatch(answer, /전국과학전람회 규정|입상 취소|출품 제외|\*\*/);
   assert.match(answer, /\[\[BOLD\]\]참고 작품\[\[\/BOLD\]\]/);
   assert.ok(answer.indexOf('※ 연구 윤리 안내 ※') < answer.indexOf('[1] 전분 필름 제목'));
-  assert.doesNotMatch(answer, /\[\[RED\]\]/);
+  assert.match(answer, /\[\[BOLD\]\]\[\[RED\]\][\s\S]*여러분만의 탐구 과정과 결과를 담아 작성해야 합니다\./);
+  const renderedEthics = answer.split('\n').map((line) => formatMentorInline(line)).join('\n');
+  assert.match(renderedEthics, /<strong><strong class="mentor-critical-warning">※ 연구 윤리 안내 ※<\/strong><\/strong>/);
+  assert.match(renderedEthics, /<strong><strong class="mentor-critical-warning">이미 공개된 작품을 그대로 복제/);
   assert.doesNotMatch(stripMarkdownEmphasisArtifacts('핵심 **문장** 강조'), /\*\*/);
   assert.match(answer, /선행 연구나 참고 자료를 활용할 때는 반드시 정확한 출처를 밝히고, 여러분만의 탐구 과정과 결과를 담아 작성해야 합니다\./);
 });
@@ -227,8 +230,10 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   const rendered = formatMentorInline(normalizeMentorAnswerText(answer));
   assert.match(answer, /^이채민 학생,/);
   assert.ok(answer.indexOf('※ 연구 윤리 안내 ※') < answer.indexOf('쌀필름을 활용한 캡슐피막'));
-  assert.match(answer, /\n\n※ 연구 윤리 안내 ※\n\n이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구 윤리 위반입니다\./);
-  assert.match(answer, /여러분만의 탐구 과정과 결과를 담아 작성해야 합니다\.\n\n\*\*1\. 2020년/);
+  assert.match(answer, /\n\n\[\[BOLD\]\]\[\[RED\]\]※ 연구 윤리 안내 ※\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]\[\[RED\]\]이미 공개된 작품/);
+  assert.match(answer, /여러분만의 탐구 과정과 결과를 담아 작성해야 합니다\.\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\*\*1\. 2020년/);
+  assert.match(rendered, /<strong><strong class="mentor-critical-warning">※ 연구 윤리 안내 ※<\/strong><\/strong>/);
+  assert.match(rendered, /<strong><strong class="mentor-critical-warning">이미 공개된 작품을 그대로 복제/);
   assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
   assert.equal((rendered.match(/target="_blank"/g) || []).length, 3);
   assert.doesNotMatch(rendered, /\*\*/);
@@ -241,7 +246,7 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   assert.match(answer, /• 연구 설명: 전분 종류별 물성을 살펴봤어요\./);
   assert.match(answer, /찾아봤어요\./);
   assert.doesNotMatch(answer, /\n\n원문:/);
-  assert.match(answer, /이채민 학생,[\s\S]*?\n\n※ 연구 윤리 안내 ※\n\n이미 공개된 작품을 그대로 복제/);
+  assert.match(answer, /이채민 학생,[\s\S]*?\n\n\[\[BOLD\]\]\[\[RED\]\]※ 연구 윤리 안내 ※/);
   assert.match(answer, /여러분만의 탐구 과정과 결과를 담아 작성해야 합니다\.[\s\S]*?\n\n\*\*1\. 2020년/);
 });
 
@@ -367,7 +372,7 @@ test('원문 앞 점 표시를 통일하고 원문 라벨을 점과 같은 줄�
 });
 
 test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단계 안전 안내를 제외한다', () => {
-  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /‘※ 연구 윤리 안내 ※’를 독립된 줄에 두고 작품 목록보다 먼저/);
+  assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /연구 윤리 안내 제목.*굵고 붉게 표시합니다/);
   assert.doesNotMatch(SCIENCE_FAIR_ANSWER_FORMAT, /안전사고|대회 규정|입상 자격|출품 제외/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /각 작품 선택 버튼은 작품 제목을 표시/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /선택한 작품 한 편과 학생의 기존 주제를 연결/);
@@ -433,11 +438,11 @@ test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 �
 });
 
 test('연구윤리와 각 작품 소개는 빈 줄로 분리하고 문구 제거기가 줄바꿈을 보존한다', () => {
-  const source = '이채민 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다. [[BOLD]]연구윤리 안내[[/BOLD]] [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]] [[BOLD]]1. 2025년 · 화학 · 우수상[[/BOLD]] 전분 종류에 따른 흡착 필름 연구 원문: [작품 원문](https://www.science.go.kr/example) [[BOLD]]2. 2020년 · 산업및에너지 · 우수상[[/BOLD]] 쌀필름 캡슐피막 연구';
+  const source = '이채민 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다. [[BOLD]][[RED]]※ 연구 윤리 안내 ※[[/RED]][[/BOLD]] [[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구 윤리 위반입니다. 선행 연구나 참고 자료를 활용할 때는 반드시 정확한 출처를 밝히고, 여러분만의 탐구 과정과 결과를 담아 작성해야 합니다.[[/RED]][[/BOLD]] [[BOLD]]1. 2025년 · 화학 · 우수상[[/BOLD]] 전분 종류에 따른 흡착 필름 연구 원문: [작품 원문](https://www.science.go.kr/example) [[BOLD]]2. 2020년 · 산업및에너지 · 우수상[[/BOLD]] 쌀필름 캡슐피막 연구';
   const cleaned = removeOptionalAttachmentDisclosure(source);
   const normalized = normalizeMentorAnswerText(cleaned);
-  assert.match(normalized, /찾아보았습니다\.\n\n\[\[BOLD\]\]연구윤리 안내/);
-  assert.match(normalized, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2025년 · 화학 · 우수상/);
+  assert.match(normalized, /찾아보았습니다\.\n\n\[\[BOLD\]\]\[\[RED\]\]※ 연구 윤리 안내 ※/);
+  assert.match(normalized, /작성해야 합니다\.[\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2025년 · 화학 · 우수상/);
   assert.match(normalized, /흡착 필름 연구\n• 원문:/);
   assert.match(normalized, /\n\n\[\[BOLD\]\]2\. 2020년 · 산업및에너지 · 우수상/);
   assert.doesNotMatch(cleaned, /첨부.*(?:없|비어).*반영하지 못/);
