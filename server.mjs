@@ -1460,12 +1460,13 @@ async function handleStudentChat(req, res, user) {
   const stageUsage = countQuestionsForStage(teamMessages(team.id), quotaStage);
   const previousAssistant = teamMessages(team.id).filter((message) => message.role === 'assistant').at(-1);
   const awaitingStudentReply = isAwaitingStudentReply(previousAssistant);
+  const answersPendingQuestion = answersPreviousMentorQuestion(body.content.trim(), previousAssistant?.content || '', awaitingStudentReply);
   const difficultyFollowup = isDifficultyFollowup(body.content.trim(), previousAssistant?.content || '');
   const difficultyDisclosure = difficultyFollowup || hasSpecificDifficultyReason(body.content.trim());
   const needsDifficultyClarification = isVagueDifficultyMessage(body.content.trim()) && !difficultyFollowup;
   const scienceFairReferenceRequest = quotaStage === '연구 주제 탐색' && wantsScienceFairReferences(body.content.trim(), previousAssistant?.content || '');
   const topicLearningRecommendation = isTopicLearningRecommendation(body.content.trim(), quotaStage, team.topic || '');
-  const isFollowup = scienceFairReferenceRequest || difficultyDisclosure || isAIProposedDirectionFollowup(body.content.trim(), previousAssistant?.content || '') || answersPreviousMentorQuestion(body.content.trim(), previousAssistant?.content || '', awaitingStudentReply);
+  const isFollowup = scienceFairReferenceRequest || difficultyDisclosure || isAIProposedDirectionFollowup(body.content.trim(), previousAssistant?.content || '') || answersPendingQuestion;
   const scienceFairReferences = scienceFairReferenceRequest ? await fetchScienceFairReferences(team.topic) : [];
   const scienceFairReferenceContext = scienceFairReferenceRequest ? formatScienceFairReferenceContext(scienceFairReferences) : '';
   const incomingAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
@@ -1555,7 +1556,8 @@ async function handleStudentChat(req, res, user) {
     ? `\n\n[학생이 동의한 전국과학전람회 선행작 탐색 결과]\n${formatScienceFairReferenceContext(scienceFairReferences)}\n\n실제 검색 결과에서 주제와 가까운 작품 1~3건만 제목·연도·분야·상세 페이지의 요약에 근거해 짧게 소개하고 공식 링크를 붙이세요. 첨부 원문을 읽지 못했으면 읽었다고 말하지 마세요. 기존 작품을 그대로 복제·재현해 자신의 연구로 제출하는 것은 연구윤리 위반이며, 이미 공개된 유사 작품은 대회 규칙상 출품할 수 없고 입상 제외·취소 대상이 될 수 있다고 명확히 말하세요. 대신 학생 스스로 새 연구 질문을 만들 방향과 일반 고등학교에서 수행 가능한 수준으로 조정하는 두 방향을 간결히 설명하세요. 다음 행동은 아래 선택 버튼으로 제공하므로 본문에서 어느 쪽인지 다시 묻지 마세요. 세부 실험 절차는 작성하지 마세요.`
     : '';
   const difficultyFollowupInstruction = difficultyDisclosure ? `\n\n[학생이 어려운 이유를 구체적으로 알려준 후속 답변 — 이번 응답에만 적용]\n학생이 말한 어려움을 먼저 인정하고 공감한 뒤, 그 이유에 직접 맞는 작은 조언이나 다음 행동을 1~2개만 제안하세요. 이유를 이미 말했으니 같은 질문이나 일반적인 연구 단계 안내를 반복하지 마세요. 여전히 막연하다고 답했다면 부담을 낮춰 선택지를 2~3개로 좁혀 다시 물어보세요. 이 어려움 대화에 한해 고정 소제목 없이 자연스러운 대화체 2~4문장으로 답하고, 다른 답변 형식은 바꾸지 마세요.` : '';
-  const enrichedSystem = `${focusedSystem}${scienceFairReferenceInstruction}${difficultyFollowupInstruction}`;
+  const pendingQuestionInstruction = answersPendingQuestion ? `\n\n[직전 AI 질문에 대한 학생의 답변 — 반드시 맥락 이어가기]\n직전 AI 답변에는 학생에게 답을 요청하는 질문이 포함되어 있고, 이번 메시지는 그 질문에 대한 답변입니다. 질문 뒤에 설명 문장이 더 붙었더라도 학생의 답을 이어받으세요. 학생이 고른 관점이나 덧붙인 이유·경험을 먼저 짚고, 이를 현재 팀의 연구 주제와 연결해 다음에 생각할 한 단계만 제안하세요. 이미 받은 학생의 설명을 다시 요청하거나, 연구 자료가 없다는 공통 안내·주제 후보 재요청으로 되돌아가지 마세요. 무관한 새 요청이라고 단정하지 말고 앞선 질문과 답변의 관계를 우선 적용하되, 확정되지 않은 연구 사실은 만들어내지 마세요. 기존에 지정된 답변 형식이 있다면 그대로 유지하세요.` : '';
+  const enrichedSystem = `${focusedSystem}${scienceFairReferenceInstruction}${difficultyFollowupInstruction}${pendingQuestionInstruction}`;
   if (!memoryEnabled) team.researchMemory = originalResearchMemory;
   try {
     let mentorPayload;

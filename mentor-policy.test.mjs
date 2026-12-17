@@ -124,6 +124,25 @@ test('학생 답변을 기다리지 않는 일반 답변에는 unrelated 질문�
   assert.equal(answersPreviousMentorQuestion('참고문헌 논문을 찾아줘', previousAssistant.content, false), false);
 });
 
+test('질문 뒤에 설명 문장이 이어지고 대기 표시가 false로 저장된 답변도 실제 요청을 찾아 후속 맥락으로 연결한다', () => {
+  const previousAssistant = {
+    role: 'assistant',
+    awaitingStudentReply: false,
+    content: '이채민 학생이 지금 확인하고 싶은 것은 멀칭 비닐을 대체할 때 전분 필름의 어떤 특성이 핵심인가인 것 같습니다. 다음으로는 이채민 학생이 생각하는 멀칭 비닐의 주된 역할이 무엇인지, 그리고 전분 필름에서 특히 어떤 성질을 먼저 비교해 보고 싶은지 알려 주시면 좋겠습니다. 그러면 작품에서 본 이중층 접근과 우리 팀 주제를 연결해 연구 질문과 비교 기준을 더 구체적으로 다듬을 수 있습니다.'
+  };
+  const studentAnswer = '어쨌든 친환경, 자연분해라는 특성이 전분필름이 플라스틱을 대체하는 핵심이 되어야겠네. 쓰긴 써야 하는데 환경 오염이 되는 플라스틱! 그럼 나는 해양 오염 관점에서 생각해 볼래. 바다에 플라스틱이 떠다니는데 자외선에 의해 분해되어 미세 플라스틱이 되고, 이걸 어류들이 섭취하고 먹이사슬에 의해 누적되어 사람에게 영향을 미친다는 기사를 본 기억이 있어.';
+
+  assert.equal(isAwaitingStudentReply(previousAssistant), true);
+  assert.equal(answersPreviousMentorQuestion(studentAnswer, previousAssistant.content, isAwaitingStudentReply(previousAssistant)), true);
+  assert.equal(answersPreviousMentorQuestion('그런데 논문 검색해 줘.', previousAssistant.content, isAwaitingStudentReply(previousAssistant)), false);
+
+  const restoredHistory = identifyHistoricalFollowups([
+    previousAssistant,
+    { role: 'user', content: studentAnswer, isFollowup: undefined }
+  ]);
+  assert.equal(restoredHistory[1].isFollowup, true);
+});
+
 test('미분류된 팀의 등록 주제는 연구 주제 탐색 단계로 표시한다', () => {
   const stages = ['연구 주제 탐색', '연구 계획 수립', '연구 수행', '결과 분석 및 해석', '보고서 작성'];
   assert.equal(resolveResearchStage('단계 확인 중', true, stages), '연구 주제 탐색');

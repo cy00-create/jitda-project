@@ -917,7 +917,8 @@ Deno.serve(async (request: Request) => {
     const needsDifficultyClarification = isVagueDifficultyMessage(content) && !difficultyFollowup;
     const scienceFairReferenceRequest = stage === '연구 주제 탐색' && !scienceFairDeclined && (['explore', 'select'].includes(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
     const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
-    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || difficultyDisclosure || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '', awaitingStudentReply);
+    const answersPendingQuestion = answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '', awaitingStudentReply);
+    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || difficultyDisclosure || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPendingQuestion;
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -1001,7 +1002,10 @@ Deno.serve(async (request: Request) => {
       const difficultyFollowupInstruction = difficultyDisclosure
         ? `\n\n[학생이 어려운 이유를 구체적으로 알려준 후속 답변 — 이번 응답에만 적용]\n학생은 방금 어떤 점이 어려운지 답했습니다. 먼저 그 이유를 짧게 인정하고 공감한 뒤, 학생이 말한 어려움에 직접 맞는 작은 조언이나 다음 행동을 1~2개만 제안하세요. 예를 들어 개념이 어렵다면 쉬운 말로 한 단계씩 풀고, 자료 찾기가 어렵다면 검색 범위를 줄이는 법을, 변인 정하기가 어렵다면 이미 팀이 생각한 주제에서 선택 기준을 제안하세요. 이유를 이미 말했으니 같은 질문을 반복하거나 일반적인 연구 단계 안내로 되돌아가지 마세요. 여전히 막연하다고 답했다면 부담을 낮춰 선택지를 2~3개로 좁혀 다시 물어보세요. 이 어려움 대화에 한해 고정 소제목 형식 없이 자연스러운 대화체 2~4문장으로 답하고, 다른 답변 형식에는 영향을 주지 마세요.`
         : '';
-      const followupContextInstruction = `${baseFollowupContextInstruction}${difficultyFollowupInstruction}`;
+      const pendingQuestionInstruction = answersPendingQuestion
+        ? `\n\n[직전 AI 질문에 대한 학생의 답변 — 반드시 맥락 이어가기]\n직전 AI 답변에는 학생에게 답을 요청하는 질문이 포함되어 있고, 이번 메시지는 그 질문에 대한 답변입니다. 질문 뒤에 설명 문장이 더 붙었더라도 학생의 답을 이어받으세요. 학생이 고른 관점이나 덧붙인 이유·경험을 먼저 짚고, 이를 현재 팀의 연구 주제와 연결해 다음에 생각할 한 단계만 제안하세요. 이미 받은 학생의 설명을 다시 요청하거나, 연구 자료가 없다는 공통 안내·주제 후보 재요청으로 되돌아가지 마세요. 무관한 새 요청이라고 단정하지 말고 앞선 질문과 답변의 관계를 우선 적용하되, 확정되지 않은 연구 사실은 만들어내지 마세요. 기존에 지정된 답변 형식이 있다면 그대로 유지하세요.`
+        : '';
+      const followupContextInstruction = `${baseFollowupContextInstruction}${difficultyFollowupInstruction}${pendingQuestionInstruction}`;
       const topicLearningInstruction = topicLearningRecommendation
         ? `\n\n[주제 탐색용 학습 추천 요청 — 답변 가능]\n학생은 등록된 주제를 공부하기 위해 관련 자료 유형이나 공부할 내용을 추천해 달라고 했습니다. 이는 연구 수행·설계 대행이나 참고문헌 검색 대행이 아닙니다. 팀의 등록 주제와 대화를 맥락으로 삼아 관련 개념·기초 내용·비교 관점·안전하고 믿을 만한 자료 유형에서 3~5가지를 고르고, 왜 공부하면 도움이 되는지와 쉬운 학습 순서를 간략히 설명하세요. 가능하면 학생이 직접 찾아볼 검색어를 제시하되, 확인하지 않은 책·논문·URL을 꾸며내지 마세요. 학생에게 먼저 초안이나 자료를 올리라고 요구하지 마세요. 연구 주제 자체나 방법 전체를 대신 정하지 말고, 마지막에는 어떤 항목부터 더 알고 싶은지 한 가지 물어보세요.`
         : '';

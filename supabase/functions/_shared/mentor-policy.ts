@@ -68,13 +68,25 @@ export function isTopicLearningRecommendation(question: string, stage: string, r
 }
 
 const mentorQuestionStopWords = new Set(['학생', '저희', '우리', '팀', '주제', '연구', '먼저', '어떤', '무엇', '어디', '알려', '주세요', '알려주세요', '볼지', '볼까요', '싶은', '싶어요', '좋은', '좋아요', '가장', '중', '부분', '점', '생각', '선택', '방법', '내용', '함께', '같이', '답', '어려운', '힘든', '막막한']);
+const mentorQuestionFragmentStopWords = new Set(['에서', '에게', '으로', '부터', '까지', '처럼', '보다', '하고', '하는', '하면', '해서', '하여', '되는', '있다', '없다', '것이', '것은', '거의', '먼저', '어떤', '무엇', '어디', '주세요', '알려', '학생', '우리', '저희', '팀원', '그리고', '그러면', '그래서']);
 
 function mentorQuestionKeywords(value: string) {
   return String(value || '').toLocaleLowerCase()
     .replace(/[^가-힣a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .map((word) => word.replace(/(?:에서는|에게는|으로는|까지는|부터는|이라면|라면|하고는|으로|에서|에게|부터|까지|처럼|보다|하고|랑|은|는|이|가|을|를|에|로|도|만|의)$/u, ''))
-    .filter((word) => word.length >= 2 && !mentorQuestionStopWords.has(word));
+    .filter((word) => word.length >= 2 && !mentorQuestionStopWords.has(word))
+    .flatMap((word) => {
+      if (!/^[가-힣]+$/u.test(word) || word.length < 4) return [word];
+      const fragments: string[] = [];
+      for (let size = 2; size <= Math.min(6, word.length); size += 1) {
+        for (let start = 0; start + size <= word.length; start += 1) {
+          const fragment = word.slice(start, start + size);
+          if (!mentorQuestionFragmentStopWords.has(fragment)) fragments.push(fragment);
+        }
+      }
+      return [word, ...fragments];
+    });
 }
 
 function hasSharedMentorQuestionKeyword(answer: string, previous: string) {
@@ -85,11 +97,11 @@ function hasSharedMentorQuestionKeyword(answer: string, previous: string) {
 export function isAwaitingStudentReply(message: any) {
   const content = String(message?.content || '').trim();
   if (!content) return false;
-  if (typeof message?.awaitingStudentReply === 'boolean') return message.awaitingStudentReply;
-  if (typeof message?.metadata?.awaitingStudentReply === 'boolean') return message.metadata.awaitingStudentReply;
-  const lastSentence = content.split(/(?<=[.!?。！？])\s+/).at(-1) || content;
-  return /(?:알려\s*주세요|알려주실래요|골라\s*주세요|선택해\s*주세요|말씀해\s*주세요|공유해\s*주세요|적어\s*주세요|가능할까요|어떨까요|무엇인가요|무엇일까요|어떤가요|어디인가요|궁금하신가요|더\s*원하시나요)[.!?。！？]*$/u.test(lastSentence)
-    || /[?？]\s*$/.test(lastSentence);
+  if (message?.awaitingStudentReply === true || message?.metadata?.awaitingStudentReply === true) return true;
+  const recentSentences = content.split(/(?<=[.!?。！？])\s+|\n+/).slice(-4).join(' ');
+  return /[?？]/u.test(recentSentences)
+    || /(?:알려|말씀해|골라|선택해|공유해|적어).{0,24}(?:주세요|주시면|주실래요|주시면\s*좋겠습니다)|(?:어떤|무엇을|무엇이|어디를|어느\s*쪽을).{0,48}(?:알려|말씀|고르|선택|공유|적어)/u.test(recentSentences)
+    || /(?:궁금하신가요|더\s*원하시나요|먼저\s*보고\s*싶은가요|먼저\s*살펴보고\s*싶은가요)[.!?。！？]*$/u.test(recentSentences.trim());
 }
 
 export function answersPreviousMentorQuestion(question: string, previousAssistantMessage: string, awaitingStudentReply = false) {
@@ -97,7 +109,7 @@ export function answersPreviousMentorQuestion(question: string, previousAssistan
   const previous = String(previousAssistantMessage || '').trim();
   if (!answer || !previous) return false;
   if (isDifficultyFollowup(answer, previous)) return true;
-  if (awaitingStudentReply && answer.length <= 180 && hasSharedMentorQuestionKeyword(answer, previous)) return true;
+  if (awaitingStudentReply && answer.length <= 600 && hasSharedMentorQuestionKeyword(answer, previous)) return true;
   const assistantAsked = /[?？]|(?:알려주시면|알려\s*주세요|생각해\s*보시겠어요|답해\s*주세요|공유해\s*주세요|적어\s*주세요|말씀해\s*주세요)/.test(previous);
   if (!assistantAsked) return false;
   if (hasSharedMentorQuestionKeyword(answer, previous)) return true;
