@@ -7,8 +7,12 @@ import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
   countQuestionsForStage,
+  difficultyClarificationReply,
+  hasSpecificDifficultyReason,
   identifyHistoricalFollowups,
+  isDifficultyFollowup,
   isTopicLearningRecommendation,
+  isVagueDifficultyMessage,
   fixedRefusal,
   answersPreviousMentorQuestion,
   isOutOfScopeResearchRequest,
@@ -905,9 +909,12 @@ Deno.serve(async (request: Request) => {
     const scienceFairConsent = ['explore', 'select', 'decline'].includes(body.scienceFairConsent) ? body.scienceFairConsent : '';
     const scienceFairDeclined = stage === '연구 주제 탐색' && scienceFairConsent === 'decline';
     const scienceFairSelectedTitle = String(body.scienceFairSelectedTitle || '').trim();
+    const difficultyFollowup = isDifficultyFollowup(content, latestAssistantMessage?.content || '');
+    const difficultyDisclosure = difficultyFollowup || hasSpecificDifficultyReason(content);
+    const needsDifficultyClarification = isVagueDifficultyMessage(content) && !difficultyFollowup;
     const scienceFairReferenceRequest = stage === '연구 주제 탐색' && !scienceFairDeclined && (['explore', 'select'].includes(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
     const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
-    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
+    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || difficultyDisclosure || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -918,7 +925,7 @@ Deno.serve(async (request: Request) => {
     const researchWork = [...priorWork, ...currentAttachmentWork];
     const outOfScope = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && isOutOfScopeResearchRequest(content, researchWork);
     const needsContext = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && needsTeamResearchContext(content, researchWork);
-    const guidanceOnly = outOfScope || needsContext;
+    const guidanceOnly = outOfScope || needsContext || needsDifficultyClarification;
     const questionLimit = Math.max(0, Number(projectSettings.questionLimit) || 0);
     const usedQuestions = counted.filter((message) => message.role === 'user' && !message.contextGate && !message.isFollowup).length;
     const followupLimit = Math.max(0, Number(projectSettings.followupLimit) || 0);
@@ -944,7 +951,7 @@ Deno.serve(async (request: Request) => {
     const now = new Date().toISOString();
     const userMessageId = crypto.randomUUID();
     const conversationId = `${team.id}-team-chat`;
-    const userMeta = { authorName: displayName, studentNumber, conversationId, attachments: uploaded, quotaStage: stage, stageKeys: [stage], contextGate: guidanceOnly, isFollowup: directAnswerToMentor, authorMemberId: member.id };
+    const userMeta = { authorName: displayName, studentNumber, conversationId, attachments: uploaded, quotaStage: stage, stageKeys: [stage], contextGate: guidanceOnly, difficultyClarification: needsDifficultyClarification, isFollowup: directAnswerToMentor, authorMemberId: member.id };
     const { error: userInsertError } = await service.from('messages').insert({ id: userMessageId, team_id: team.id, author_id: user.id, role: 'user', content, metadata: userMeta, created_at: now });
     if (userInsertError) return fail(400, '질문을 저장하지 못했습니다. 다시 시도해 주세요.');
     savedQuestionId = userMessageId;
@@ -952,12 +959,13 @@ Deno.serve(async (request: Request) => {
 
     let answer = '';
     let understandingLevel = '확인 중';
-    let coachingStep = '학생이 직접 작성한 연구 내용과 다음 행동을 확인합니다.';
+    let coachingStep = needsDifficultyClarification ? '어려운 이유를 듣고 그 부분에 맞춰 함께 풀어갑니다.' : '학생이 직접 작성한 연구 내용과 다음 행동을 확인합니다.';
     let contextGate = guidanceOnly || isUnsafe;
     let scienceFairReferences: any[] = [];
     let scienceFairRewriteItems: any[] = [];
     const topicReviewRequest = isTopicReviewRequest(stage, content);
     if (isUnsafe) answer = fixedRefusal;
+    else if (needsDifficultyClarification) answer = difficultyClarificationReply(displayName);
     else if (scienceFairDeclined) answer = scienceFairDeclinedReply(displayName);
     else if (outOfScope && !topicReviewRequest) answer = conciseOutOfScopeResponse(content, { stage, topic: team.topic });
     else if (needsContext && !topicReviewRequest) answer = researchContextGuidance(content, { stage, topic: team.topic });
@@ -984,9 +992,13 @@ Deno.serve(async (request: Request) => {
             ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE}\n학생이 직접 보낸 예시가 형식과 내용의 구체성을 정합니다. 이중층 구성처럼 선택 작품에 실제로 나온 특징을 근거로 새 연구 질문을 만들고, 일반고 발전안은 그 질문을 학교 환경에서 실행할 방법으로 구체화하세요. 키워드만 언급한 일반 피드백, 질문이나 발전안의 단순 반복, 별도 질문 없이 끝나는 짧은 요약은 하지 마세요.`
           : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고, 제공된 작품 자료를 바탕으로 다음 JSON 객체 하나만 반환하세요. 설명은 공식 원문을 복사하지 말고 고등학교 1~2학년이 이해할 쉬운 표현으로 짧게 바꾸어 씁니다. 말투는 학생에게 직접 설명하는 자연스러운 해요체로 통일하고, ‘연구입니다/비교하였다/살폈습니다’처럼 딱딱한 보고서체 대신 ‘연구예요/비교했어요/살펴봤어요’처럼 대화하듯 씁니다. 각 작품마다 왜 학생 팀의 등록 주제 「${team.topic}」와 닮았는지 한 문장으로 비교합니다. 작품 제목은 입력된 제목을 그대로 유지하며, 자료에 없는 사실은 추가하지 않습니다. 제목에는 ** 기호를 출력하지 않습니다. Markdown·코드펜스·설명 문장을 JSON 앞뒤에 붙이지 않습니다. 형식: {"works":[{"title":"검색 결과의 정확한 작품 제목","plainSummary":"고1~2 학생에게 자연스러운 해요체로 공식 요약을 풀어쓴 1~2문장","similarityReason":"학생 등록 주제와 실제로 겹치는 소재·재료·기능·비교 성질을 같은 해요체로 설명한 한 문장"}]}. 검색 결과가 적으면 받은 작품만 반환합니다.`
         : '';
-      const followupContextInstruction = directAnswerToMentor
+      const baseFollowupContextInstruction = directAnswerToMentor
         ? `\n\n[대화 이어가기] 학생의 이번 메시지는 직전 AI가 던진 확인 질문에 대한 답이거나, AI가 먼저 제안한 선택지·참고자료·발전 방향을 학생이 골라 이어가는 후속 질문입니다. AI의 제안을 실제로 설명하고 실행해 답하세요. 이미 제시한 선택을 다시 물어보거나, 그 제안에 답하는 데 학생이 먼저 별도의 연구 초안·자료를 제출해야 한다고 요구하지 마세요. 대화 기록과 학생이 고른 방향을 연구 맥락으로 인정하고, 확인되지 않은 결과만 지어내지 않으면 학생의 질문에 직접 답하세요. 일반 맥락 안내나 주제 후보 재요청으로 되돌리지 마세요.`
         : '';
+      const difficultyFollowupInstruction = difficultyDisclosure
+        ? `\n\n[학생이 어려운 이유를 구체적으로 알려준 후속 답변 — 이번 응답에만 적용]\n학생은 방금 어떤 점이 어려운지 답했습니다. 먼저 그 이유를 짧게 인정하고 공감한 뒤, 학생이 말한 어려움에 직접 맞는 작은 조언이나 다음 행동을 1~2개만 제안하세요. 예를 들어 개념이 어렵다면 쉬운 말로 한 단계씩 풀고, 자료 찾기가 어렵다면 검색 범위를 줄이는 법을, 변인 정하기가 어렵다면 이미 팀이 생각한 주제에서 선택 기준을 제안하세요. 이유를 이미 말했으니 같은 질문을 반복하거나 일반적인 연구 단계 안내로 되돌아가지 마세요. 여전히 막연하다고 답했다면 부담을 낮춰 선택지를 2~3개로 좁혀 다시 물어보세요. 이 어려움 대화에 한해 고정 소제목 형식 없이 자연스러운 대화체 2~4문장으로 답하고, 다른 답변 형식에는 영향을 주지 마세요.`
+        : '';
+      const followupContextInstruction = `${baseFollowupContextInstruction}${difficultyFollowupInstruction}`;
       const topicLearningInstruction = topicLearningRecommendation
         ? `\n\n[주제 탐색용 학습 추천 요청 — 답변 가능]\n학생은 등록된 주제를 공부하기 위해 관련 자료 유형이나 공부할 내용을 추천해 달라고 했습니다. 이는 연구 수행·설계 대행이나 참고문헌 검색 대행이 아닙니다. 팀의 등록 주제와 대화를 맥락으로 삼아 관련 개념·기초 내용·비교 관점·안전하고 믿을 만한 자료 유형에서 3~5가지를 고르고, 왜 공부하면 도움이 되는지와 쉬운 학습 순서를 간략히 설명하세요. 가능하면 학생이 직접 찾아볼 검색어를 제시하되, 확인하지 않은 책·논문·URL을 꾸며내지 마세요. 학생에게 먼저 초안이나 자료를 올리라고 요구하지 마세요. 연구 주제 자체나 방법 전체를 대신 정하지 말고, 마지막에는 어떤 항목부터 더 알고 싶은지 한 가지 물어보세요.`
         : '';
@@ -1041,7 +1053,7 @@ ${extraMaterialText || '추가 자료 없음'}
     const assistantMessageId = crypto.randomUUID();
     const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest && scienceFairConsent === 'select' ? '' : scienceFairReferenceRequest && scienceFairReferences.length ? 'select' : '';
     const safeScienceFairReferences = scienceFairOptions === 'select' ? scienceFairReferences.map((item) => ({ title: item.title, year: item.year, field: item.field, award: item.award, url: item.url })) : [];
-    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
+    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, difficultyClarification: needsDifficultyClarification, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
     if (answerInsertError) return fail(500, 'AI 답변을 팀 기록에 저장하지 못했습니다. 같은 질문은 다시 보내지 말고 교사에게 알려 주세요.');
     answerSaved = true;
@@ -1050,7 +1062,7 @@ ${extraMaterialText || '추가 자료 없음'}
     const stageCount = countQuestionsForStage([...counted, { role: 'user', quotaStage: stage, stageKeys: [stage], contextGate, isFollowup: directAnswerToMentor }], stage);
     const newUsage = (await service.from('messages').select('id, role, content, metadata, created_at').eq('team_id', team.id).eq('role', 'user')).data || [];
     return response(200, {
-      answer, messageId: assistantMessageId, userMessageId, authorName: displayName, attachments: uploaded,
+      answer, messageId: assistantMessageId, userMessageId, authorName: displayName, attachments: uploaded, difficultyClarification: needsDifficultyClarification,
       sources: [], understandingLevel, coachingStep, contextGate, stage: inferredStageState, isFollowup: directAnswerToMentor,
       quotaStage: stage, stageUsage: stageCount, stageLimit, scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null,
       questionCount: newUsage.filter((item: any) => !item.metadata?.contextGate && !item.metadata?.isFollowup).length, questionLimit

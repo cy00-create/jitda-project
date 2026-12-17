@@ -4,6 +4,33 @@ export const fixedRefusal = '이 요청은 연구 지도 범위나 안전·개�
 export const attemptFirstPrompt = '팀에서 실제로 생각 중인 내용이나 관찰·자료를 한 가지 적고, 무엇이 궁금한지도 함께 알려주세요. 그 내용에 맞춰 연구 방법과 다음에 확인할 방향을 도와드릴게요.';
 export const outOfScopePrompt = '이 멘토는 팀 연구를 대신 수행하지 않고, 학생이 작성한 계획과 결과를 검토합니다. 참고문헌을 대신 검색해 드리지는 않아요. 팀 주제와 선정 이유로 핵심 검색어를 정해 자료를 찾아보고, 찾은 원문과 팀의 초안을 올려 주세요. 신뢰성·연구 관련성·보완할 점을 함께 살펴보겠습니다.';
 
+export function hasSpecificDifficultyReason(question) {
+  const value = String(question || '').trim();
+  if (!value || value.length > 140) return false;
+  const expressesDifficulty = /(어렵|힘들|막막|버겁|감이\s*안\s*잡|모르겠|못하겠|할\s*수\s*없)/i.test(value);
+  if (!expressesDifficulty) return false;
+  return /(?:왜냐하면|왜냐면|때문에|이유는|어려운\s*점은|힘든\s*점은|막막한\s*점은|(?:주제|개념|용어|자료|논문|선행연구|방법|변인|측정|실험|결과|분석|보고서|재료|장비|비용|시간|팀원|역할|계산|수학|그래프|표).{0,24}(?:어렵|힘들|막막|버겁|모르겠|못하겠|안\s*되|부족|없)|(?:어렵|힘들|막막|버겁|모르겠|못하겠).{0,24}(?:주제|개념|용어|자료|논문|선행연구|방법|변인|측정|실험|결과|분석|보고서|재료|장비|비용|시간|팀원|역할|계산|수학|그래프|표))/i.test(value);
+}
+
+export function isVagueDifficultyMessage(question) {
+  const value = String(question || '').trim();
+  if (!value || value.length > 140) return false;
+  const expressesDifficulty = /(어렵|힘들|막막|버겁|감이\s*안\s*잡|모르겠|못하겠|할\s*수\s*없)/i.test(value);
+  return expressesDifficulty && !hasSpecificDifficultyReason(value);
+}
+
+export function isDifficultyFollowup(question, previousAssistantMessage) {
+  const answer = String(question || '').trim();
+  const previous = String(previousAssistantMessage || '').trim();
+  const askedAboutDifficulty = /어떤\s*(?:점|부분|이유).{0,28}(?:어렵|힘들|막막|버겁)|(?:어렵|힘들|막막|버겁).{0,28}어떤\s*(?:점|부분|이유)|무엇이.{0,20}(?:어렵|힘들|막막|버겁)/i.test(previous);
+  return askedAboutDifficulty && answer.length >= 2;
+}
+
+export function difficultyClarificationReply(studentName = '') {
+  const name = String(studentName || '').trim();
+  return `${name ? `${name} 학생, ` : ''}어렵게 느껴지는군요. 어떤 점이 특히 막막한지 한 가지만 알려주실래요? 연구 주제나 개념 이해, 방법·변인 정하기, 자료 찾기, 결과 해석 중 어디가 가장 어려운가요? 말씀해 주시면 그 부분부터 같이 풀어볼게요.`;
+}
+
 const researchTaskPattern = /(변인|가설|연구|주제|실험|측정|표본|자료\s*분석|데이터|그래프|결과|결론|보고서|문헌|참고문헌|탐구|계획|방법|수행|오차|선행|과학적\s*원리|원리|개념)/i;
 const teamResearchCue = /(우리\s*팀|저희\s*팀|팀에서|팀은|우리\s*연구|저희\s*연구|실험\s*(?:주제|계획|결과|과정)|연구\s*(?:초안|계획|결과|자료|주제)|측정(?:했|해\s*봤|한\s*결과)|관찰(?:했|한\s*결과)|자료를\s*(?:모|정리|분석)|선행\s*연구|보고서\s*초안|가설은|연구\s*문제는)/i;
 const concreteResearchDetail = /(학교|교실|지역|토양|식물|새싹|발아|수분|온도|빛|시간|농도|질량|길이|높이|속도|측정|관찰|표본|자료|수치|결과|조건|대상|장소|실험|논문|선행|가설|변인|주제|재료|도구|방법|비교|지시약|천연|색\s*변화|열섬|A와\s*B|\d+\s*(?:회|개|명|시간|일|주|℃|g|ml|mL|cm|mm))/i;
@@ -164,6 +191,7 @@ export function answersPreviousMentorQuestion(question, previousAssistantMessage
   const answer = String(question || '').trim();
   const previous = String(previousAssistantMessage || '').trim();
   if (!answer || !previous) return false;
+  if (isDifficultyFollowup(answer, previous)) return true;
   const assistantAsked = /[?？]|(?:알려주시면|알려\s*주세요|생각해\s*보시겠어요|답해\s*주세요|공유해\s*주세요|적어\s*주세요|말씀해\s*주세요)/.test(previous);
   if (!assistantAsked) return false;
   const affirmativeChoice = /^(?:네|예|좋아요|좋아|그렇게|그 방향|둘 다|첫 번째|두 번째|현재 주제로)[,，\s]/i.test(answer);

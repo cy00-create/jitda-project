@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasTeamResearchContext, identifyHistoricalFollowups, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, hasTeamResearchContext, identifyHistoricalFollowups, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -84,6 +84,20 @@ test('학생이 AI의 점검 질문에 답하면 새 주제 요청으로 오인�
   assert.equal(answersPreviousMentorQuestion(correction, '주제 후보와 각각의 이유를 알려주시면 비교해 드릴게요.'), true);
   assert.equal(answersPreviousMentorQuestion('참고문헌 찾아줘.', previousAssistant), false);
   assert.equal(answersPreviousMentorQuestion(studentAnswer, '답변을 확인해 주세요.'), false);
+});
+
+test('막연히 어렵다는 말에는 구체적인 이유를 물으며 설명된 어려움에는 맥락 대화를 이어간다', () => {
+  const reasonQuestion = '민지 학생, 어떤 점이 특히 막막한지 한 가지만 알려주실래요? 연구 주제나 개념 이해, 방법·변인 정하기, 자료 찾기, 결과 해석 중 어디가 가장 어려운가요?';
+  assert.equal(isVagueDifficultyMessage('너무 어렵다.'), true);
+  assert.equal(isVagueDifficultyMessage('연구가 힘들고 막막해요.'), true);
+  assert.equal(isVagueDifficultyMessage('자료를 어디서 찾아야 할지 모르겠어.'), false);
+  assert.equal(isVagueDifficultyMessage('변인 정하기가 너무 어려워요.'), false);
+  assert.equal(hasSpecificDifficultyReason('자료를 어디서 찾아야 할지 모르겠어.'), true);
+  assert.equal(isDifficultyFollowup('논문 자료를 읽어도 용어가 어려워서 무슨 말인지 모르겠어요.', reasonQuestion), true);
+  assert.equal(isDifficultyFollowup('그냥 전체가 막막해요.', reasonQuestion), true);
+  assert.equal(answersPreviousMentorQuestion('자료 찾는 법을 모르겠어요.', reasonQuestion), true);
+  assert.match(difficultyClarificationReply('민지'), /어떤 점이 특히 막막한지 한 가지만/);
+  assert.match(difficultyClarificationReply('민지'), /말씀해 주시면 그 부분부터 같이 풀어볼게요/);
 });
 
 test('미분류된 팀의 등록 주제는 연구 주제 탐색 단계로 표시한다', () => {
