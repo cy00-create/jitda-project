@@ -981,7 +981,7 @@ Deno.serve(async (request: Request) => {
       }
       const scienceFairReferenceInstruction = scienceFairReferenceRequest
         ? scienceFairConsent === 'select'
-            ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE}\n학생이 직접 보낸 상세 예시와 지침이 이 선택 작품 답변의 우선 규칙입니다. 기존의 일반적·간략한 예시로 대체하지 말고, 해당 예시의 구체성·설명 깊이·네 소제목별 역할을 적용하세요. 단, 새 연구 질문과 발전 방향은 선택 작품의 확인된 내용에서 도출하고 표현만 팀 주제에 맞게 새로 구성하며 반복은 제거하세요.`
+            ? `\n\n[학생이 직접 선택한 출품작]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE}\n학생이 직접 보낸 예시가 형식과 내용의 구체성을 정합니다. 이중층 구성처럼 선택 작품에 실제로 나온 특징을 근거로 새 연구 질문을 만들고, 일반고 발전안은 그 질문을 학교 환경에서 실행할 방법으로 구체화하세요. 키워드만 언급한 일반 피드백, 질문이나 발전안의 단순 반복, 별도 질문 없이 끝나는 짧은 요약은 하지 마세요.`
           : `\n\n[학생이 동의한 관련 참고작 검색 결과]\n${scienceFairReferenceContext}\n\n${SCIENCE_FAIR_ANSWER_FORMAT}\n${SCIENCE_FAIR_REFERENCE_CHARTER}\n학생이 버튼을 눌러 검색에 명시적으로 동의했습니다. 다시 동의를 묻지 말고, 제공된 작품 자료를 바탕으로 다음 JSON 객체 하나만 반환하세요. 설명은 공식 원문을 복사하지 말고 고등학교 1~2학년이 이해할 쉬운 표현으로 짧게 바꾸어 씁니다. 각 작품마다 왜 학생 팀의 등록 주제 「${team.topic}」와 닮았는지 한 문장으로 비교합니다. 작품 제목은 입력된 제목을 그대로 유지하며, 자료에 없는 사실은 추가하지 않습니다. 제목에는 ** 기호를 출력하지 않습니다. Markdown·코드펜스·설명 문장을 JSON 앞뒤에 붙이지 않습니다. 형식: {"works":[{"title":"검색 결과의 정확한 작품 제목","plainSummary":"고1~2 학생이 이해할 수 있게 공식 요약을 풀어쓴 1~2문장","similarityReason":"학생 등록 주제와 실제로 겹치는 소재·재료·기능·비교 성질을 쉽게 설명한 한 문장"}]}. 검색 결과가 적으면 받은 작품만 반환합니다.`
         : '';
       const followupContextInstruction = directAnswerToMentor

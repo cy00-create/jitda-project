@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRUCTURED_ANSWER_FORMAT_RULES, TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_DEVELOPMENT_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 import { scienceFairOptionPrompts } from './public/science-fair-prompts.mjs';
@@ -164,7 +164,7 @@ test('전람회 상세 답변은 원래처럼 작품별 요약·원문 링크와
   assert.match(context, /원문: \[전분 종류에 따른 복합체 필름의 흡착 성능\]\(https:\/\/www\.science\.go\.kr/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /새롭게 생각해 볼 연구 방향/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /일반고에서 가능한 발전 방향/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /작품을 고른 뒤/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /선택한 작품 한 편과 학생의 기존 주제를 연결/);
 });
 
 test('실제 참고작 네 개를 목록으로 전달하고 선택된 제목 하나만 후속 분석에 연결한다', () => {
@@ -360,7 +360,7 @@ test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단�
   assert.ok(ethicsIndex >= 0 && listingIndex > ethicsIndex);
   assert.doesNotMatch(SCIENCE_FAIR_ANSWER_FORMAT, /안전사고|대회 규정|입상 자격|출품 제외/);
   assert.match(SCIENCE_FAIR_ANSWER_FORMAT, /각 작품 선택 버튼은 작품 제목을 표시/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /작품을 고른 뒤/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /선택한 작품 한 편과 학생의 기존 주제를 연결/);
 });
 
 test('선택 작품 후속 답변은 1~2문장 서론과 네 개의 고정 소제목을 사용한다', () => {
@@ -372,32 +372,34 @@ test('선택 작품 후속 답변은 1~2문장 서론과 네 개의 고정 소�
   ];
   for (const heading of headings) assert.ok(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE.includes(`**${heading}**`));
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /1~2문장/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /확인된 구체적인 재료·방법·기능/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /일반적인 질문은 내지 않습니다/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학교에서 탐구/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /같은 설명을 반복하지 않습니다/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /실제 확인된 작품 설명의 구체적 재료/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /원래 주제만 보고도 할 수 있는 일반 질문과 구분합니다/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /위 질문을 학교에서 탐구 가능한 수준으로 바꾸는 방법/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /서로 같은 내용을 반복하지 않습니다/);
 });
 
 test('사용자가 보낸 상세 샘플 원칙이 선택 작품 후속 답변 지침에 우선 반영된다', () => {
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /1~2문장/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /채민 학생, 전분 필름의 활용에 관심이 있으시군요/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /키토산과 카사바 전분/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 멀칭\s*필름/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /전분 필름 바깥에 다른 생분해성 재료층/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 생분해성 멀칭필름/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /다른 생분해성 재료층을 더하면 형태 유지/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /찢어짐 저항/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 아이디어는 유지하되/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /같은 설명을 반복하지 않습니다/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /일반적인 질문/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /전분 필름 바깥에 다른 생분해성 재료층을 더하면 형태 유지나 찢어짐 저항이 달라질까요\?/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이 질문이 선택작의 이중층 구성에서 나왔음/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /원래 주제만 보고도 할 수 있는 일반 질문과 구분합니다/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /바깥층 유무나 재료 종류 등 우선 한 가지 차이/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /형태 유지, 구부렸을 때의 느낌, 쉽게 찢어지는 정도/);
 });
 
 test('선택 작품 후속 형식은 학생 예시처럼 친근한 서론과 구체적인 발전 설명을 포함한다', () => {
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /채민 학생, 전분 필름의 활용에 관심이 있으시군요/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /키토산과 카사바 전분/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 멀칭\s*필름/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /전분 필름 바깥에 다른 생분해성 재료층/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 생분해성 멀칭필름/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /전분 필름 바깥에 다른 생분해성 재료/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /찢어짐 저항/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학교에서 구할 수 있는 재료/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /새 질문은 ‘무엇을 새로 알아볼지’/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학교에서 구할 수 있는 생분해성 재료/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /새롭게 생각해 볼 연구 방향/);
 });
 
 test('선택지 후속 응답에서 첨부가 없다는 불필요한 안내를 제거하고 실제 답변은 보존한다', () => {
