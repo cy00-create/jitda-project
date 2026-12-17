@@ -187,13 +187,15 @@ export function isStageQuestionLimitReached(messages, stage, limit) {
   return cap > 0 && countQuestionsForStage(messages, stage) >= cap;
 }
 
-export function answersPreviousMentorQuestion(question, previousAssistantMessage) {
+export function answersPreviousMentorQuestion(question, previousAssistantMessage, awaitingStudentReply = false) {
   const answer = String(question || '').trim();
   const previous = String(previousAssistantMessage || '').trim();
   if (!answer || !previous) return false;
   if (isDifficultyFollowup(answer, previous)) return true;
+  if (awaitingStudentReply && answer.length <= 180 && hasSharedMentorQuestionKeyword(answer, previous)) return true;
   const assistantAsked = /[?？]|(?:알려주시면|알려\s*주세요|생각해\s*보시겠어요|답해\s*주세요|공유해\s*주세요|적어\s*주세요|말씀해\s*주세요)/.test(previous);
   if (!assistantAsked) return false;
+  if (hasSharedMentorQuestionKeyword(answer, previous)) return true;
   const affirmativeChoice = /^(?:네|예|좋아요|좋아|그렇게|그 방향|둘 다|첫 번째|두 번째|현재 주제로)[,，\s]/i.test(answer);
   if (affirmativeChoice) return true;
   const explicitlyResponding = /(아니|이전에|앞서|방금|니가|네가|질문에\s*답|답한\s*거|물어본\s*거)/.test(answer);
@@ -205,17 +207,42 @@ export function answersPreviousMentorQuestion(question, previousAssistantMessage
   return givesResearchAnswer;
 }
 
+const mentorQuestionStopWords = new Set(['학생', '저희', '우리', '팀', '주제', '연구', '먼저', '어떤', '무엇', '어디', '알려', '주세요', '알려주세요', '볼지', '볼까요', '싶은', '싶어요', '좋은', '좋아요', '가장', '중', '부분', '점', '생각', '선택', '방법', '내용', '함께', '같이', '답', '어려운', '힘든', '막막한']);
+
+function mentorQuestionKeywords(value) {
+  return String(value || '').toLocaleLowerCase()
+    .replace(/[^가-힣a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map((word) => word.replace(/(?:에서는|에게는|으로는|까지는|부터는|이라면|라면|하고는|에서는|으로|에서|에게|부터|까지|처럼|보다|하고|랑|은|는|이|가|을|를|에|로|도|만|의)$/u, ''))
+    .filter((word) => word.length >= 2 && !mentorQuestionStopWords.has(word));
+}
+
+function hasSharedMentorQuestionKeyword(answer, previous) {
+  const answerKeywords = new Set(mentorQuestionKeywords(answer));
+  return mentorQuestionKeywords(previous).some((keyword) => answerKeywords.has(keyword));
+}
+
+export function isAwaitingStudentReply(message) {
+  const content = String(message?.content || '').trim();
+  if (!content) return false;
+  if (typeof message?.awaitingStudentReply === 'boolean') return message.awaitingStudentReply;
+  if (typeof message?.metadata?.awaitingStudentReply === 'boolean') return message.metadata.awaitingStudentReply;
+  const lastSentence = content.split(/(?<=[.!?。！？])\s+/).at(-1) || content;
+  return /(?:알려\s*주세요|알려주실래요|골라\s*주세요|선택해\s*주세요|말씀해\s*주세요|공유해\s*주세요|적어\s*주세요|가능할까요|어떨까요|무엇인가요|무엇일까요|어떤가요|어디인가요|궁금하신가요|더\s*원하시나요)[.!?。！？]*$/u.test(lastSentence)
+    || /[?？]\s*$/.test(lastSentence);
+}
+
 export function identifyHistoricalFollowups(messages) {
-  let previousAssistant = '';
+  let previousAssistant = null;
   return (Array.isArray(messages) ? messages : []).map((message) => {
     if (message.role === 'assistant') {
-      previousAssistant = String(message.content || '');
+      previousAssistant = message;
       return { ...message };
     }
     if (message.role !== 'user') return { ...message };
     const isFollowup = typeof message.isFollowup === 'boolean'
       ? message.isFollowup
-      : answersPreviousMentorQuestion(message.content, previousAssistant);
+      : answersPreviousMentorQuestion(message.content, previousAssistant?.content, isAwaitingStudentReply(previousAssistant));
     return { ...message, isFollowup };
   });
 }

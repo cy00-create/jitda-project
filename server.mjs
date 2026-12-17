@@ -7,7 +7,7 @@ import { inflateSync } from 'node:zlib';
 import { unzipSync } from 'fflate';
 import { jsonrepair } from 'jsonrepair';
 import { STRUCTURED_ANSWER_FORMAT_RULES } from './supabase/functions/_shared/topic-review-format.mjs';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, fixedRefusal, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, identifyHistoricalFollowups, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, outOfScopePrompt, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, fixedRefusal, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, identifyHistoricalFollowups, isAwaitingStudentReply, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, outOfScopePrompt, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 import { SCIENCE_FAIR_REFERENCE_CHARTER, fetchScienceFairReferences, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, removeScienceFairInvitation, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -1459,12 +1459,13 @@ async function handleStudentChat(req, res, user) {
   const stageLimit = Math.max(0, Number(project.settings.stageQuestionLimits?.[quotaStage]) || 0);
   const stageUsage = countQuestionsForStage(teamMessages(team.id), quotaStage);
   const previousAssistant = teamMessages(team.id).filter((message) => message.role === 'assistant').at(-1);
+  const awaitingStudentReply = isAwaitingStudentReply(previousAssistant);
   const difficultyFollowup = isDifficultyFollowup(body.content.trim(), previousAssistant?.content || '');
   const difficultyDisclosure = difficultyFollowup || hasSpecificDifficultyReason(body.content.trim());
   const needsDifficultyClarification = isVagueDifficultyMessage(body.content.trim()) && !difficultyFollowup;
   const scienceFairReferenceRequest = quotaStage === '연구 주제 탐색' && wantsScienceFairReferences(body.content.trim(), previousAssistant?.content || '');
   const topicLearningRecommendation = isTopicLearningRecommendation(body.content.trim(), quotaStage, team.topic || '');
-  const isFollowup = scienceFairReferenceRequest || difficultyDisclosure || isAIProposedDirectionFollowup(body.content.trim(), previousAssistant?.content || '') || answersPreviousMentorQuestion(body.content.trim(), previousAssistant?.content || '');
+  const isFollowup = scienceFairReferenceRequest || difficultyDisclosure || isAIProposedDirectionFollowup(body.content.trim(), previousAssistant?.content || '') || answersPreviousMentorQuestion(body.content.trim(), previousAssistant?.content || '', awaitingStudentReply);
   const scienceFairReferences = scienceFairReferenceRequest ? await fetchScienceFairReferences(team.topic) : [];
   const scienceFairReferenceContext = scienceFairReferenceRequest ? formatScienceFairReferenceContext(scienceFairReferences) : '';
   const incomingAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
@@ -1524,7 +1525,7 @@ async function handleStudentChat(req, res, user) {
       ? conciseOutOfScopeResponse(body.content, { stage: quotaStage, topic: team.topic })
       : researchContextGuidance(body.content, { stage: quotaStage, topic: team.topic });
     const coachingStep = needsDifficultyClarification ? '어려운 이유를 듣고 그 부분에 맞춰 함께 풀어갑니다.' : '학생이 직접 생각한 주제 후보·계획·관찰 자료를 공유하도록 안내합니다.';
-    const assistantMessage = { id: randomUUID(), projectId: project.id, classId: team.classId, teamId: team.id, studentId: null, role: 'assistant', authorId: 'mentor-coach', respondingToMemberId: author.id, replyToMessageId: userMessage.id, authorName: '탐구결 AI 멘토', content: gateResponse, attachments: [], sources: [], understandingLevel: '확인 중', coachingStep, contextGate: true, difficultyClarification: needsDifficultyClarification, conversationId, stageKeys: [quotaStage], createdAt: new Date().toISOString() };
+    const assistantMessage = { id: randomUUID(), projectId: project.id, classId: team.classId, teamId: team.id, studentId: null, role: 'assistant', authorId: 'mentor-coach', respondingToMemberId: author.id, replyToMessageId: userMessage.id, authorName: '탐구결 AI 멘토', content: gateResponse, attachments: [], sources: [], understandingLevel: '확인 중', coachingStep, contextGate: true, difficultyClarification: needsDifficultyClarification, awaitingStudentReply: isAwaitingStudentReply({ content: gateResponse }), conversationId, stageKeys: [quotaStage], createdAt: new Date().toISOString() };
     userMessage.contextGate = true;
     userMessage.difficultyClarification = needsDifficultyClarification;
     state.messages.push(assistantMessage);
@@ -1567,7 +1568,7 @@ async function handleStudentChat(req, res, user) {
      let answer = `${mentorPayload.answer}${usedSources.length ? `\n\n참고한 자료: ${usedSources.map((item) => `${item.documentName}${item.page ? ` · ${item.page}쪽` : item.section ? ` · ${item.section}` : ''}`).join(' · ')}` : ''}`;
      answer = removeScienceFairInvitation(answer);
      const scienceFairOptions = scienceFairReferenceRequest ? 'develop' : quotaStage === '연구 주제 탐색' && teamMessages(team.id).some((item) => item.role === 'assistant' && /주제의 적합한 점|\*\*적합한 점\*\*/.test(item.content)) ? 'explore' : '';
-     const assistantMessage = { id: randomUUID(), projectId: project.id, classId: user.classId, teamId: team.id, studentId: null, role: 'assistant', authorId: 'mentor-coach', respondingToMemberId: author.id, replyToMessageId: userMessage.id, authorName: '탐구결 AI 멘토', content: answer, attachments: [], sources: usedSources, understandingLevel: mentorPayload.understandingLevel, coachingStep: mentorPayload.coachingStep, safetyOutcome: unsafe || '', scienceFairOptions, conversationId: userMessage.conversationId, stageKeys: [], createdAt: new Date().toISOString() };
+      const assistantMessage = { id: randomUUID(), projectId: project.id, classId: user.classId, teamId: team.id, studentId: null, role: 'assistant', authorId: 'mentor-coach', respondingToMemberId: author.id, replyToMessageId: userMessage.id, authorName: '탐구결 AI 멘토', content: answer, attachments: [], sources: usedSources, understandingLevel: mentorPayload.understandingLevel, coachingStep: mentorPayload.coachingStep, safetyOutcome: unsafe || '', scienceFairOptions, awaitingStudentReply: isAwaitingStudentReply({ content: answer }), conversationId: userMessage.conversationId, stageKeys: [], createdAt: new Date().toISOString() };
     userMessage.retrievedEvidence = retrieved.map(({ reference, sourceKind, sourceId, documentName, page, section }) => ({ reference, sourceKind, sourceId, documentName, page, section }));
     state.messages.push(assistantMessage);
     team.coachingHistory ||= [];

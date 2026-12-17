@@ -11,6 +11,7 @@ import {
   hasSpecificDifficultyReason,
   identifyHistoricalFollowups,
   isDifficultyFollowup,
+  isAwaitingStudentReply,
   isTopicLearningRecommendation,
   isVagueDifficultyMessage,
   fixedRefusal,
@@ -97,7 +98,8 @@ async function authBinding(request: Request) {
 function quotaMessage(row: any) {
   return {
     id: row.id, role: row.role, content: row.content, contextGate: Boolean(row.metadata?.contextGate),
-    isFollowup: Boolean(row.metadata?.isFollowup),
+    isFollowup: typeof row.metadata?.isFollowup === 'boolean' ? row.metadata.isFollowup : undefined,
+    awaitingStudentReply: row.metadata?.awaitingStudentReply,
     quotaStage: row.metadata?.quotaStage, stageKeys: row.metadata?.stageKeys || [],
     conversationId: row.metadata?.conversationId || 'default', createdAt: row.created_at
   };
@@ -906,6 +908,7 @@ Deno.serve(async (request: Request) => {
 
     const priorWork = allMessages.filter((message: any) => message.role === 'user' && !message.metadata?.contextGate).map((message: any) => String(message.content || ''));
     const latestAssistantMessage = [...allMessages].reverse().find((message: any) => message.role === 'assistant');
+    const awaitingStudentReply = isAwaitingStudentReply(latestAssistantMessage);
     const scienceFairConsent = ['explore', 'select', 'decline'].includes(body.scienceFairConsent) ? body.scienceFairConsent : '';
     const scienceFairDeclined = stage === '연구 주제 탐색' && scienceFairConsent === 'decline';
     const scienceFairSelectedTitle = String(body.scienceFairSelectedTitle || '').trim();
@@ -914,7 +917,7 @@ Deno.serve(async (request: Request) => {
     const needsDifficultyClarification = isVagueDifficultyMessage(content) && !difficultyFollowup;
     const scienceFairReferenceRequest = stage === '연구 주제 탐색' && !scienceFairDeclined && (['explore', 'select'].includes(scienceFairConsent) || wantsScienceFairReferences(content, latestAssistantMessage?.content || ''));
     const topicLearningRecommendation = isTopicLearningRecommendation(content, stage, team.topic || '');
-    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || difficultyDisclosure || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '');
+    const directAnswerToMentor = scienceFairReferenceRequest || scienceFairDeclined || difficultyDisclosure || isAIProposedDirectionFollowup(content, latestAssistantMessage?.content || '') || answersPreviousMentorQuestion(content, latestAssistantMessage?.content || '', awaitingStudentReply);
     const linkedFiles = allMessages.flatMap((message: any) => Array.isArray(message.metadata?.attachments) ? message.metadata.attachments.map((attachment: any) => attachment.id) : []);
     const { data: previousAttachments } = linkedFiles.length ? await service.from('attachments').select('id, extracted_text').eq('team_id', team.id).in('id', linkedFiles) : { data: [] };
     priorWork.push(...(previousAttachments || []).map((file: any) => String(file.extracted_text || '')).filter(Boolean));
@@ -1053,7 +1056,7 @@ ${extraMaterialText || '추가 자료 없음'}
     const assistantMessageId = crypto.randomUUID();
     const scienceFairOptions = topicReviewRequest ? 'explore' : scienceFairReferenceRequest && scienceFairConsent === 'select' ? '' : scienceFairReferenceRequest && scienceFairReferences.length ? 'select' : '';
     const safeScienceFairReferences = scienceFairOptions === 'select' ? scienceFairReferences.map((item) => ({ title: item.title, year: item.year, field: item.field, award: item.award, url: item.url })) : [];
-    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, difficultyClarification: needsDifficultyClarification, quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
+    const answerMeta = { authorName: '탐구결 AI 멘토', respondingToMemberId: member.id, replyToMessageId: userMessageId, conversationId, attachments: [], sources: [], understandingLevel, coachingStep, contextGate, difficultyClarification: needsDifficultyClarification, awaitingStudentReply: isAwaitingStudentReply({ content: answer }), quotaStage: stage, stageKeys: contextGate ? [stage] : [], scienceFairOptions, scienceFairReferences: safeScienceFairReferences, provider: aiProvider || null };
     const { error: answerInsertError } = await service.from('messages').insert({ id: assistantMessageId, team_id: team.id, author_id: null, role: 'assistant', content: answer, metadata: answerMeta, created_at: new Date().toISOString() });
     if (answerInsertError) return fail(500, 'AI 답변을 팀 기록에 저장하지 못했습니다. 같은 질문은 다시 보내지 말고 교사에게 알려 주세요.');
     answerSaved = true;

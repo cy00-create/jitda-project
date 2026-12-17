@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, hasTeamResearchContext, identifyHistoricalFollowups, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, hasTeamResearchContext, identifyHistoricalFollowups, isAwaitingStudentReply, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -98,6 +98,30 @@ test('막연히 어렵다는 말에는 구체적인 이유를 물으며 설명�
   assert.equal(answersPreviousMentorQuestion('자료 찾는 법을 모르겠어요.', reasonQuestion), true);
   assert.match(difficultyClarificationReply('민지'), /어떤 점이 특히 막막한지 한 가지만/);
   assert.match(difficultyClarificationReply('민지'), /말씀해 주시면 그 부분부터 같이 풀어볼게요/);
+});
+
+test('AI가 답변을 기다리는 표시와 선택지 키워드로 짧은 후속 답변을 연결한다', () => {
+  const previousAssistant = {
+    role: 'assistant',
+    content: '두 가지 중 하나만 먼저 해 보세요. 전분 필름의 성질부터 볼지, 전분 종류 차이를 먼저 볼지 알려주세요.',
+    awaitingStudentReply: true
+  };
+  assert.equal(isAwaitingStudentReply(previousAssistant), true);
+  assert.equal(answersPreviousMentorQuestion('성질을 먼저 볼래', previousAssistant.content, isAwaitingStudentReply(previousAssistant)), true);
+  assert.equal(answersPreviousMentorQuestion('전분 종류 차이요', previousAssistant.content, isAwaitingStudentReply(previousAssistant)), true);
+  assert.equal(answersPreviousMentorQuestion('선행연구 논문을 찾아줘', previousAssistant.content, isAwaitingStudentReply(previousAssistant)), false);
+
+  const history = identifyHistoricalFollowups([
+    previousAssistant,
+    { role: 'user', content: '성질을 먼저 볼래', isFollowup: undefined }
+  ]);
+  assert.equal(history[1].isFollowup, true);
+});
+
+test('학생 답변을 기다리지 않는 일반 답변에는 unrelated 질문을 후속으로 잘못 지정하지 않는다', () => {
+  const previousAssistant = { role: 'assistant', content: '현재 등록된 주제의 범위를 살펴볼 수 있습니다.', awaitingStudentReply: false };
+  assert.equal(isAwaitingStudentReply(previousAssistant), false);
+  assert.equal(answersPreviousMentorQuestion('참고문헌 논문을 찾아줘', previousAssistant.content, false), false);
 });
 
 test('미분류된 팀의 등록 주제는 연구 주제 탐색 단계로 표시한다', () => {
