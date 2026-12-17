@@ -755,10 +755,9 @@ function enhanceStudentMentorLayout() {
   const currentMember = team.members?.find((member) => member.id === team.currentMemberId);
   const heading = $('.student-mentor-heading', page);
   if (heading) {
-    heading.innerHTML = `<div class="mentor-brand-lockup"><img src="/assets/robot-scientist.png" alt="탐구결 로봇 과학자"><div><span>탐구결 AI 연구 멘토</span><strong>${esc(data.project.name)}</strong><small>${esc(team.name)} · ${esc(currentMember?.name || team.currentMemberName || user.name)}${currentMember?.studentNumber ? ` · ${esc(currentMember.studentNumber)}` : ''}</small></div></div><div class="mentor-session-status"><span class="mentor-autosave"><i aria-hidden="true"></i>대화 자동 저장</span></div>`;
-    heading.setAttribute('aria-label', 'AI 연구 멘토와 현재 연구팀');
-    const logout = $('#topProfileButton');
-    if (logout) $('.mentor-session-status', heading)?.append(logout);
+     heading.innerHTML = `<div class="mentor-brand-lockup"><img src="/assets/robot-scientist.png" alt="탐구결 로봇 과학자"><div><span>탐구결 AI 연구 멘토</span><strong>${esc(data.project.name)}</strong><small>${esc(team.name)} · ${esc(currentMember?.name || team.currentMemberName || user.name)}${currentMember?.studentNumber ? ` · ${currentMember.studentNumber}` : ''}</small></div></div><div class="mentor-session-status"><span class="mentor-autosave"><i aria-hidden="true"></i>대화 자동 저장</span><button type="button" class="student-logout-button" id="studentLogoutButton">로그아웃</button></div>`;
+     heading.setAttribute('aria-label', 'AI 연구 멘토와 현재 연구팀');
+     $('#studentLogoutButton')?.addEventListener('click', logout);
   }
   const topicValue = $('.mentor-topic-value', page);
   if (topicValue) {

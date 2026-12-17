@@ -1456,6 +1456,8 @@ body.student-mode #appShell .mentor-brand-lockup span{grid-column:1/-1;font-size
 body.student-mode #appShell .mentor-brand-lockup strong{font-size:12px}
 body.student-mode #appShell .mentor-brand-lockup small{font-size:10px}
 body.student-mode #appShell .mentor-session-status{display:flex;align-items:center;gap:10px}
+body.student-mode #appShell .student-logout-button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 11px;border:1px solid #d9e4f1;border-radius:7px;background:#fff;color:#526984;font:600 10px 'Pretendard Variable','Pretendard',sans-serif;white-space:nowrap}
+body.student-mode #appShell .student-logout-button:hover{border-color:#b8cbe2;background:#f5f8fc;color:#173967}
 body.student-mode #appShell .top-profile{position:static;display:inline-flex!important;align-items:center;gap:6px;min-height:30px;padding:0 8px;border:1px solid #d9e4f1;border-radius:7px;background:#fff;color:#526984;font-size:10px}
 body.student-mode #appShell .top-profile>span:first-child{display:none}
 body.student-mode #appShell .mentor-topic-line{grid-column:1/-1!important;grid-row:2!important;display:flex;align-items:center;gap:11px;min-height:34px;padding:0 3px;border:0!important;border-bottom:1px solid #e8edf3!important;border-radius:0!important;background:transparent!important}
