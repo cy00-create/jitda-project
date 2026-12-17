@@ -31,20 +31,26 @@ export function normalizeMentorAnswerText(content) {
   text = text.replace(/\s+(?=(?:[-*•]|\d+[.)])\s+)/g, '\n');
 
   const headingAliases = [
-    { title: '새 연구 질문 방향', aliases: ['새 연구 질문 방향', '새로운 연구 질문 방향'] },
-    { title: '일반고에서 가능한 발전 방향', aliases: ['일반고에서 가능한 발전 방향', '일반고 수준으로 발전시키기', '일반고 수준 발전 방향'] }
+    { title: '선택한 작품의 핵심 내용', aliases: ['선택한 작품의 핵심 내용'] },
+    { title: '우리 팀 주제와의 연결 지점', aliases: ['우리 팀 주제와의 연결 지점'] },
+    { title: '새롭게 생각해 볼 연구 방향', aliases: ['새롭게 생각해 볼 연구 방향'] },
+    { title: '일반고에서 가능한 발전 방향', aliases: ['일반고에서 가능한 발전 방향', '일반고 수준으로 발전시키기', '일반고 수준 발전 방향'] },
+    { title: '새 연구 질문 방향', aliases: ['새 연구 질문 방향', '새로운 연구 질문 방향'] }
   ];
   for (const { title, aliases } of headingAliases) {
     const alternatives = aliases.map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const headingPattern = new RegExp(`(^|[.!?。！？]\\s+|\\n+|[•-]\\s*)(?:#{1,6}\\s*)?(?:\\*\\*)?(?:${alternatives})(?:\\*\\*)?\\s*[:：]?`, 'g');
     text = text.replace(headingPattern, (_, prefix) => `${prefix.trimEnd()}\n\n**${title}**\n\n`);
   }
-
-  for (const title of MENTOR_SECTION_TITLES) {
-    const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(?<!^)\\s*(?:\\*\\*)?(${escaped})(?:\\*\\*)?(?=\\s*(?:[:：]|[-*•]|\\d+[.)]|$))`, 'g');
-    text = text.replace(pattern, '\n\n**$1**\n');
-  }
+  const canonicalHeadings = new Map([
+    ...MENTOR_SECTION_TITLES.map((title) => [title.toLocaleLowerCase(), title]),
+    ...headingAliases.flatMap((item) => item.aliases.map((alias) => [alias.toLocaleLowerCase(), item.title]))
+  ]);
+  text = text.split('\n').map((line) => {
+    const plain = line.trim().replace(/^#{1,6}\s*/, '').replace(/^\*\*|\*\*$/g, '').replace(/[:：]$/, '').trim();
+    const heading = canonicalHeadings.get(plain.toLocaleLowerCase());
+    return heading ? `**${heading}**` : line;
+  }).join('\n');
 
   return text.replace(/\n[\t ]*\n(?:[\t ]*\n)+/g, '\n\n')
     .replace(/[\t ]+\n/g, '\n')
