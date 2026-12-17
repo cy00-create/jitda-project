@@ -1027,10 +1027,14 @@ ${extraMaterialText || '추가 자료 없음'}
         : scienceFairReferenceRequest ? answer.trim() : sanitizeTopicExplorationAnswer(answer);
     }
     if (topicReviewRequest) answer = removeScienceFairInvitation(answer);
-    answer = stripMarkdownEmphasisArtifacts(answer);
     if (scienceFairReferenceRequest && scienceFairConsent !== 'select') {
+      answer = stripMarkdownEmphasisArtifacts(answer);
       answer = formatScienceFairListAnswer(scienceFairReferences, displayName, team.topic || '', scienceFairRewriteItems);
-    } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') answer = formatScienceFairSelectedWorkAnswer(stripScienceFairCompetitionRules(answer));
+    } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') {
+      answer = stripMarkdownEmphasisArtifacts(formatScienceFairSelectedWorkAnswer(stripScienceFairCompetitionRules(answer)));
+    } else {
+      answer = stripMarkdownEmphasisArtifacts(answer);
+    }
     answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);
 

@@ -321,13 +321,17 @@ export function formatScienceFairSelectedWorkAnswer(answer) {
     '일반고에서 가능한 발전 방향'
   ];
   let text = String(answer || '').replace(/\r\n?/g, '\n').replace(/\\n/g, '\n').trim();
+  const headingAlternatives = headings.map((heading) => heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  text = text.replace(new RegExp(`\\[\\[BOLD\\]\\](${headingAlternatives})\\[\\[\\/BOLD\\]\\]`, 'g'), '**$1**');
+  text = text.replace(/([.!?。！？])\s*(?=(?:선택하신 작품은|선택한 작품은|선택 작품은|이 작품은)\s)/g, '$1\n\n');
+  text = text.replace(/([.!?。！？])\s*(?=(?:즉|핵심은|이 작품의 핵심은|중요한 점은)\s)/g, '$1\n\n');
   for (const heading of headings) {
     const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(^|[.!?。！？]\\s+|\\n+)\\s*(?:#{1,6}\\s*)?(?:\\*\\*)?${escaped}(?:\\*\\*)?\\s*[:：]?`, 'g');
-    text = text.replace(pattern, (_, prefix) => `${prefix.trimEnd()}\n\n**${heading}**\n\n`);
+    const pattern = new RegExp(`(?:#{1,6}\\s*)?(?:\\*\\*)?${escaped}(?:\\*\\*)?\\s*[:：]?`, 'g');
+    text = text.replace(pattern, `\n\n**${heading}**\n\n`);
   }
   text = text.replace(/^([^\n]*학생[,，][^.!?。！？]*[.!?。！？])\s+(?=\S)/, '$1\n\n');
-  text = text.replace(/([.!?。！？])\n(?!\n)(?=(?:즉|핵심은|이 작품의 핵심은|중요한 점은)\s)/g, '$1\n\n');
+  text = text.replace(/([.!?。！？])\s+(?=(?:[-*•])\s+)/g, '$1\n\n');
   text = text.split('\n').map((line) => {
     const bullet = line.match(/^\s*(?:[-*•])\s+(.+)$/);
     return bullet ? `- ${bullet[1].trim()}` : line.trimEnd();

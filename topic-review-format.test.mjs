@@ -403,6 +403,27 @@ test('선택 작품 답변만 지정한 서론·제목·하이픈 항목 줄바�
   assert.doesNotMatch(formatted, /•/);
 });
 
+test('화면에 보인 것처럼 소제목이 문장이나 글머리표 끝에 붙은 긴 선택 답변도 실제 서버 처리 순서로 바로잡는다', () => {
+  const source = '이채민 학생, 선택하신 작품을 바탕으로 우리 주제와 연결해 살펴보겠습니다. 선택하신 작품은 게 껍질에서 얻은 키토산과 카사바 전분으로 이중층 멀칭 필름을 만들고 성질을 확인한 연구입니다. 즉 서로 다른 재료를 층으로 나누어 필름의 기능을 조절한 점이 핵심입니다. 우리 팀 주제와 전분 필름이라는 재료가 닮았지만 사용 상황에는 차이가 있습니다. **선택한 작품의 핵심 내용**\n• 키토산과 전분을 함께 사용했습니다.\n• 두 재료를 층으로 나누었습니다.\n• 필름의 여러 성질을 살펴봤습니다. **우리 팀 주제와의 연결 지점**\n• 두 연구 모두 전분 필름을 다룹니다.\n• 우리 팀은 활용 기준이 더 넓습니다. **새롭게 생각해 볼 연구 방향**\n• 바깥층을 더했을 때 성질이 달라지는지 질문할 수 있습니다. **일반고에서 가능한 발전 방향**\n• 학교에서 구하기 쉬운 재료로 바깥층 유무를 비교할 수 있습니다.\n• 모양 유지와 찢어짐을 관찰할 수 있습니다.\n\n마지막으로 우리 팀의 다음 탐구 질문을 정리합니다.';
+  const formatted = stripMarkdownEmphasisArtifacts(formatScienceFairSelectedWorkAnswer(source));
+  const expectedHeadings = [
+    '선택한 작품의 핵심 내용',
+    '우리 팀 주제와의 연결 지점',
+    '새롭게 생각해 볼 연구 방향',
+    '일반고에서 가능한 발전 방향'
+  ];
+
+  for (const heading of expectedHeadings) {
+    assert.ok(formatted.includes(`[[BOLD]]${heading}[[/BOLD]]`));
+    assert.match(formatted, new RegExp(`\\n\\n\\[\\[BOLD\\]\\]${heading}\\[\\[\\/BOLD\\]\\]\\n\\n- `));
+  }
+  assert.match(formatted, /^이채민 학생,[^\n]+\n\n선택하신 작품은/);
+  assert.match(formatted, /연구입니다\.\n\n즉 서로 다른 재료/);
+  assert.match(formatted, /- 키토산과 전분을 함께 사용했습니다\.\n\n- 두 재료를 층으로 나누었습니다\./);
+  assert.match(formatted, /관찰할 수 있습니다\.\n\n마지막으로 우리 팀/);
+  assert.doesNotMatch(formatted, /•|\*\*/);
+});
+
 test('사용자가 보낸 상세 샘플 원칙이 선택 작품 후속 답변 지침에 우선 반영된다', () => {
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학생 이름을 부르는 서론을 한 문장/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /작품의 핵심 접근을 요약하는 짧은 문단을 별도로 씁니다/);
