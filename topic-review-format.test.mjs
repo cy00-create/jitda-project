@@ -205,6 +205,24 @@ test('출품작 선택 목록 끝에 관심 없음 버튼을 제공해 대화를
   assert.match(options[2][0], /연구 주제에 관해 궁금한 점이 있으면 편하게 질문/);
 });
 
+test('저장된 작품 목록은 있지만 작품 정보 메타데이터가 없는 경우 원문 링크에서 작품별 선택 버튼을 복원한다', () => {
+  const message = {
+    scienceFairOptions: 'select',
+    content: '• 원문: [갑각류 폐기물 유래 키토산 기반 저비용 생분해성 농업용 멀칭필름 개발 연구 원문 열기](https://www.science.go.kr/first)\n• 원문: [전분 필름의 활용 가능성 연구 원문 열기](https://www.science.go.kr/second)'
+  };
+  const options = scienceFairOptionPrompts(message);
+  assert.equal(options.length, 3);
+  assert.deepEqual(options.slice(0, 2).map((option) => option[1]), [
+    '1. 갑각류 폐기물 유래 키토산 기반 저비용 생분해성 농업용 멀칭필름 개발 연구',
+    '2. 전분 필름의 활용 가능성 연구'
+  ]);
+  assert.deepEqual(options.slice(0, 2).map((option) => option[2]), [
+    '갑각류 폐기물 유래 키토산 기반 저비용 생분해성 농업용 멀칭필름 개발 연구',
+    '전분 필름의 활용 가능성 연구'
+  ]);
+  assert.ok(options.slice(0, 2).every((option) => option[3] === 'select'));
+});
+
 test('윤리 고지 문단을 작품 목록보다 앞에 한 번만 두고 대회 문구와 Markdown 별표를 제거한다', () => {
   const answer = ensureScienceFairEthicsLead('채민 학생, 먼저 연구윤리 안내를 드립니다. 이미 공개된 유사 작품을 그대로 복제하여 자신의 연구로 제출하는 것은 연구윤리 위반입니다. 전국과학전람회 규정상 출품 제외 또는 입상 취소 대상입니다. **참고 작품**을 확인해 주세요. [1] 전분 필름 제목', '이채민');
   assert.match(answer, /^이채민 학생,/);
