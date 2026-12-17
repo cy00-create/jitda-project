@@ -235,6 +235,11 @@ test('참고작 목록 응답은 윤리 안내를 먼저 줄바꿈하고 별표 
   assert.equal((answer.match(/• 연구 설명:/g) || []).length, 3);
   assert.equal((answer.match(/• 우리 주제와 닮은 점:/g) || []).length, 3);
   assert.equal((answer.match(/• 원문: \[/g) || []).length, 3);
+  assert.equal((answer.match(/\n• 원문: \[/g) || []).length, 3);
+  assert.match(answer, /• 연구 설명: 쌀필름을 활용한 캡슐 연구예요\./);
+  assert.match(answer, /• 연구 설명: 전분 종류별 물성을 살펴봤어요\./);
+  assert.match(answer, /찾아봤어요\./);
+  assert.doesNotMatch(answer, /\n\n원문:/);
   assert.match(answer, /이채민 학생,[\s\S]*?\n\n\*\*연구윤리 안내\*\*\n\n\[\[BOLD\]\]\[\[RED\]\]/);
   assert.match(answer, /\[\[RED\]\][\s\S]*?\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\*\*1\. 2020년/);
 });
@@ -325,7 +330,7 @@ test('붙어서 온 답변에서 출처 정보, 항목과 섹션 제목을 다�
 
   assert.match(normalized, /\n+\*\*1\. 2025년 · 화학 · 우수상\*\*\n\n\*\*제목:\*\* 전분 종류/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 전분 종류별/);
-  assert.match(normalized, /\n\n원문: \[전분 필름 연구\]/);
+  assert.match(normalized, /\n• 원문: \[전분 필름 연구\]/);
   assert.match(normalized, /\n• 이 작품은/);
   assert.match(normalized, /\n+\*\*새 연구 질문 방향\*\*\n+\n+•/);
   assert.match(normalized, /\n+\*\*일반고에서 가능한 발전 방향\*\*\n+\n+•/);
@@ -351,7 +356,13 @@ test('번호·연도·분야·수상 정보가 1.2025처럼 붙어도 작품별 
   const normalized = normalizeMentorAnswerText(compact);
   assert.match(normalized, /\n\n\*\*1\. 2025년 · 화학 · 우수상\*\*\n\n\*\*제목:\*\* 전분 필름 연구/);
   assert.match(normalized, /\n\n\*\*공식 상세 설명:\*\* 흡착 성능/);
-  assert.match(normalized, /\n\n원문:/);
+  assert.match(normalized, /\n• 원문:/);
+});
+
+test('원문 앞 점 표시를 통일하고 원문 라벨을 점과 같은 줄에 둔다', () => {
+  const normalized = normalizeMentorAnswerText('작품 설명입니다.\n·\n원문: [작품](https://www.science.go.kr/example)');
+  assert.equal(normalized, '작품 설명입니다.\n• 원문: [작품](https://www.science.go.kr/example)');
+  assert.doesNotMatch(normalized, /\n\s*원문:/);
 });
 
 test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단계 안전 안내를 제외한다', () => {
@@ -418,7 +429,7 @@ test('연구윤리와 각 작품 소개는 빈 줄로 분리하고 문구 제거
   const normalized = normalizeMentorAnswerText(cleaned);
   assert.match(normalized, /찾아보았습니다\.\n\n\[\[BOLD\]\]연구윤리 안내/);
   assert.match(normalized, /\[\[\/RED\]\]\[\[\/BOLD\]\]\n\n\[\[BOLD\]\]1\. 2025년 · 화학 · 우수상/);
-  assert.match(normalized, /흡착 필름 연구\n\n원문:/);
+  assert.match(normalized, /흡착 필름 연구\n• 원문:/);
   assert.match(normalized, /\n\n\[\[BOLD\]\]2\. 2020년 · 산업및에너지 · 우수상/);
   assert.doesNotMatch(cleaned, /첨부.*(?:없|비어).*반영하지 못/);
 });

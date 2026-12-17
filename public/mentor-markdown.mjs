@@ -25,7 +25,11 @@ export function normalizeMentorAnswerText(content) {
   text = text.replace(/(\[\[BOLD\]\]연구\s*윤리\s*안내\[\[\/BOLD\]\])\s*(?=\[\[BOLD\]\]\[\[RED\]\])/g, '$1\n\n');
   text = text.replace(/\s*(\[\[BOLD\]\]\d+\.\s*20\d{2}년?\s*[·•-]\s*[^\[\n]+?\[\[\/BOLD\]\])/g, '\n\n$1\n\n');
   text = text.replace(/(^|\s)(\d+)[.)]\s*(20\d{2})년?\s*(?:[·•\-]\s*)?(화학|물리|생물|지구및환경|환경|산업및에너지|식물|동물|지구과학|공업|농림수산|융합)\s*(?:[·•\-]\s*)?(대통령상|국무총리상|최우수상|우수상|장려상|노력상|특별상|특상|\d+등급(?:\([^)]*\))?)/g, (_, prefix, number, year, field, award) => `${prefix.trimEnd()}\n\n**${number}. ${year}년 · ${field} · ${award}**\n\n`);
-  text = text.replace(/\s+(?=(?:\d+[.)]\s+20\d{2}년?\s*[·.-]|(?:제목|공식\s*상세\s*설명|원문)\s*[:：]))/g, '\n\n');
+  text = text.replace(/([^\s])\s+원문\s*[:：]/g, (_, previous) => `${previous}${/[·•]/.test(previous) ? ' ' : ' • '}원문:`);
+  text = text.replace(/(^|\n)[\t ]*[·•]\s*\n[\t ]*원문\s*[:：]/gm, '$1• 원문:');
+  text = text.replace(/(^|\n)[\t ]*[·•]\s*원문\s*[:：]/gm, '$1• 원문:');
+  text = text.replace(/(^|\n)[\t ]*원문\s*[:：]/gm, '$1• 원문:');
+  text = text.replace(/\s+(?=(?:\d+[.)]\s+20\d{2}년?\s*[·.-]|(?:제목|공식\s*상세\s*설명)\s*[:：]))/g, '\n\n');
   text = text.replace(/(^|\n\n?)[\t ]*\d+[.)]\s+(20\d{2}년?\s*[·.-][^\n]+)/g, '$1**$2**');
   text = text.replace(/(^|\n)(\s*)(제목|공식\s*상세\s*설명)\s*[:：]/g, '$1$2**$3:**');
   text = text.replace(/\s+(?=(?:[-*•]|\d+[.)])\s+)/g, '\n');

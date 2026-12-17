@@ -238,19 +238,34 @@ export function formatScienceFairListAnswer(references, studentName = '', topic 
   const aiWorks = parseScienceFairRewrite(aiRewrite);
   const aiByTitle = new Map(aiWorks.map((item) => [String(item.title || '').trim().toLocaleLowerCase(), item]));
   const opening = name
-    ? `${name} 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.`
-    : '우리 팀 주제와 연결해 참고할 수 있는 작품을 찾아보았습니다.';
+    ? `${name} 학생, 전국과학전람회 출품작 중 우리 팀 주제와 연결해 볼 만한 작품을 찾아봤어요.`
+    : '우리 팀 주제와 연결해 볼 만한 작품을 찾아봤어요.';
   const ethics = '**연구윤리 안내**\n\n[[BOLD]][[RED]]이미 공개된 작품을 그대로 복제하거나 자신의 독창적인 연구처럼 제출하는 것은 연구윤리 위반입니다.[[/RED]][[/BOLD]]';
   const items = references.slice(0, 4).map((item, index) => {
     const yearText = String(item.year || '');
     const year = /^20\d{2}년$/.test(yearText) ? yearText : /^20\d{2}$/.test(yearText) ? `${yearText}년` : (yearText || '연도 확인 불가');
     const award = item.award && item.award !== '수상 정보 없음' ? ` · ${item.award}` : '';
     const aiItem = aiByTitle.get(String(item.title || '').trim().toLocaleLowerCase());
-    const summary = aiItem?.plainSummary || item.summary || '공식 상세 설명을 확인하지 못해 공개된 제목 정보만 소개합니다.';
+    const summary = conversationalScienceFairText(aiItem?.plainSummary || item.summary || '공식 상세 설명은 확인하지 못해 공개된 제목 정보만 소개해요.');
     const similarity = aiItem?.similarityReason || fallbackSimilarityReason(topic, item, summary);
     return `**${index + 1}. ${year} · ${item.field || '분야 확인 불가'}${award}**\n\n**${item.title}**\n\n• 연구 설명: ${summary}\n• 우리 주제와 닮은 점: ${similarity}\n• 원문: [${item.title} 원문 열기](${item.url})`;
   });
   return [opening, ethics, ...items].join('\n\n');
+}
+
+function conversationalScienceFairText(value) {
+  return String(value || '').trim()
+    .replace(/살폈습니다/g, '살펴봤어요')
+    .replace(/살펴보았습니다/g, '살펴봤어요')
+    .replace(/비교하였습니다|비교하였다/g, '비교했어요')
+    .replace(/하였습니다|했습니다/g, '했어요')
+    .replace(/하였다/g, '했어요')
+    .replace(/연구입니다/g, '연구예요')
+    .replace(/입니다/g, '이에요')
+    .replace(/합니다/g, '해요')
+    .replace(/됩니다/g, '돼요')
+    .replace(/있습니다/g, '있어요')
+    .replace(/없습니다/g, '없어요');
 }
 
 function parseScienceFairRewrite(raw) {
@@ -279,10 +294,10 @@ function fallbackSimilarityReason(topic, work, plainSummary) {
   const combined = `${work.title || ''} ${work.summary || ''}`.toLocaleLowerCase();
   const target = String(topic || '').toLocaleLowerCase();
   const reasons = [];
-  if (/전분|스타치/.test(target) && /(전분|스타치|아밀로오스|아밀로펙틴|카사바|쌀)/.test(combined)) reasons.push('전분이나 식물성 원료를 필름 재료로 다룹니다');
-  if (/필름/.test(target) && /(필름|film)/.test(combined)) reasons.push('필름을 만들어 특성을 살펴봅니다');
-  if (/물성|균열|형태|방수/.test(target) && /(물성|강도|균열|형태|수분|흡착|흡수)/.test(combined)) reasons.push('필름의 성질이나 기능을 비교합니다');
-  return reasons.length ? `${reasons.join(' 또한 ')}. ${plainSummary ? '다만 작품마다 필름을 사용한 목적은 서로 다릅니다.' : ''}`.trim() : '필름의 재료나 기능을 탐구한다는 점에서 참고할 수 있지만, 연구 목적은 서로 다를 수 있습니다.';
+  if (/전분|스타치/.test(target) && /(전분|스타치|아밀로오스|아밀로펙틴|카사바|쌀)/.test(combined)) reasons.push('전분이나 식물성 원료로 필름을 만들었어요');
+  if (/필름/.test(target) && /(필름|film)/.test(combined)) reasons.push('필름을 만들어 특성을 살펴봤어요');
+  if (/물성|균열|형태|방수/.test(target) && /(물성|강도|균열|형태|수분|흡착|흡수)/.test(combined)) reasons.push('필름의 성질이나 기능을 비교했어요');
+  return reasons.length ? `${reasons.join(' 또한 ')}. ${plainSummary ? '다만 작품마다 필름을 사용한 목적은 달라요.' : ''}`.trim() : '필름의 재료나 기능을 살펴봤다는 점에서 참고할 수 있어요. 다만 연구 목적은 서로 다를 수 있어요.';
 }
 
 export function stripScienceFairCompetitionRules(message) {
