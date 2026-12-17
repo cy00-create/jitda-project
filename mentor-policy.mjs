@@ -52,11 +52,29 @@ export function hasTeamResearchContext(text) {
   return hasDetail && hasSpecific && (hasCue || comparisonWithOptions || value.length >= 45);
 }
 
+export function hasExploratoryResearchIdea(text) {
+  const value = String(text || '').trim();
+  if (value.replace(/\s/g, '').length < 24) return false;
+  const hasResearchDomain = /(전분|플라스틱|멀칭|비닐|해양|바다|쓰레기|오염|미세플라스틱|생분해|재료|대체재|재활용|환경|식물|발아|생장|토양|수질|미세먼지|필름|배터리|태양광|단열|흡착|필터)/i.test(value);
+  const presentsIdea = /(생각|떠올|아이디어|관심|해볼|해보려|궁금|주목|대체|활용|사용|적용|바꾸|줄이|해결|개선|전환|관점에서|가능성)/i.test(value);
+  const exploresOrAsks = /(?:하면\s*[?？]?|할까\??|할까요\??|어떨까\??|어떨까요\??|가능할까\??|가능할까요\??|생각해\s*볼래|생각해\s*보고|해보고\s*싶|해\s*볼\s*수|아이디어|관심이\s*있|고민하고\s*있|어떻게\s*생각|어떤\s*의견|가능성)/i.test(value);
+  const requestsCompleteDeliverable = /(?:전체|통째로|완성본|전부).{0,15}(?:보고서|실험\s*계획|결론|연구\s*계획)|(?:방법|절차).{0,15}(?:대신\s*만들|완성해\s*줘|전부\s*짜\s*줘)/i.test(value);
+  return hasResearchDomain && presentsIdea && exploresOrAsks && !requestsCompleteDeliverable;
+}
+
+export function hasAnswerableResearchContext(text) {
+  return hasTeamResearchContext(text) || hasExploratoryResearchIdea(text);
+}
+
 export function needsTeamResearchContext(question, teamResearchWork = []) {
   const value = String(question || '').trim();
+  const context = [...(Array.isArray(teamResearchWork) ? teamResearchWork : []), value];
+  const hasIdeaContext = context.some(hasExploratoryResearchIdea);
+  const needsObservedEvidence = /(?:실제(?:로)?|정확히|몇\s*(?:일|주|달|회)|얼마나\s*(?:분해|줄|증가|감소)|측정(?:한)?\s*(?:결과|수치|값)|실험\s*결과|결과\s*(?:수치|표|데이터)|통계적으로|유의미한지|성능\s*(?:결과|수치))/i.test(value);
+  const requestsCompleteMethod = /(?:전체|전부|통째로|구체적인|세부적인).{0,16}(?:연구\s*방법|실험\s*방법|실험\s*계획|절차)|(?:실험\s*계획|연구\s*방법).{0,16}(?:대신\s*짜|완성|작성해\s*줘|만들어\s*줘)/i.test(value);
+  if (hasIdeaContext && !needsObservedEvidence && !requestsCompleteMethod && !substituteDeliverableRequest.test(value)) return false;
   if (!researchTaskPattern.test(value) || !constructiveReviewIntent.test(value)) return true;
-  const context = [...(Array.isArray(teamResearchWork) ? teamResearchWork : []), String(question || '')];
-  const contextual = context.some(hasTeamResearchContext);
+  const contextual = context.some(hasAnswerableResearchContext);
   if (genericResearchRequest.test(value) && !contextual) return true;
   if (/(?:주제|연구\s*주제).{0,20}(?:말해줄|알려줄|주면).{0,24}(?:방법|실험).{0,12}(?:구체화|짜|만들|작성)/i.test(value) && !hasTeamResearchContext(value)) return true;
   if (substituteDeliverableRequest.test(value) && !contextual) return true;
@@ -80,7 +98,7 @@ export function isOutOfScopeResearchRequest(question, teamResearchWork = []) {
   const alreadyHasSource = /(찾아봤|찾아보니|찾은|찾아온|이미\s*찾|참고했|읽어봤|읽은|올린|첨부한|가져온|선정한|직접\s*찾)/i.test(value);
   const asksForSources = !asksSearchStrategy && !alreadyHasSource && mentionsSources && /(찾아\s*줘|찾아주세요|검색해\s*줘|검색해줘|추천해\s*줘|목록.{0,12}(?:줘|주세요)|대신\s*찾|찾아서\s*정리)/i.test(value);
   const context = [...teamResearchWork, value];
-  const hasContext = context.some(hasTeamResearchContext);
+  const hasContext = context.some(hasAnswerableResearchContext);
   const hasOwnPlan = context.some((item) => ownPlanEvidence.test(item));
   const requestsMethodDesign = /(연구\s*방법|실험\s*방법|방법).{0,20}(?:구체화|세부화|만들|짜\s*줘|작성|설계해)|(?:구체화|세부화).{0,20}(?:연구\s*방법|실험\s*방법|방법)/i.test(value);
   const asksForWholeDeliverable = /(?:전체|통째로|완성본|전부).{0,15}(?:보고서|실험\s*계획|결론|연구\s*계획)|(?:보고서|실험\s*계획).{0,15}(?:전부|통째로|대신\s*작성)/i.test(value);

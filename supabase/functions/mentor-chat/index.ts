@@ -927,6 +927,7 @@ Deno.serve(async (request: Request) => {
       return extractPlainText(String(file.filename || ''), bytes);
     }).filter(Boolean);
     const researchWork = [...priorWork, ...currentAttachmentWork];
+    if (team.topic && team.topic !== '미정') researchWork.push(`팀이 등록한 연구 주제: ${team.topic}; 연구 유형: ${team.research_type || '미정'}`);
     const outOfScope = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && isOutOfScopeResearchRequest(content, researchWork);
     const needsContext = !isUnsafe && !directAnswerToMentor && !topicLearningRecommendation && needsTeamResearchContext(content, researchWork);
     const guidanceOnly = outOfScope || needsContext || needsDifficultyClarification;
@@ -1015,6 +1016,9 @@ Deno.serve(async (request: Request) => {
 ${aiGuidance}
 
 위 원문이 이 답변의 유일한 기본 운영 지침입니다. 다른 버전이나 요약 규칙으로 바꾸지 마세요.
+
+[자료 충분성 판단 보완]
+답변 가능 여부를 ‘완성된 계획·실험 결과·첨부자료가 있는가’만으로 판단하지 마세요. 학생이 연구 아이디어, 문제 상황, 관심 관점, 대체 제안이나 선택지를 제시했다면 그것도 주제 탐색 단계의 유효한 연구 맥락입니다. 이런 경우 아이디어를 먼저 정확히 되짚고, 지금 정보로 답할 수 있는 가치·범위·가능성을 설명하세요. 실제 측정 결과나 수치에 대한 해석처럼 근거가 꼭 필요한 부분만 분리해 필요한 자료를 요청하고, 그 자료가 없더라도 답할 수 있는 개념·탐색 수준의 피드백은 먼저 제공하세요. 아이디어를 더 구체화하는 질문은 한 번에 하나만 하며, ‘자료가 없다’는 공통 안내로 대체하지 마세요. 다만 학생 대신 주제 선택, 전체 연구 설계·보고서 작성, 참고문헌 검색을 수행하지는 않습니다.
 
 팀명: ${team.name}
 연구 유형: ${normalizeResearchType(team.research_type || '') || '미정'}

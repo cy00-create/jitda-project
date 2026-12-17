@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasSpecificDifficultyReason, hasTeamResearchContext, identifyHistoricalFollowups, isAwaitingStudentReply, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
+import { answersPreviousMentorQuestion, collectTeamResearchContext, conciseOutOfScopeResponse, countQuestionsForStage, countTrailingFollowups, difficultyClarificationReply, distributeStageQuestionLimit, filterScopeChunks, getUnansweredTeamQuestions, hasAnswerableResearchContext, hasExploratoryResearchIdea, hasSpecificDifficultyReason, hasTeamResearchContext, identifyHistoricalFollowups, isAwaitingStudentReply, isDifficultyFollowup, isOutOfScopeResearchRequest, isStageAllocationValid, isStageQuestionLimitReached, isTeamResearchSetupComplete, isTopicLearningRecommendation, isVagueDifficultyMessage, needsTeamResearchContext, rankChunks, refusalReason, researchContextGuidance, resolveResearchStage, selectTeamChatMessages, splitDocument, tryAcquireTeamAnswerSlot, validateCitations } from './mentor-policy.mjs';
 
 test('정상적인 과학 질문은 결정적 안전 필터에서 차단하지 않는다', () => {
   const scienceQuestions = [
@@ -43,6 +43,26 @@ test('팀 연구 설명과 피드백 요청이 함께 있으면 연구 상담을
     assert.equal(hasTeamResearchContext(question), true, question);
     assert.equal(needsTeamResearchContext(question), false, question);
   }
+});
+
+test('학생의 구체적인 연구 아이디어와 대체 제안은 계획서·측정 자료가 없어도 답변 가능한 탐색 맥락이다', () => {
+  const marinePlasticIdea = '발에서 농사할때 멀칭용 비닐 쓰듯이 바다에서 조업이나 어업, 양식업 할 때 플라스틱 필요하지 않을까? 오 나 생각난게 이전에 장어 통발이 플라스틱인데 회수가 안되고 가라앉는게 많아서 해양 쓰레기로 남는다는 얘기를 봤어. 이걸 전분 플라스틱으로 대체하면?';
+  const alternativeIdea = '학교 주변에 버려지는 일회용 포장재를 식물성 전분 필름으로 바꾸면 플라스틱 쓰레기를 줄일 수 있을 것 같아요. 이런 방향의 가능성을 살펴보고 싶어요.';
+  assert.equal(hasTeamResearchContext(marinePlasticIdea), false);
+  assert.equal(hasExploratoryResearchIdea(marinePlasticIdea), true);
+  assert.equal(hasAnswerableResearchContext(marinePlasticIdea), true);
+  assert.equal(needsTeamResearchContext(marinePlasticIdea), false);
+  assert.equal(isOutOfScopeResearchRequest(marinePlasticIdea), false);
+  assert.equal(hasExploratoryResearchIdea(alternativeIdea), true);
+  assert.equal(needsTeamResearchContext(alternativeIdea), false);
+});
+
+test('아이디어 탐색과 실제 결과 판정·완성 설계 요청을 구분한다', () => {
+  assert.equal(needsTeamResearchContext('전분 플라스틱이 해양에서 실제로 몇 달 만에 분해되는지 결과를 알려줘.'), true);
+  assert.equal(needsTeamResearchContext('해양 쓰레기를 줄이도록 전분 플라스틱을 쓰는 실험 계획 전체를 대신 만들어줘.'), true);
+  assert.equal(needsTeamResearchContext('어떤 연구 주제를 할지 대신 정해줘.'), true);
+  assert.equal(needsTeamResearchContext('이 주제 관련 논문을 찾아서 목록으로 줘.'), true);
+  assert.equal(needsTeamResearchContext('실험 결과 표를 분석해 결론을 대신 작성해줘.'), true);
 });
 
 test('어느 팀원이든 이전 팀 연구 기록을 공유 맥락으로 이어서 질문할 수 있다', () => {
