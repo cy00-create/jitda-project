@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STRUCTURED_ANSWER_FORMAT_RULES, TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, formatTopicReview, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from './supabase/functions/_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, ensureScienceFairEthicsLead, extractScienceFairDetail, formatScienceFairListAnswer, formatScienceFairReferenceContext, formatScienceFairSelectedWorkAnswer, isAIProposedDirectionFollowup, isScienceFairConsentPrompt, parseJsonPayload, parseScienceFairSearchResults, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, scienceFairSearchTerms, selectScienceFairReference, stripMarkdownEmphasisArtifacts, wantsScienceFairReferences } from './supabase/functions/_shared/science-fair-references.mjs';
 import { canCreateTeamsInScope, filterTeamsToScope, groupTeamsByProjectClass, normalizeTeamScope } from './public/team-scope.mjs';
 import { formatMentorInline, normalizeMentorAnswerText } from './public/mentor-markdown.mjs';
 import { scienceFairOptionPrompts } from './public/science-fair-prompts.mjs';
@@ -373,7 +373,7 @@ test('전람회 참고는 연구윤리를 먼저 안내하고 주제 탐색 단�
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /선택한 작품 한 편과 학생의 기존 주제를 연결/);
 });
 
-test('선택 작품 후속 답변은 1~2문장 서론과 네 개의 고정 소제목을 사용한다', () => {
+test('선택 작품 후속 답변은 지정 문단 구조와 네 개의 고정 소제목을 사용한다', () => {
   const headings = [
     '선택한 작품의 핵심 내용',
     '우리 팀 주제와의 연결 지점',
@@ -381,16 +381,26 @@ test('선택 작품 후속 답변은 1~2문장 서론과 네 개의 고정 소�
     '일반고에서 가능한 발전 방향'
   ];
   for (const heading of headings) assert.ok(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE.includes(`**${heading}**`));
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /1~2문장/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학생 이름을 부르는 서론을 한 문장/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /실제 확인된 작품 설명의 구체적 재료/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /원래 주제만 보고도 할 수 있는 일반 질문과 구분합니다/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /위 질문을 학교에서 탐구 가능한 수준으로 바꾸는 방법/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /서로 같은 내용을 반복하지 않습니다/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /서로 다른 항목 사이에도 빈 줄을 하나 둡니다/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /네 번째 영역 뒤에 학생 주제의 의미와 다음 생각할 점을 담은 마무리 문단/);
+});
+
+test('선택 작품 답변만 지정한 서론·제목·하이픈 항목 줄바꿈으로 정돈한다', () => {
+  const source = '이채민 학생, 선택하신 작품을 살펴보겠습니다. 선택 작품은 전분 필름을 만든 연구입니다.\n핵심은 층 구조로 기능을 나눈 접근입니다.\n**선택한 작품의 핵심 내용**\n• 첫 번째 내용입니다.\n• 두 번째 내용입니다.\n**우리 팀 주제와의 연결 지점**\n- 연결 내용입니다.\n**새롭게 생각해 볼 연구 방향**\n- 새 질문입니다.\n**일반고에서 가능한 발전 방향**\n- 학교에서 할 수 있는 내용입니다.\n마무리 문단입니다.';
+  const formatted = formatScienceFairSelectedWorkAnswer(source);
+
+  assert.equal(formatted, '이채민 학생, 선택하신 작품을 살펴보겠습니다.\n\n선택 작품은 전분 필름을 만든 연구입니다.\n\n핵심은 층 구조로 기능을 나눈 접근입니다.\n\n**선택한 작품의 핵심 내용**\n\n- 첫 번째 내용입니다.\n\n- 두 번째 내용입니다.\n\n**우리 팀 주제와의 연결 지점**\n\n- 연결 내용입니다.\n\n**새롭게 생각해 볼 연구 방향**\n\n- 새 질문입니다.\n\n**일반고에서 가능한 발전 방향**\n\n- 학교에서 할 수 있는 내용입니다.\n\n마무리 문단입니다.');
+  assert.doesNotMatch(formatted, /•/);
 });
 
 test('사용자가 보낸 상세 샘플 원칙이 선택 작품 후속 답변 지침에 우선 반영된다', () => {
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /1~2문장/);
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /채민 학생, 전분 필름의 활용에 관심이 있으시군요/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학생 이름을 부르는 서론을 한 문장/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /작품의 핵심 접근을 요약하는 짧은 문단을 별도로 씁니다/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /키토산과 카사바 전분/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 생분해성 멀칭필름/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /다른 생분해성 재료층을 더하면 형태 유지/);
@@ -403,7 +413,7 @@ test('사용자가 보낸 상세 샘플 원칙이 선택 작품 후속 답변 �
 });
 
 test('선택 작품 후속 형식은 학생 예시처럼 친근한 서론과 구체적인 발전 설명을 포함한다', () => {
-  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /채민 학생, 전분 필름의 활용에 관심이 있으시군요/);
+  assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /학생 이름을 부르는 서론을 한 문장/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /키토산과 카사바 전분/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /이중층 생분해성 멀칭필름/);
   assert.match(SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, /전분 필름 바깥에 다른 생분해성 재료/);

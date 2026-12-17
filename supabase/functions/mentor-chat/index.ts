@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { inflateSync, unzlibSync, unzipSync } from 'npm:fflate@0.8.4';
 import { FINAL_RESEARCH_GUIDANCE } from '../_shared/final-research-guidance.ts';
 import { STRUCTURED_ANSWER_FORMAT_RULES, TOPIC_REVIEW_RESPONSE_FORMAT, ensureTopicReviewHasSections, isTopicReviewRequest, removeUnconfirmedSection, sanitizeTopicExplorationAnswer } from '../_shared/topic-review-format.mjs';
-import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
+import { SCIENCE_FAIR_ANSWER_FORMAT, SCIENCE_FAIR_REFERENCE_CHARTER, SCIENCE_FAIR_SELECTED_WORK_SAMPLE_GUIDANCE, fetchScienceFairReferences, formatScienceFairListAnswer, formatScienceFairReferenceContext, formatScienceFairSelectedWorkAnswer, isAIProposedDirectionFollowup, parseJsonPayload, removeOptionalAttachmentDisclosure, removeScienceFairInvitation, scienceFairDeclinedReply, selectScienceFairReference, stripMarkdownEmphasisArtifacts, stripScienceFairCompetitionRules, wantsScienceFairReferences } from '../_shared/science-fair-references.mjs';
 import {
   conciseOutOfScopeResponse,
   countTrailingFollowups,
@@ -1030,7 +1030,7 @@ ${extraMaterialText || '추가 자료 없음'}
     answer = stripMarkdownEmphasisArtifacts(answer);
     if (scienceFairReferenceRequest && scienceFairConsent !== 'select') {
       answer = formatScienceFairListAnswer(scienceFairReferences, displayName, team.topic || '', scienceFairRewriteItems);
-    } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') answer = stripScienceFairCompetitionRules(answer);
+    } else if (scienceFairReferenceRequest && scienceFairConsent === 'select') answer = formatScienceFairSelectedWorkAnswer(stripScienceFairCompetitionRules(answer));
     answer = removeOptionalAttachmentDisclosure(answer);
     answer = removeUnconfirmedSection(answer);
 
